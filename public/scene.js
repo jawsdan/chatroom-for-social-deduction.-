@@ -424,3 +424,221 @@ window.SCENE_HD = (function () {
     }
   };
 })();
+
+// ---------- The Trials: a candlelit card table ----------
+// A dark clearing with a pentagram in the middle. Every player is a numbered card in a ring around it.
+// Cards are face down unless you may know the role (your own, your pack, your family; the moderator sees all).
+// The accused's card is laid on the pentagram; votes show as a badge; what players say shows as a bubble.
+(function () {
+  const cards = new Map(); // player name -> element
+  let list = [];
+  let info = {};
+  let table = null;
+  const BACK =
+    '<svg viewBox="0 0 60 84" aria-hidden="true"><rect x="5" y="5" width="50" height="74" rx="5" fill="none" stroke="#e9c46a" stroke-width="1.5" opacity=".7"/>' +
+    '<path d="M36 28a15 15 0 1 0 0 28 12 12 0 1 1 0-28z" fill="#e9c46a"/><path d="M42 20l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#e9c46a"/>' +
+    '<circle cx="14" cy="14" r="1.6" fill="#e9c46a"/><circle cx="46" cy="70" r="1.6" fill="#e9c46a"/><circle cx="14" cy="70" r="1.6" fill="#e9c46a"/><circle cx="46" cy="14" r="1.6" fill="#e9c46a"/></svg>';
+  function ensureTable(root) {
+    if (table && table.isConnected) return table;
+    table = document.createElement('div');
+    table.className = 'trials-table';
+    const star = [0, 1, 2, 3, 4].map((i) => {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      return [100 + Math.cos(a) * 80, 100 + Math.sin(a) * 80];
+    });
+    const path = [0, 2, 4, 1, 3].map((i, n) => (n ? 'L' : 'M') + star[i][0].toFixed(1) + ' ' + star[i][1].toFixed(1)).join(' ') + 'Z';
+    table.innerHTML =
+      '<div class="tt-fog"></div>' +
+      '<div class="tt-penta"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" /><circle cx="100" cy="100" r="80" class="thin" /><path d="' + path + '" /></svg>' +
+      star.map(([x, y]) => `<i class="tt-candle" style="left:${x / 2}%;top:${y / 2}%"><b></b></i>`).join('') +
+      '<i class="tt-candle big" style="left:50%;top:50%"><b></b></i></div>' +
+      '<div class="tt-banner"></div>';
+    root.append(table);
+    return table;
+  }
+  function layout() {
+    const root = document.getElementById('scene');
+    if (!root || !window.TRIALS || !table) return;
+    const sr = root.getBoundingClientRect();
+    const chat = document.querySelector('.chat');
+    const cr = chat ? chat.getBoundingClientRect() : sr;
+    const composer = document.getElementById('composer');
+    const head = document.querySelector('.chat-header');
+    // Below the header (and the trial bar when it is showing), above the message box.
+    const tb = document.getElementById('trialBanner');
+    const tbr = tb && !tb.classList.contains('hidden') ? tb.getBoundingClientRect() : null;
+    const hb = head ? head.getBoundingClientRect().bottom : cr.top;
+    const cTop = composer ? composer.getBoundingClientRect().top : cr.bottom;
+    const top = (tbr && tbr.bottom < cTop - 200 ? Math.max(hb, tbr.bottom) : hb) - sr.top + 8;
+    const bottom = (tbr && tbr.bottom >= cTop - 200 ? tbr.top : cTop) - sr.top - 8;
+    const left = cr.left - sr.left;
+    const width = cr.width;
+    const height = Math.max(160, bottom - top);
+    const n = Math.max(list.length, 1);
+    const phone = width < 600;
+    // Card size: as big as fits. Shrink until neighbours (with their name and number) no longer touch.
+    const cx = left + width / 2;
+    const cy = top + height / 2 + 4;
+    const angle = (i) => -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
+    let ch = Math.min(phone ? 104 : 150, height * 0.26);
+    let cw, rx, ry;
+    for (let tries = 0; tries < 40; tries++) {
+      cw = ch * 0.72;
+      rx = Math.max(50, Math.min(width / 2 - cw / 2 - (phone ? 8 : 40), height * 1.1));
+      ry = Math.max(40, height / 2 - ch / 2 - ch * 0.2 - 16);
+      let ok = true;
+      for (let i = 0; i < n && ok && n > 1; i++) {
+        const a0 = angle(i);
+        const a1 = angle(i + 1);
+        const dx = Math.abs(Math.cos(a0) - Math.cos(a1)) * rx;
+        const dy = Math.abs(Math.sin(a0) - Math.sin(a1)) * ry;
+        if (dx < cw * 1.12 && dy < ch * 1.42 + 14) ok = false;
+      }
+      if (ok || ch < 46) break;
+      ch *= 0.94;
+    }
+    const pr = Math.max(34, Math.min(rx - cw * 0.85, ry - ch * 0.7, height * 0.3));
+    const penta = table.querySelector('.tt-penta');
+    penta.style.cssText = `left:${cx}px;top:${cy}px;width:${pr * 2}px;height:${pr * 2}px`;
+    table.style.setProperty('--tcx', cx + 'px');
+    table.style.setProperty('--tcy', cy + 'px');
+    const trial = info.trial;
+    list.forEach((p, i) => {
+      const el = cards.get(p.name);
+      if (!el) return;
+      const a = angle(i);
+      let x = cx + Math.cos(a) * rx;
+      let y = cy + Math.sin(a) * ry;
+      const accused = trial && trial.accused === p.name && (trial.open || trial.result === 'guilty');
+      if (accused) [x, y] = [cx, cy];
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.style.setProperty('--ch', ch + 'px');
+      el.style.zIndex = accused ? 50 : 10 + Math.round(y / 10);
+      el.classList.toggle('accused', !!accused);
+      el.classList.toggle('side-l', Math.cos(a) < -0.3);
+      el.classList.toggle('side-r', Math.cos(a) > 0.3);
+      const badge = el.querySelector('.tc-badge');
+      const v = trial?.votes?.find((vv) => vv.name === p.name);
+      let [text, cls] = ['', ''];
+      if (v && !trial.open && v.vote !== 'hidden') [text, cls] = v.vote === 'guilty' ? ['Guilty', 'bad'] : ['Innocent', 'good'];
+      else if (v && trial.open) text = '✓ voted';
+      badge.textContent = text;
+      badge.className = 'tc-badge ' + cls + (text ? ' on' : '');
+    });
+  }
+  function setTable(players, phase, inf) {
+    const root = document.getElementById('scene');
+    if (!root) return;
+    ensureTable(root);
+    if (!root.dataset.ttInit) {
+      root.dataset.ttInit = '1';
+      window.addEventListener('resize', layout);
+      new ResizeObserver(layout).observe(root);
+      const chatEl = document.querySelector('.chat');
+      if (chatEl) new ResizeObserver(layout).observe(chatEl);
+    }
+    list = players.filter((p) => !p.mod);
+    info = inf || {};
+    table.classList.toggle('night', phase === 'night');
+    const names = new Set(list.map((p) => p.name));
+    for (const [name, el] of cards) {
+      if (!names.has(name)) {
+        el.remove();
+        cards.delete(name);
+      }
+    }
+    list.forEach((p, i) => {
+      let el = cards.get(p.name);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'seat-card deal';
+        el.innerHTML = '<div class="tc-num"></div><div class="tc-flip"><div class="tc-face tc-back">' + BACK + '</div><div class="tc-face tc-front"><img alt="" draggable="false"><span></span></div></div><div class="tc-name"></div><div class="tc-badge"></div><div class="tc-say"></div>';
+        el.style.animationDelay = i * 0.05 + 's';
+        table.append(el);
+        cards.set(p.name, el);
+        setTimeout(() => el.classList.remove('deal'), 700 + i * 50);
+      }
+      const card = info.cards?.[p.name.toLowerCase()];
+      el.classList.toggle('up', !!card);
+      if (card) {
+        const img = el.querySelector('img');
+        if (img.getAttribute('src') !== card.img) img.src = card.img;
+        el.querySelector('.tc-front span').textContent = card.label;
+      }
+      el.classList.toggle('dead', !!p.dead);
+      el.classList.toggle('mine', !!info.me && info.me.toLowerCase() === p.name.toLowerCase());
+      el.querySelector('.tc-num').textContent = '#' + (i + 1);
+      el.querySelector('.tc-name').textContent = (p.dead ? '💀 ' : '') + p.name;
+    });
+    layout();
+  }
+  function clearTable() {
+    for (const el of cards.values()) el.remove();
+    cards.clear();
+    table?.remove();
+    table = null;
+  }
+  let bannerT = 0;
+  function banner(text, cls = '') {
+    if (!table) return;
+    const b = table.querySelector('.tt-banner');
+    b.textContent = text;
+    b.className = 'tt-banner on ' + cls;
+    clearTimeout(bannerT);
+    bannerT = setTimeout(() => (b.className = 'tt-banner'), 2400);
+  }
+  function say(name, text) {
+    const el = cards.get(name);
+    if (!el || !text) return;
+    const b = el.querySelector('.tc-say');
+    const t = text.length > 100 ? text.slice(0, 99) + '…' : text;
+    b.textContent = t;
+    b.classList.add('on');
+    clearTimeout(el._say);
+    el._say = setTimeout(() => b.classList.remove('on'), Math.min(14000, 2800 + t.length * 70));
+  }
+
+  // Hook into the scene: in The Trials the table replaces the village and the videos.
+  const baseScene = window.setScene;
+  window.setScene = function (phase) {
+    const root = document.getElementById('scene');
+    if (!window.TRIALS) {
+      root?.classList.remove('trials');
+      clearTable();
+      return baseScene(phase);
+    }
+    if (!root) return;
+    window.PixelScene?.hide();
+    for (const v of root.querySelectorAll('video.scene-video')) {
+      v.classList.remove('on');
+      v.pause();
+    }
+    root.classList.add('trials');
+    ensureTable(root).classList.toggle('night', phase === 'night');
+  };
+  const baseChars = window.setFireCharacters;
+  window.setFireCharacters = function (players, phase, inf) {
+    if (!window.TRIALS) return baseChars(players, phase, inf);
+    baseChars([], phase, inf); // no characters at the table
+    setTable(players, phase, inf);
+  };
+  const baseSay = window.sceneSay;
+  window.sceneSay = (name, text) => (window.TRIALS ? say(name, text) : baseSay(name, text));
+  const baseRelayout = window.sceneRelayout;
+  window.sceneRelayout = () => (window.TRIALS ? layout() : baseRelayout());
+  // The village's announcements (trial, verdict, deaths, a new day) show as a line over the table.
+  if (window.PixelScene) {
+    const baseEvent = window.PixelScene.event;
+    window.PixelScene.event = function (kind, data = {}) {
+      if (!window.TRIALS) return baseEvent.call(this, kind, data);
+      if (kind === 'trial') banner(`⚖️ ${data.accused} is on trial`);
+      else if (kind === 'guilty') banner('⚖️ Guilty', 'bad');
+      else if (kind === 'innocent') banner('⚖️ Innocent', 'good');
+      else if (kind === 'death') banner('☠️ A card is turned', 'bad');
+      else if (kind === 'mayor') banner(`🎩 ${data.name} is the new mayor`);
+      else if (kind === 'prophet') banner(`✝️ ${data.name} has risen`, 'good');
+      else if (kind === 'start') banner('🕯️ The trials begin');
+    };
+  }
+})();

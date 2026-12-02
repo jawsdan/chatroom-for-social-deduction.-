@@ -84,8 +84,19 @@ function applyBatmanFilter(on) {
   document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
   fxRole = undefined;
 }
+// The Trials: the Original roles, played at a card table. No characters: your role card is your picture.
+const trialsMode = () => !!window.TRIALS;
+const modeName = () => (trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
 function applyGameMode(mode) {
+  const trials = mode === 'trials';
   mode = mode === 'darkknight' ? 'darkknight' : 'classic';
+  if (trials !== !!window.TRIALS) {
+    window.TRIALS = trials;
+    document.body.classList.toggle('mode-trials', trials);
+    if (trials) $('charSelect').classList.add('hidden');
+    document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
+    if (mode === skinMode) window.setScene?.(currentPhase);
+  }
   if (mode === skinMode) return;
   skinMode = mode;
   // The background videos follow the game mode too.
@@ -287,7 +298,7 @@ socket.on('state', (s) => {
   }
   if (channel === 'wolf' && !s.me.wolfAccess) channel = 'lobby';
   // Live pixel village: the main chat shows as speech bubbles over the characters. With the videos it's a normal chat.
-  document.body.classList.toggle('lobby-quiet', s.display?.background !== 'video');
+  document.body.classList.toggle('lobby-quiet', s.display?.background !== 'video' || s.mode === 'trials');
   document.body.dataset.channel = channel;
   renderAll(false);
   // Players who picked a character stand by the fire.
@@ -2806,7 +2817,14 @@ let charAfterJoin = false;
 let lastScenePick = null;
 // What the village square needs to know (all of it public): is a game running, and who is on trial.
 function sceneInfo(s) {
-  return { running: s.gameState === 'running', trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, votes: s.trial.votes } : null };
+  // The Trials: the role cards this player may see face up (their own, their pack's, their family's).
+  const known = {};
+  if (s.me?.role) known[key(s.me.name)] = s.me.role;
+  for (const [k, r] of Object.entries(s.me?.packRoles || {})) known[k] = r;
+  for (const f of s.me?.family || []) known[key(f.name)] = f.role;
+  for (const [k, r] of Object.entries(s.modView?.roles || {})) known[k] = r;
+  const cards = Object.fromEntries(Object.entries(known).filter(([, r]) => r && ROLE[r]).map(([k, r]) => [k, { img: ROLE_IMG[r], label: ROLE[r].label }]));
+  return { running: s.gameState === 'running', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }
 
 // ---------- Menu music ----------
@@ -3010,8 +3028,8 @@ function renderMainMenu() {
     const modeIcon = el('img');
     modeIcon.src = ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
-    if (amMod()) page.append(menuTab('⚙️', 'Game settings', `${dkMode() ? 'The Dark Knight' : 'Original'} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
-    else page.append(menuTab(modeIcon, 'Game mode', dkMode() ? 'The Dark Knight' : 'Original', () => menuGo('mode'), 'mt-mode'));
+    if (amMod()) page.append(menuTab('⚙️', 'Game settings', `${modeName()} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
+    else page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
     page.append(menuTab('📖', 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab('👥', amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
     let charIcon = '🙂';
@@ -3020,7 +3038,7 @@ function renderMainMenu() {
       charIcon.src = c.still || c.img;
       charIcon.alt = '';
     }
-    page.append(menuTab(charIcon, 'Choose character', c ? c.name : 'Random villager', openCharSelect, 'mt-char'));
+    if (!trialsMode()) page.append(menuTab(charIcon, 'Choose character', c ? c.name : 'Random villager', openCharSelect, 'mt-char'));
     if (!amMod() && state.moderator) {
       const m = el('p', 'mm-note', `🛡️ ${state.moderator} is the moderator.`);
       page.append(m);
@@ -3068,7 +3086,7 @@ function renderMainMenu() {
     modeIcon.src = ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     page.append(menuTab('🎭', 'Roles', randomizeOnStart ? 'Random roles when the game starts' : 'You hand out the roles', () => menuGo('roles'), 'mt-roles'));
-    page.append(menuTab(modeIcon, 'Game mode', dkMode() ? 'The Dark Knight' : 'Original', () => menuGo('mode'), 'mt-mode'));
+    page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
     const modOff = state.display?.filters === false;
     page.append(menuTab('✨', 'Filters', `Role filters ${modOff ? 'off' : 'on'} · Batman filter ${state.display?.batman === false ? 'off' : 'on'}`, () => menuGo('filters'), 'mt-filters-all'));
     const pix = state.display?.background !== 'video';
@@ -3089,6 +3107,7 @@ function renderMainMenu() {
     for (const [m, title, desc, art] of [
       ['classic', 'Original', 'Werewolves hide in the village. Doctor, Detective, Officer and the family.', 'werewolf'],
       ['darkknight', 'The Dark Knight', 'The Joker and his villains against Batman, Gordon and Thomas Wayne in Gotham.', 'dkjoker'],
+      ['trials', 'The Trials', 'A candlelit table with a pentagram. No characters: every player is a card, and your role is your picture.', 'demon'],
     ]) {
       const on = (state.mode || 'classic') === m;
       const img = el('img');
@@ -3249,7 +3268,7 @@ function renderStartScreen() {
   modeRow.append(el('div', 'start-label', 'Game mode'));
   if (amMod()) {
     const seg = el('div', 'segmented');
-    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight']]) {
+    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials']]) {
       const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t);
       b.type = 'button';
       b.onclick = () => socket.emit('mode:set', m);
@@ -3617,6 +3636,7 @@ function myCharacter() {
   return state?.users.find((u) => key(u.name) === key(me))?.character || null;
 }
 function openCharSelect() {
+  if (trialsMode()) return; // The Trials has no characters
   // On phones the character is picked before the game, not in the middle of it.
   if (isPhone() && state?.gameState === 'running') return;
   closeDrawers();
