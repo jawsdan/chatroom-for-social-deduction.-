@@ -948,7 +948,7 @@ function abilityResults(outcome, vig = []) {
       else if (mine.saved) out.push([k, { kind: 'vigil', text: `You shot at ${mine.target}, but they survived. Someone protected them.`, tone: 'neutral', target: mine.target }]);
       else out.push([k, { kind: 'vigil', text: `You killed ${mine.target}.`, tone: 'bad', target: mine.target }]);
     } else if (r === 'stalker') {
-      // Whether the player he follows went out tonight (used their ability on someone) or stayed home. Not who.
+      // Where the player he follows went tonight: who they went to, or that they stayed home. Never their role.
       const t = stalkNow(k);
       const tName = t ? userByName(t)?.name || t : null;
       const a = t ? nightActions.get(t) : null;
@@ -956,7 +956,7 @@ function abilityResults(outcome, vig = []) {
       if (!tName) text = 'You did not follow anyone last night.';
       else if (arrestedTonight === t) text = `You followed ${tName}. They were under arrest and stayed home.`;
       else if (!a || a.skip || !a.target || key(a.target) === t) text = `You followed ${tName}. They stayed home last night.`;
-      else text = `You followed ${tName}. They went out last night.`;
+      else text = `You followed ${tName}. Last night they went to ${a.target}.`;
       out.push([k, { kind: 'stalk', text, tone: 'neutral', target: tName }]);
     } else if (r === 'demon') {
       const held = possessedNow().get(k);

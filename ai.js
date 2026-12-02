@@ -57,11 +57,11 @@ const infoIn = (mode, r) => (mode === 'darkknight' && DK_ROLE_INFO[r]) || (mode 
 
 const ROLE_INFO = {
   watcher:
-    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. Each night you each follow a player with the Follow button and learn in the morning whether they went out or stayed home (not who they went to). You don't kill.",
+    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. Each night you each follow a player with the Follow button and learn in the morning who they went to, or that they stayed home. You never learn their role. You don't kill.",
   watcher2:
-    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. Each night you each follow a player with the Follow button and learn in the morning whether they went out or stayed home (not who they went to). You don't kill.",
+    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. Each night you each follow a player with the Follow button and learn in the morning who they went to, or that they stayed home. You never learn their role. You don't kill.",
   stalker:
-    "Stalker (wolf side). You don't kill. Each night use the Follow button to pick a player; you keep following them until you pick someone else. In the morning you learn whether they went out (used their ability on someone) or stayed home, but not who they went to. On Hard, you look like an ordinary villager to the Detective. Two Stalkers in the game are called the Watchers.",
+    "Stalker (wolf side). You don't kill. Each night use the Follow button to pick a player; you keep following them until you pick someone else. In the morning you learn who they went to (who they used their ability on) or that they stayed home. You never learn their role. On Hard, you look like an ordinary villager to the Detective. Two Stalkers in the game are called the Watchers.",
   crookedcop:
     "Crooked Cop (wolf side). You are on the wolves' payroll, but you don't kill. Once per game, use the Forge button to pick a player and write a fake manifesto for them. When they die, your forgery is shown instead of their real manifesto. You can rewrite it as often as you like until then. You also have your own manifesto like everyone else.",
   cupid:
