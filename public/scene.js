@@ -480,6 +480,8 @@ window.SCENE_HD = (function () {
     const path = [0, 2, 4, 1, 3].map((i, n) => (n ? 'L' : 'M') + star[i][0].toFixed(1) + ' ' + star[i][1].toFixed(1)).join(' ') + 'Z';
     table.innerHTML =
       '<div class="tt-decor">' + decor() + '</div>' +
+      // the painted clearing: grass, skulls, the pentagram with its rune stones and the fire
+      '<div class="tt-ground"><i class="tt-fire"></i></div>' +
       '<div class="tt-fog"></div><div class="tt-fog two"></div>' +
       // the big skull watching from the side: its eyes glow and flicker
       '<div class="tt-watcher"><svg viewBox="0 0 60 60" aria-hidden="true">' + SKULL('#b9cbbf', '#020807') + '<circle class="glow" cx="20" cy="31" r="3"/><circle class="glow" cx="40" cy="31" r="3"/></svg></div>' +
@@ -536,6 +538,12 @@ window.SCENE_HD = (function () {
     const pr = Math.max(34, Math.min(rx - cw * 0.85, ry - ch * 0.7, height * 0.3));
     const penta = table.querySelector('.tt-penta');
     penta.style.cssText = `left:${cx}px;top:${cy}px;width:${pr * 2}px;height:${pr * 2}px`;
+    // The painting is 1672x941 with the pentagram's middle at (836, 440) and a radius of 370:
+    // scale and place it so the circle sits just inside the ring of cards.
+    const R = Math.max(70, Math.min(rx - cw * 0.55, ry - ch * 0.5));
+    const sc = Math.max(R / 370, (phone ? 0.5 : 0.62) * Math.max(sr.width / 1672, sr.height / 941));
+    const ground = table.querySelector('.tt-ground');
+    ground.style.cssText = `left:${cx - 836 * sc}px;top:${cy - 440 * sc}px;width:${1672 * sc}px;height:${941 * sc}px`;
     const hud = table.querySelector('.tt-hud');
     hud.style.left = left + 10 + 'px';
     hud.style.top = top + 4 + 'px';

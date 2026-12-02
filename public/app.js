@@ -95,6 +95,7 @@ function applyGameMode(mode) {
     document.body.classList.toggle('mode-trials', trials);
     if (trials) $('charSelect').classList.add('hidden');
     document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
+    fxRole = undefined;
     if (mode === skinMode) window.setScene?.(currentPhase);
   }
   if (mode === skinMode) return;
@@ -2092,7 +2093,8 @@ try {
 } catch {}
 const filtersOn = () => myFilters && state?.display?.filters !== false;
 function renderRoleFx() {
-  let raw = !state || amMod() ? null : state.me.role || null;
+  // The Trials has its own dark look: no role colours or decorations on top of it.
+  let raw = !state || amMod() || trialsMode() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
   document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');

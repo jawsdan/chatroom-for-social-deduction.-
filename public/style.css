@@ -2421,6 +2421,17 @@ body.lobby-quiet .trial-banner {
 .seat-card.side-r .tc-say { left: auto; right: calc(var(--ch) * 0.36 + 10px); bottom: auto; top: 0; transform: translateY(-50%); text-align: left; }
 @media (max-width: 760px) { .tc-say { max-width: 130px; font-size: 0.68rem; } .seat-card.side-r .tc-say, .seat-card.side-l .tc-say { left: 0; right: auto; top: auto; bottom: calc(var(--ch) * 0.5 + 22px); transform: translateX(-50%); } }
 /* The glass panels pick up the table's colours */
+/* The painted clearing. Its edges are already almost black; the mask melts them into the dark around it. */
+.scene.trials, .trials-table { background: #00080a !important; }
+.tt-ground {
+  position: absolute; background: url(img/trials-table.webp?v=1) center / 100% 100% no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%);
+}
+/* a living flicker over the painted fire */
+.tt-fire { position: absolute; left: 50%; top: 45.2%; width: 9%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 170, 70, 0.55), rgba(255, 120, 40, 0.18) 45%, transparent 70%); mix-blend-mode: screen; animation: ttFire 0.5s ease-in-out infinite alternate; }
+@keyframes ttFire { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0.7; } to { transform: translate(-50%, -52%) scale(1.15); opacity: 1; } }
+.tt-penta { display: none; }
+.tt-tuft { color: #072a26 !important; }
 /* Creepy clearing: grass, skulls, a watcher in the dark */
 .tt-decor { position: absolute; inset: 0; }
 .tt-tuft { position: absolute; width: 34px; color: #0f3d36; }
