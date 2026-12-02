@@ -158,8 +158,24 @@ function wolfNames() {
   return [...roles.entries()].filter(([, r]) => isWolfRole(r)).map(([k]) => userByName(k)?.name || k);
 }
 
+// The Trials: every Villager gets one of nine villager pictures at random (as different from each other as possible).
+const VILLAGER_LOOKS = 9;
+let looks = new Map(); // player key -> 0..8
+function ensureLooks() {
+  if (gameMode !== 'trials') return;
+  for (const k of [...looks.keys()]) if (roles.get(k) !== 'civilian') looks.delete(k);
+  for (const [k, r] of roles) {
+    if (r !== 'civilian' || looks.has(k)) continue;
+    const used = [...looks.values()];
+    const count = (n) => used.filter((x) => x === n).length;
+    const least = Math.min(...Array.from({ length: VILLAGER_LOOKS }, (_, n) => count(n)));
+    const free = Array.from({ length: VILLAGER_LOOKS }, (_, n) => n).filter((n) => count(n) === least);
+    looks.set(k, free[Math.floor(Math.random() * free.length)]);
+  }
+}
 // Tell players whose shown role changed, with a pop-up and a note in their moderator chat.
 function announceRoleChanges(before, force = false) {
+  ensureLooks();
   const after = displayRoleMap();
   const modName = users.get(moderatorId)?.name || 'Moderator';
   const keys = new Set([...before.keys(), ...after.keys()]);
@@ -168,7 +184,7 @@ function announceRoleChanges(before, force = false) {
     if (!force && before.get(k) === role) continue;
     if (role) pushModThread(k, msg(modName, `role: ${role}`, { moderator: true, role }));
     const u = userByName(k);
-    if (u) io.to(u.id).emit('role:assigned', { role });
+    if (u) io.to(u.id).emit('role:assigned', { role, look: looks.get(k) ?? null });
   }
   sendWolfHistoryToAll();
 }
@@ -243,6 +259,7 @@ function broadcastState() {
       family: familyFor(u.name, id),
       // Civilians who are alive can vote for a mayor until one is elected (secret: only the counts are shown).
       mayorVote: gameState === 'running' && !mayor && id !== moderatorId && isCivilianVoter(key(u.name)) ? { ...mayorTally(), my: mayorVotes.get(key(u.name)) || null, candidates: mayorCandidates() } : null,
+      look: gameMode === 'trials' && myRole === 'civilian' ? looks.get(key(u.name)) ?? null : null,
       wolfmates: isWolfRole(myRole) ? wolfNames() : [],
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
@@ -287,6 +304,7 @@ function broadcastState() {
         disguises: Object.fromEntries(disguises),
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
+        looks: gameMode === 'trials' ? Object.fromEntries(looks) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
     }
@@ -408,6 +426,7 @@ function wipeEverything(reason) {
   prophetUsed = new Set();
   possessed = new Map();
   lovers = null;
+  looks = new Map();
   trial = null;
   phase = 'day';
   phaseStartedAt = Date.now();
@@ -1119,6 +1138,7 @@ function randomizeRoles(quiet = false) {
   }
   const before = displayRoleMap();
   roles = new Map(players.map((p, i) => [key(p.name), deck[i]]));
+  looks = new Map();
   protectedNames = new Set();
   prophetRise = new Map();
   prophetUsed = new Set();

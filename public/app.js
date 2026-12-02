@@ -510,10 +510,17 @@ socket.on('phase:changed', ({ phase, silent }) => {
 });
 
 // The secret role pop-up. preview = shown from the main menu's role overview.
+// The Trials: a Villager's own picture (one of nine, dealt at random).
+const villagerImg = (n) => `img/trials/villager-${n}.webp?v=1`;
+let myLook = null;
 function roleCard(card, role, preview = false) {
   const r = ROLE[role];
   const art = el('div', 'art role');
   art.innerHTML = ART[role];
+  if (!preview && trialsMode() && role === 'civilian' && myLook != null) {
+    art.className = 'art role full-card';
+    art.innerHTML = `<img src="${villagerImg(myLook)}" alt="" draggable="false">`;
+  }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
   const article = { joker: 'the ', vigilante: 'the ', batman: '' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
@@ -535,7 +542,8 @@ function roleTeams() {
     ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon']],
   ];
 }
-socket.on('role:assigned', ({ role }) => {
+socket.on('role:assigned', ({ role, look }) => {
+  myLook = look ?? null;
   if (!role) return toast('The moderator removed your role.');
   // Wait for any open pop-up (like the morning news) before showing a new role.
   const show = () => openModal((card) => roleCard(card, role));
@@ -2871,7 +2879,12 @@ function sceneInfo(s) {
   for (const [k, r] of Object.entries(s.me?.packRoles || {})) known[k] = r;
   for (const f of s.me?.family || []) known[key(f.name)] = f.role;
   for (const [k, r] of Object.entries(s.modView?.roles || {})) known[k] = r;
-  const cards = Object.fromEntries(Object.entries(known).filter(([, r]) => r && ROLE[r]).map(([k, r]) => [k, { img: ROLE_IMG[r], label: ROLE[r].label }]));
+  const lookOf = (k) => (k === key(s.me?.name || '') ? s.me?.look : s.modView?.looks?.[k]);
+  const cards = Object.fromEntries(
+    Object.entries(known)
+      .filter(([, r]) => r && ROLE[r])
+      .map(([k, r]) => [k, r === 'civilian' && s.mode === 'trials' && lookOf(k) != null ? { img: villagerImg(lookOf(k)), label: ROLE[r].label, full: true } : { img: ROLE_IMG[r], label: ROLE[r].label }])
+  );
   return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }
 
