@@ -2349,3 +2349,18 @@ body.lobby-quiet .trial-banner {
 .assign-nav { flex-shrink: 0; width: 26px; height: 38px; padding: 0; border: none; border-radius: 9px; background: var(--surface); color: var(--text); font-size: 1.3rem; font-weight: 800; line-height: 1; }
 .assign-nav:hover { background: var(--accent-soft); color: var(--accent); }
 .assign-list.no-prev .assign-nav.prev, .assign-list.no-next .assign-nav.next { visibility: hidden; }
+/* Click effect: a ring that grows and fades, with six small sparks flying out */
+.click-fx { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
+.click-fx::before {
+  content: ''; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
+  border: 2.5px solid #7c5cff; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 10px rgba(124, 92, 255, 0.7);
+  animation: clickRing 0.45s ease-out forwards;
+}
+.click-fx i {
+  position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #7c5cff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 5px rgba(124, 92, 255, 0.9); transform: rotate(var(--a)) translateX(4px);
+  animation: clickSpark 0.45s ease-out forwards;
+}
+@keyframes clickRing { from { transform: scale(0.4); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes clickSpark { from { transform: rotate(var(--a)) translateX(4px) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateX(24px) scale(0.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .click-fx { display: none; } }

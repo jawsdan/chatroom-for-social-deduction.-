@@ -4175,3 +4175,21 @@ socket.on('batman:rise', ({ you, name, secret }) => {
   if ($('modal').classList.contains('hidden')) show();
   else clueQueue.push({ __result: show });
 });
+
+// ---------- Click effect ----------
+// A small ring and a few sparks where you click or tap something clickable.
+document.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  const t = e.target.closest?.('button, a, select, summary, [role="button"], .char-tile, .tile, label');
+  if (!t || t.disabled) return;
+  const fx = el('div', 'click-fx');
+  fx.style.left = e.clientX + 'px';
+  fx.style.top = e.clientY + 'px';
+  for (let i = 0; i < 6; i++) {
+    const s = el('i');
+    s.style.setProperty('--a', i * 60 + 15 + 'deg');
+    fx.append(s);
+  }
+  document.body.append(fx);
+  setTimeout(() => fx.remove(), 520);
+}, { passive: true });
