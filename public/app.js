@@ -135,7 +135,7 @@ function applyGameModeBase(mode) {
   fxRole = undefined;
 }
 
-$('joinLogo').innerHTML = ART.night;
+$('joinLogo') && ($('joinLogo').innerHTML = ART.night);
 // On phones and tablets, don't pop the keyboard up by itself.
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 function focusComposer() {
@@ -3065,7 +3065,16 @@ function renderMainMenu() {
   const head = el('div', 'mm-head');
   const logo = el('div', 'mm-logo');
   logo.innerHTML = dkMode() ? ART.dkbatman : ART.night;
-  head.append(logo, el('h1', '', dkMode() ? 'The Dark Knight' : 'Village Chat'), el('div', 'mm-tagline', dkMode() ? 'Gotham needs a hero tonight' : 'Trust no one around the fire'));
+  if (dkMode()) head.append(logo, el('h1', '', 'The Dark Knight'), el('div', 'mm-tagline', 'Gotham needs a hero tonight'));
+  else {
+    // The game's logo, with the tagline under it.
+    head.classList.add('mm-head-logo');
+    const img = el('img', 'game-logo');
+    img.src = 'img/logo.webp?v=1';
+    img.alt = 'Calling Card';
+    img.draggable = false;
+    head.append(img, el('div', 'mm-tagline', trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire'));
+  }
   card.append(head);
 
   const page = el('div', 'mm-page');
@@ -3317,7 +3326,7 @@ function renderStartScreen() {
   const logo = el('div', 'start-logo');
   logo.innerHTML = ART.night;
   if (dkMode()) logo.innerHTML = ART.dkbatman;
-  card.append(min, logo, el('h2', '', dkMode() ? 'The Dark Knight' : 'Village Chat'));
+  card.append(min, logo, el('h2', '', dkMode() ? 'The Dark Knight' : 'Calling Card'));
   if (assigning) {
     renderAssigning(card, players);
     box.append(card);

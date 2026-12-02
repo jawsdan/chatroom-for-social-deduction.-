@@ -2512,3 +2512,9 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 .tc-pips .pts { margin-left: 3px; font-size: 0.66rem; font-weight: 800; color: #ffb4a0; text-shadow: 0 1px 2px #000; }
 .seat-card.turn .tc-face { box-shadow: 0 0 0 3px #ffd166, 0 0 24px 6px rgba(255, 209, 102, 0.7) !important; }
 .seat-card .tc-name { top: calc(var(--ch) * 0.5 + 40px); }
+/* The Calling Card logo */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.game-logo { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; border-radius: 14px; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55)); user-select: none; }
+.join-card .game-logo { margin: -8px auto 4px; }
+.mm-head.mm-head-logo { flex-direction: column; gap: 6px; }
+.mm-head.mm-head-logo .game-logo { max-width: 360px; }

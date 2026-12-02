@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
-  <title>Village Chat</title>
+  <title>Calling Card</title>
   <!-- Install as an app (iPad/iPhone "Add to Home Screen", and Android/desktop) -->
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#12152f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Village Chat" />
+  <meta name="apple-mobile-web-app-title" content="Calling Card" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -24,8 +24,8 @@
   <div id="join" class="join">
     <div class="join-bg"></div>
     <form id="joinForm" class="join-card">
-      <div class="join-logo" id="joinLogo"></div>
-      <h1>Village Chat</h1>
+      <img class="game-logo" src="img/logo.webp?v=1" alt="Calling Card" draggable="false" />
+      <h1 class="sr-only">Calling Card</h1>
       <p>Talk, scheme and vote. A chatroom for werewolf-style games.</p>
       <label class="field">
         <span>Your name</span>
@@ -34,7 +34,7 @@
       <button type="submit" class="btn btn-primary btn-lg">Enter the village →</button>
       <div id="joinError" class="error" role="alert"></div>
       <div id="installTip" class="install-tip hidden">
-        <span>📲 Tip: tap <b>Share</b> then <b>Add to Home Screen</b> to use Village Chat like an app.</span>
+        <span>📲 Tip: tap <b>Share</b> then <b>Add to Home Screen</b> to use Calling Card like an app.</span>
         <button type="button" id="installTipClose" class="icon-btn" aria-label="Hide tip">✕</button>
       </div>
     </form>
@@ -64,7 +64,7 @@
     <aside class="side side-left" id="sideLeft">
       <div class="brand">
         <div class="brand-logo" id="brandLogo"></div>
-        <span>Village Chat</span>
+        <span>Calling Card</span>
       </div>
 
       <div class="profile-box" id="profileBox">

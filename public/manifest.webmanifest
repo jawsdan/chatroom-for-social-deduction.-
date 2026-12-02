@@ -1,6 +1,6 @@
 {
-  "name": "Village Chat",
-  "short_name": "Village Chat",
+  "name": "Calling Card",
+  "short_name": "Calling Card",
   "description": "A chatroom for werewolf-style social deduction games.",
   "start_url": "/",
   "scope": "/",

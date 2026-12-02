@@ -1,4 +1,4 @@
-# Village Chat
+# Calling Card
 
 A real-time chatroom for werewolf-style social deduction games.
 
