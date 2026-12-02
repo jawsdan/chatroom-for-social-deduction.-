@@ -3188,7 +3188,7 @@ function renderMainMenu() {
     for (const [m, title, desc, art] of [
       ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
       ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
-      ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Find them before the last candle burns out, or hide among the villagers and finish the ritual.', 'demon'],
+      ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'demon'],
     ]) {
       const on = (state.mode || 'classic') === m;
       const img = el('img');
