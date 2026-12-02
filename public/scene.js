@@ -506,7 +506,9 @@ window.SCENE_HD = (function () {
     const tb = document.getElementById('trialBanner');
     const tbr = tb && !tb.classList.contains('hidden') ? tb.getBoundingClientRect() : null;
     const hb = head ? head.getBoundingClientRect().bottom : cr.top;
-    const cTop = composer ? composer.getBoundingClientRect().top : cr.bottom;
+    // Above the message box, or above the hand of cards when it is showing.
+    const hb2 = document.getElementById('tcBar');
+    const cTop = hb2 && !hb2.classList.contains('hidden') ? hb2.getBoundingClientRect().top : composer ? composer.getBoundingClientRect().top : cr.bottom;
     const top = (tbr && tbr.bottom < cTop - 200 ? Math.max(hb, tbr.bottom) : hb) - sr.top + 8;
     const bottom = (tbr && tbr.bottom >= cTop - 200 ? tbr.top : cTop) - sr.top - 8;
     const left = cr.left - sr.left;
@@ -605,7 +607,7 @@ window.SCENE_HD = (function () {
       if (!el) {
         el = document.createElement('div');
         el.className = 'seat-card deal';
-        el.innerHTML = '<div class="tc-num"></div><div class="tc-flip"><div class="tc-face tc-back">' + BACK + '</div><div class="tc-face tc-front"><img alt="" draggable="false"><span></span></div></div><div class="tc-name"></div><div class="tc-badge"></div><div class="tc-say"></div>';
+        el.innerHTML = '<div class="tc-num"></div><div class="tc-pips"></div><div class="tc-flip"><div class="tc-face tc-back">' + BACK + '</div><div class="tc-face tc-front"><img alt="" draggable="false"><span></span></div></div><div class="tc-name"></div><div class="tc-badge"></div><div class="tc-say"></div>';
         el.style.animationDelay = i * 0.05 + 's';
         table.append(el);
         cards.set(p.name, el);
@@ -623,6 +625,17 @@ window.SCENE_HD = (function () {
       el.classList.toggle('dead', !!p.dead);
       el.classList.toggle('mine', !!info.me && info.me.toLowerCase() === p.name.toLowerCase());
       el.querySelector('.tc-num').textContent = '#' + (i + 1);
+      // The card game: whose turn it is, secret cards (hidden or turned over), blue cards and accusations.
+      const seat = info.game?.seats?.find((x) => x.name === p.name);
+      el.classList.toggle('turn', !!info.game && info.game.turn === p.name);
+      const pips = el.querySelector('.tc-pips');
+      if (seat) {
+        const ICON = { ward: '🛡️', shackles: '⛓️', lantern: '🏮' };
+        pips.innerHTML =
+          seat.secrets.map((t) => `<i class="pip ${t || 'down'}">${t === 'witch' ? 'W' : t === 'innocent' ? 'I' : ''}</i>`).join('') +
+          (seat.blue.length ? `<span class="blue">${seat.blue.map((b) => ICON[b] || '').join('')}</span>` : '') +
+          (seat.points ? `<span class="pts">⚖️${seat.points}/${info.game.accuseAt}</span>` : '');
+      } else pips.innerHTML = '';
       el.querySelector('.tc-name').textContent = (p.dead ? '💀 ' : '') + p.name;
     });
     layout();
@@ -687,6 +700,7 @@ window.SCENE_HD = (function () {
     window.PixelScene.event = function (kind, data = {}) {
       if (!window.TRIALS) return baseEvent.call(this, kind, data);
       if (kind === 'trial') banner(`⚖️ ${data.accused} is on trial`);
+      else if (kind === 'hex') banner(`🕯️ ${data.name} is hexed and goes first`);
       else if (kind === 'guilty') banner('⚖️ Guilty', 'bad');
       else if (kind === 'innocent') banner('⚖️ Innocent', 'good');
       else if (kind === 'death') banner('☠️ A card is turned', 'bad');

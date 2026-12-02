@@ -232,6 +232,7 @@ function fillCivilians() {
 
 function broadcastState() {
   fillCivilians();
+  tgSweep();
   const trialPublic = trial
     ? {
         accused: trial.accusedName,
@@ -263,6 +264,7 @@ function broadcastState() {
     clues,
     dead: [...killedNames],
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
+    cards: tgPublic(),
   };
   for (const [id, sock] of io.sockets.sockets) {
     const u = users.get(id);
@@ -297,6 +299,7 @@ function broadcastState() {
       disguise: myRole === 'clayface' ? { role: disguises.get(key(u.name)) || 'civilian', options: CLAY_OPTIONS } : null,
       ai: { enabled: aiHelper.enabled, left: aiHelper.questionsLeft(key(u.name)), max: aiHelper.maxPerGame, busy: aiHelper.isBusy(key(u.name)) },
     };
+    s.me.cards = tgPrivate(u.name, id === moderatorId);
     s.me.arrestedToday = !!dayArrest && key(dayArrest.target) === key(u.name);
     s.me.arrestedTonight = arrestedTonight === key(u.name);
     if (id !== moderatorId && myRole === 'officer' && !killedNames.has(key(u.name))) {
@@ -458,6 +461,7 @@ function wipeEverything(reason) {
   lovers = null;
   looks = new Map();
   covers = new Map();
+  tgStop();
   trial = null;
   phase = 'day';
   phaseStartedAt = Date.now();
@@ -775,6 +779,8 @@ const isPossessed = (name) => [...possessedNow().values()].includes(key(name));
 const looksEvil = (name) => isWolfRole(roles.get(key(name))) || isPossessed(name);
 // Did a (clear-headed) doctor protect this player tonight?
 function isHealed(target) {
+  // The Trials: a Ward, or a confession at dawn, saves the Witches' target.
+  if (tg?.saved?.has(key(target))) return true;
   const poisoned = poisonedTonight();
   return [...nightActions].some(([k, a]) => a.kind === 'heal' && a.target && key(a.target) === key(target) && !poisoned.has(k));
 }
@@ -1355,6 +1361,528 @@ function aiAsk(u, rawText) {
   broadcastState();
 }
 
+// ---------- The Trials: the card game ----------
+// Every player holds hidden Secret cards (Innocent or Witch) that work as lives, and a hand of action cards.
+// On your turn: draw 2 cards, or play cards on other players. Accusations add points; at 5 points the
+// accused turns over one of their secret cards. A Witch card turned over exposes a Witch. A deck event,
+// Whispers, passes secret cards around; Midnight (the last card) brings the night.
+const TC = {
+  peek: { name: 'Peek', color: 'green', icon: '👁️', text: "Secretly look at one of a player's hidden cards." },
+  pickpocket: { name: 'Pickpocket', color: 'green', icon: '🫳', text: "Take a random card from a player's hand." },
+  swap: { name: 'Swap', color: 'green', icon: '🔁', text: 'Swap your whole hand with a player.' },
+  cleanse: { name: 'Cleanse', color: 'green', icon: '💧', text: 'Remove every blue card from a player.' },
+  ward: { name: 'Ward', color: 'blue', icon: '🛡️', text: 'Protects the player from the night kill. Stays until removed.' },
+  shackles: { name: 'Shackles', color: 'blue', icon: '⛓️', text: 'The player skips their next turn.' },
+  lantern: { name: 'Lantern', color: 'blue', icon: '🏮', text: 'Nobody can accuse this player. Stays until removed.' },
+  suspicion: { name: 'Suspicion', color: 'red', icon: '❓', points: 1, text: '1 accusation point.' },
+  accusation: { name: 'Accusation', color: 'red', icon: '☝️', points: 2, text: '2 accusation points.' },
+  whispers: { name: 'Whispers', color: 'event', icon: '🌀', text: 'Everyone passes a random hidden card to the player on their right.' },
+  midnight: { name: 'Midnight', color: 'event', icon: '🌑', text: 'Night falls.' },
+};
+const ACCUSE_AT = 5;
+let tg = null;
+let tgCardId = 1;
+const tgName = (k) => userByName(k)?.name || k;
+const tgShuffle = (a) => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const tgCard = (type) => ({ id: tgCardId++, type });
+const tgAlive = (k) => !isDeadKey(k) && !!userByName(k);
+function tgClearTimers() {
+  if (!tg) return;
+  for (const t of Object.values(tg.timers)) clearTimeout(t);
+  tg.timers = {};
+}
+function tgTimer(name, ms, fn) {
+  clearTimeout(tg.timers[name]);
+  tg.timers[name] = setTimeout(() => tg && fn(), ms);
+}
+function tgStop() {
+  tgClearTimers();
+  tg = null;
+}
+function tgStart() {
+  tgStop();
+  const seats = [...users.values()].filter((u) => u.id !== moderatorId).map((u) => key(u.name));
+  const n = seats.length;
+  if (n < 2) return;
+  const per = n <= 5 ? 5 : n <= 7 ? 4 : 3;
+  const actions = [];
+  const add = (t, c) => {
+    for (let i = 0; i < c; i++) actions.push(tgCard(t));
+  };
+  add('peek', 2);
+  add('pickpocket', 2);
+  add('swap', 1);
+  add('cleanse', 2);
+  add('ward', 2);
+  add('shackles', 2);
+  add('lantern', 1);
+  add('suspicion', Math.max(8, n * 2));
+  add('accusation', Math.max(4, n));
+  tgShuffle(actions);
+  tg = { seats, secrets: new Map(), hands: new Map(), blue: new Map(), points: new Map(), deck: [], discard: [], turn: -1, stage: 'hex', hex: new Map(), hexed: null, reveal: null, played: false, dawn: null, saved: new Set(), gone: new Set(), timers: {}, winner: null, turnEndsAt: 0 };
+  for (const k of seats) {
+    const witch = roles.get(k) === 'werewolf';
+    const cards = Array.from({ length: per }, (_, i) => ({ type: witch && i === 0 ? 'witch' : 'innocent', up: false }));
+    tg.secrets.set(k, tgShuffle(cards));
+    tg.hands.set(k, actions.splice(0, 3));
+    tg.blue.set(k, new Set());
+    tg.points.set(k, 0);
+  }
+  tg.deck = actions;
+  tg.deck.splice(Math.floor(Math.random() * Math.max(1, tg.deck.length * 0.7)), 0, tgCard('whispers'));
+  tg.deck.push(tgCard('midnight'));
+  systemLobby(`🃏 The cards are dealt: ${per} secret cards and 3 action cards each. Before the first turn, the Witches cast a Hex.`);
+  tgHexBots();
+  tgTimer('hex', 45000, () => tgHexDone(true));
+}
+const tgWitches = () => tg.seats.filter((k) => roles.get(k) === 'werewolf' && tgAlive(k));
+function tgHexBots() {
+  for (const k of tgWitches()) {
+    if (!userByName(k)?.bot) continue;
+    setTimeout(() => {
+      if (!tg || tg.stage !== 'hex') return;
+      const pool = tg.seats.filter((o) => o !== k && tgAlive(o) && roles.get(o) !== 'werewolf');
+      if (pool.length) tgHex(k, pool[Math.floor(Math.random() * pool.length)]);
+      broadcastState();
+    }, 1200 + Math.random() * 1500);
+  }
+  if (!tgWitches().length) setTimeout(() => tg && tg.stage === 'hex' && (tgHexDone(true), broadcastState()), 800);
+}
+function tgHex(k, target) {
+  if (!tg || tg.stage !== 'hex' || roles.get(k) !== 'werewolf') return 'Only the Witches cast the Hex.';
+  const t = key(target);
+  if (!tg.seats.includes(t) || !tgAlive(t)) return 'Pick a living player.';
+  tg.hex.set(k, t);
+  if (tgWitches().every((w) => tg.hex.has(w))) tgHexDone(false);
+  return null;
+}
+function tgHexDone(timeout) {
+  if (!tg || tg.stage !== 'hex') return;
+  clearTimeout(tg.timers.hex);
+  const votes = [...tg.hex.values()];
+  let pick = votes.length ? votes.sort((a, b) => votes.filter((v) => v === b).length - votes.filter((v) => v === a).length)[0] : null;
+  if (!pick) {
+    const pool = tg.seats.filter((k) => tgAlive(k));
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  }
+  tg.hexed = pick;
+  tg.stage = 'turns';
+  systemLobby(`🕯️ A Hex has fallen on ${tgName(pick)}. ${tgName(pick)} takes the first turn, then play goes clockwise.`);
+  io.emit('trials:event', { kind: 'hex', name: tgName(pick) });
+  tg.turn = tg.seats.indexOf(pick) - 1;
+  tgNextTurn();
+}
+function tgNextTurn() {
+  if (!tg || tg.stage !== 'turns') return;
+  tg.played = false;
+  for (let i = 0; i < tg.seats.length; i++) {
+    tg.turn = (tg.turn + 1) % tg.seats.length;
+    const k = tg.seats[tg.turn];
+    if (!tgAlive(k)) continue;
+    if (tg.blue.get(k).has('shackles')) {
+      tg.blue.get(k).delete('shackles');
+      tg.discard.push(tgCard('shackles'));
+      systemLobby(`⛓️ ${tgName(k)} is in shackles and skips this turn.`);
+      continue;
+    }
+    tg.turnEndsAt = Date.now() + 90000;
+    tgTimer('turn', 90000, () => {
+      // Too slow: the turn ends by itself (drawing 2 if nothing was played).
+      const who = tg.seats[tg.turn];
+      if (tg.played) tgEndTurn(who);
+      else tgDraw(who);
+      broadcastState();
+    });
+    if (userByName(k)?.bot) tgTimer('bot', 1800 + Math.random() * 1500, () => tgBotTurn(k));
+    return;
+  }
+}
+const tgIsTurn = (k) => tg && tg.stage === 'turns' && tg.seats[tg.turn] === k && !tg.reveal;
+function tgEndTurn(k) {
+  if (!tg || tg.seats[tg.turn] !== k || tg.stage !== 'turns') return;
+  if (tg.reveal) {
+    tg.endAfterReveal = true;
+    return;
+  }
+  tgNextTurn();
+}
+function tgDraw(k) {
+  if (!tgIsTurn(k)) return 'It is not your turn.';
+  if (tg.played) return 'You already played cards this turn. End your turn instead.';
+  const got = [];
+  for (let i = 0; i < 2; i++) {
+    const c = tg.deck.shift();
+    if (!c) break;
+    if (c.type === 'whispers') {
+      tg.discard.push(c);
+      tgWhispers();
+      continue;
+    }
+    if (c.type === 'midnight') {
+      if (got.length) tg.hands.get(k).push(...got.splice(0));
+      systemLobby(`🌑 ${tgName(k)} drew Midnight. Night falls…`);
+      tgMidnight();
+      return null;
+    }
+    got.push(c);
+  }
+  tg.hands.get(k).push(...got);
+  systemLobby(`🃏 ${tgName(k)} drew ${got.length} card${got.length === 1 ? '' : 's'}.`);
+  tgEndTurn(k);
+  return null;
+}
+function tgPlay(k, cardId, targetName) {
+  if (!tgIsTurn(k)) return 'It is not your turn.';
+  const hand = tg.hands.get(k);
+  const i = hand.findIndex((c) => c.id === cardId);
+  if (i < 0) return 'You do not have that card.';
+  const card = hand[i];
+  const def = TC[card.type];
+  const t = key(targetName || '');
+  if (!tg.seats.includes(t) || !tgAlive(t)) return 'Pick a living player.';
+  const self = t === k;
+  if (self && !['ward', 'lantern', 'cleanse'].includes(card.type)) return 'You cannot play that card on yourself.';
+  if (def.color === 'red' && tg.blue.get(t).has('lantern')) return `${tgName(t)} has a Lantern: nobody can accuse them.`;
+  if (def.color === 'blue' && tg.blue.get(t).has(card.type)) return `${tgName(t)} already has ${def.name}.`;
+  hand.splice(i, 1);
+  tg.played = true;
+  const who = tgName(k);
+  const to = tgName(t);
+  if (card.type === 'peek') {
+    const hidden = tg.secrets.get(t).filter((c) => !c.up);
+    if (hidden.length) {
+      const c = hidden[Math.floor(Math.random() * hidden.length)];
+      const looks = c.type === 'witch' || [...possessedNow().values()].includes(t) ? 'Witch' : 'Innocent';
+      sendAbilityResult(k, { kind: 'peek', text: `You peeked at one of ${to}'s hidden cards: ${looks}.`, tone: looks === 'Witch' ? 'bad' : 'good', target: to });
+    }
+    systemLobby(`👁️ ${who} peeked at one of ${to}'s cards.`);
+  } else if (card.type === 'pickpocket') {
+    const th = tg.hands.get(t);
+    if (th.length) hand.push(th.splice(Math.floor(Math.random() * th.length), 1)[0]);
+    systemLobby(`🫳 ${who} pickpocketed ${to}.`);
+  } else if (card.type === 'swap') {
+    const mine = tg.hands.get(k);
+    tg.hands.set(k, tg.hands.get(t));
+    tg.hands.set(t, mine);
+    systemLobby(`🔁 ${who} swapped hands with ${to}.`);
+  } else if (card.type === 'cleanse') {
+    for (const b of tg.blue.get(t)) tg.discard.push(tgCard(b));
+    tg.blue.get(t).clear();
+    systemLobby(`💧 ${who} cleansed ${to}: their blue cards are gone.`);
+  } else if (def.color === 'blue') {
+    tg.blue.get(t).add(card.type);
+    systemLobby(`${def.icon} ${who} put ${def.name} on ${self ? 'themselves' : to}.`);
+    tg.discard.push(card);
+    return null;
+  } else if (def.color === 'red') {
+    const pts = (tg.points.get(t) || 0) + def.points;
+    tg.points.set(t, pts);
+    systemLobby(`${def.icon} ${who} played ${def.name} on ${to} (${Math.min(pts, ACCUSE_AT)}/${ACCUSE_AT}).`);
+    if (pts >= ACCUSE_AT) {
+      tg.points.set(t, 0);
+      tgAskReveal(t, 'accused');
+    }
+  }
+  tg.discard.push(card);
+  return null;
+}
+// The accused (or a player at dawn) turns over one of their hidden secret cards.
+function tgAskReveal(k, reason) {
+  tg.reveal = { k, reason };
+  systemLobby(`⚖️ ${tgName(k)} has been accused enough: they must turn over one of their secret cards.`);
+  if (userByName(k)?.bot) tgTimer('reveal', 1500, () => tgReveal(k, null));
+  else tgTimer('reveal', 25000, () => tgReveal(k, null));
+}
+function tgFlip(k, idx) {
+  const cards = tg.secrets.get(k);
+  const hidden = cards.map((c, i) => (c.up ? -1 : i)).filter((i) => i >= 0);
+  if (!hidden.length) return null;
+  const i = hidden.includes(idx) ? idx : hidden[Math.floor(Math.random() * hidden.length)];
+  cards[i].up = true;
+  const name = tgName(k);
+  if (cards[i].type === 'witch') {
+    systemLobby(`🔥 ${name} turned over a WITCH card! ${name} is exposed and out.`);
+    io.emit('trials:event', { kind: 'witch', name });
+    killPlayer(name);
+    revealDeath({ victim: name, card: null, announce: false });
+  } else {
+    systemLobby(`🕊️ ${name} turned over an Innocent card.`);
+    if (cards.every((c) => c.up)) {
+      systemLobby(`☠️ ${name} has no secrets left. ${name} is dead.`);
+      killPlayer(name);
+      revealDeath({ victim: name, card: null, announce: false });
+    }
+  }
+  return cards[i].type;
+}
+function tgReveal(k, idx) {
+  if (!tg || !tg.reveal || tg.reveal.k !== k) return 'You do not need to turn over a card now.';
+  clearTimeout(tg.timers.reveal);
+  tg.reveal = null;
+  tgFlip(k, idx);
+  tgSweep();
+  if (tg && tg.stage === 'turns') {
+    const cur = tg.seats[tg.turn];
+    if (tg.endAfterReveal || !tgAlive(cur)) {
+      tg.endAfterReveal = false;
+      tgNextTurn();
+    } else if (userByName(cur)?.bot) tgTimer('bot', 1200, () => tgBotTurn(cur));
+  }
+  broadcastState();
+  return null;
+}
+function tgWhispers() {
+  const order = tg.seats.filter((k) => tgAlive(k));
+  if (order.length < 2) return;
+  const passed = order.map((k) => {
+    const hidden = tg.secrets.get(k).filter((c) => !c.up);
+    if (!hidden.length) return null;
+    const c = hidden[Math.floor(Math.random() * hidden.length)];
+    tg.secrets.get(k).splice(tg.secrets.get(k).indexOf(c), 1);
+    return c;
+  });
+  const before = displayRoleMap();
+  order.forEach((k, i) => {
+    const c = passed[(i - 1 + order.length) % order.length];
+    if (!c) return;
+    tg.secrets.get(k).push(c);
+    // Whoever receives a Witch card becomes a Witch (losing one does not make you innocent).
+    if (c.type === 'witch' && roles.get(k) !== 'werewolf') roles.set(k, 'werewolf');
+  });
+  announceRoleChanges(before);
+  systemLobby('🌀 Whispers! Everyone passed one hidden secret card to the player on their right…');
+  io.emit('trials:event', { kind: 'whispers' });
+}
+function tgMidnight() {
+  clearTimeout(tg.timers.turn);
+  clearTimeout(tg.timers.bot);
+  tg.stage = 'night';
+  tg.saved = new Set();
+  tg.midnightBy = tg.turn;
+  setPhaseServer('night');
+  const started = Date.now();
+  const check = () => {
+    if (!tg || tg.stage !== 'night') return;
+    const actors = [...roles.entries()].filter(([k, r]) => tgAlive(k) && (r === 'werewolf' || r === 'doctor' || r === 'demon')).map(([k]) => k);
+    const done = actors.every((k) => nightActions.has(k));
+    if (done || Date.now() - started > 60000) tgDawn();
+    else tgTimer('night', 2000, check);
+  };
+  tgTimer('night', 4000, check);
+}
+// Dawn: anyone who fears they were the target may turn over a secret card to survive.
+function tgDawn() {
+  tg.stage = 'dawn';
+  tg.dawn = new Map(); // key -> card index, or -1 for "no"
+  tg.dawnUntil = Date.now() + 20000;
+  systemLobby('🌅 Dawn is coming. If you think the Witches came for you, turn over a secret card to survive.');
+  for (const k of tg.seats) {
+    if (!tgAlive(k) || !userByName(k)?.bot) continue;
+    tg.dawn.set(k, Math.random() < 0.25 ? null : -1);
+  }
+  tgTimer('dawn', 20000, tgDawnEnd);
+  tgDawnCheck();
+}
+function tgDawnAnswer(k, idx) {
+  if (!tg || tg.stage !== 'dawn' || !tgAlive(k)) return 'It is not dawn.';
+  tg.dawn.set(k, idx === null || idx === undefined ? -1 : Number(idx));
+  tgDawnCheck();
+  return null;
+}
+function tgDawnCheck() {
+  if (tg.seats.filter((k) => tgAlive(k)).every((k) => tg.dawn.has(k))) tgDawnEnd();
+}
+function tgDawnEnd() {
+  if (!tg || tg.stage !== 'dawn') return;
+  clearTimeout(tg.timers.dawn);
+  for (const [k, idx] of tg.dawn) {
+    if (idx === -1 || !tgAlive(k)) continue;
+    systemLobby(`🕯️ ${tgName(k)} confesses at dawn and turns over a card.`);
+    tgFlip(k, idx);
+    tg.saved.add(k);
+  }
+  for (const k of tg.seats) if (tg.blue.get(k).has('ward')) tg.saved.add(k);
+  tg.stage = 'turns';
+  setPhaseServer('day');
+  // After the morning news: a fresh deck (everything played so far, with Midnight at the bottom again).
+  tgTimer('morning', 3200, () => {
+    tg.deck = tgShuffle([...tg.deck, ...tg.discard.filter((c) => c.type !== 'midnight')]);
+    tg.discard = [];
+    tg.deck.push(tgCard('midnight'));
+    tgSweep();
+    if (tg && tg.stage === 'turns') {
+      tg.turn = tg.midnightBy;
+      tgNextTurn();
+    }
+    broadcastState();
+  });
+}
+// Dead players: their cards are all shown, their hand and blue cards are gone. Then: has a side won?
+function tgSweep() {
+  if (!tg) return;
+  for (const k of tg.seats) {
+    if (!isDeadKey(k) || tg.gone.has(k)) continue;
+    tg.gone.add(k);
+    for (const c of tg.secrets.get(k)) c.up = true;
+    tg.discard.push(...tg.hands.get(k));
+    tg.hands.set(k, []);
+    tg.blue.get(k).clear();
+  }
+  if (tg.stage === 'over') return;
+  const alive = tg.seats.filter((k) => tgAlive(k));
+  const witches = alive.filter((k) => roles.get(k) === 'werewolf');
+  let winner = null;
+  if (!witches.length) winner = 'village';
+  else if (alive.every((k) => isWolfRole(roles.get(k)))) winner = 'witches';
+  if (!winner) return;
+  tgClearTimers();
+  tg.stage = 'over';
+  tg.winner = winner;
+  systemLobby(winner === 'village' ? '🕊️ Every Witch has been found. The village wins!' : '🔥 Only the wicked remain. The Witches win!');
+  io.emit('trials:event', { kind: 'over', winner });
+}
+function tgBotTurn(k) {
+  if (!tgIsTurn(k)) return;
+  const hand = tg.hands.get(k);
+  const others = tg.seats.filter((o) => o !== k && tgAlive(o));
+  const evil = isWolfRole(roles.get(k));
+  const pool = others.filter((o) => !tg.blue.get(o).has('lantern') && !(evil && isWolfRole(roles.get(o))));
+  const red = hand.find((c) => TC[c.type].color === 'red');
+  if (red && pool.length && Math.random() < 0.7) {
+    tgPlay(k, red.id, tgName(pool[Math.floor(Math.random() * pool.length)]));
+    if (!tg.reveal) tgEndTurn(k);
+    else tg.endAfterReveal = true;
+  } else tgDraw(k);
+  broadcastState();
+}
+// What everyone may see of the card game, and what only this player sees.
+function tgPublic() {
+  if (!tg) return null;
+  return {
+    stage: tg.stage,
+    turn: tg.stage === 'turns' && tg.turn >= 0 ? tgName(tg.seats[tg.turn]) : null,
+    turnEndsAt: tg.turnEndsAt,
+    deck: tg.deck.length,
+    discard: tg.discard.length,
+    hexed: tg.hexed ? tgName(tg.hexed) : null,
+    reveal: tg.reveal ? tgName(tg.reveal.k) : null,
+    dawnUntil: tg.stage === 'dawn' ? tg.dawnUntil : null,
+    winner: tg.winner,
+    accuseAt: ACCUSE_AT,
+    seats: tg.seats.map((k) => ({ name: tgName(k), secrets: tg.secrets.get(k).map((c) => (c.up ? c.type : null)), hand: tg.hands.get(k).length, blue: [...tg.blue.get(k)], points: tg.points.get(k) || 0 })),
+  };
+}
+function tgPrivate(name, isModerator) {
+  if (!tg) return null;
+  const k = key(name);
+  if (isModerator) return { mod: true, secrets: Object.fromEntries(tg.seats.map((s) => [tgName(s), tg.secrets.get(s).map((c) => c.type)])) };
+  if (!tg.seats.includes(k)) return null;
+  return {
+    hand: tg.hands.get(k).map((c) => ({ id: c.id, type: c.type })),
+    secrets: tg.secrets.get(k).map((c) => ({ type: c.type, up: c.up })),
+    myTurn: tgIsTurn(k),
+    played: tg.played,
+    mustReveal: !!tg.reveal && tg.reveal.k === k,
+    hexPick: tg.stage === 'hex' && roles.get(k) === 'werewolf' && tgAlive(k) && !tg.hex.has(k),
+    dawn: tg.stage === 'dawn' && tgAlive(k) && !tg.dawn.has(k),
+  };
+}
+
+// Day or night (the moderator's buttons, or The Trials' Midnight card).
+function setPhaseServer(p) {
+  const newNight = p === 'night' && phase !== 'night';
+  const wasNight = phase === 'night';
+  phase = p;
+  phaseStartedAt = Date.now();
+  // Sunrise locks in tonight's picks; the next night starts new messages.
+  if (p === 'day') lockActionMessages();
+  if (newNight) {
+    // Yesterday's arrest now blocks that player's ability for the night.
+    arrestedTonight = dayArrest ? key(dayArrest.target) : null;
+    lastArrest = dayArrest;
+    dayArrest = null;
+    nightNumber++;
+    // A fresh night: everyone picks again, and last night's protections end.
+    // Remember which doctors protected themselves, so they can't do it again tonight.
+    selfHealedLastNight = new Set([...nightActions].filter(([k, a]) => a.kind === 'heal' && a.target && key(a.target) === k).map(([k]) => k));
+    actionMsgs = new Map();
+    nightActions = new Map();
+    autoProtected.clear();
+    protectedNames = new Set();
+    scheduleBotActions();
+    for (const bc of bots()) {
+      if (!cupidCanLink(key(bc.name))) continue;
+      setTimeout(() => {
+        const pool = mayorCandidates().sort(() => Math.random() - 0.5);
+        if (pool.length >= 2 && !cupidLink(bc.name, pool[0], pool[1])) broadcastState();
+      }, 2500);
+    }
+  }
+  io.emit('phase:changed', { phase });
+  systemLobby(p === 'night' ? (dk() ? 'Night falls over Gotham.' : 'Night falls over the village.') : dk() ? 'The sun rises over Gotham. It is day.' : 'The sun rises. It is day.');
+  if (p === 'day' && wasNight) {
+    // Settle the night: the agreed, unhealed victim dies.
+    const outcome = nightOutcome();
+    let list = pendingReveals;
+    pendingReveals = [];
+    if (outcome.victim) {
+      const card = callingCardFor(outcome.victim);
+      killPlayer(outcome.victim, nightNumber);
+      if (!list.some((r) => key(r.victim) === key(outcome.victim))) list = [{ victim: outcome.victim, card }, ...list];
+      // The Prostitute dies too if she stayed the night at the victim's house.
+      for (const g of outcome.guests || []) {
+        if (killedNames.has(key(g))) continue;
+        killPlayer(g, nightNumber);
+        list.push({ victim: g, card: null, guestOf: outcome.victim });
+      }
+    }
+    if (moderatorId) io.to(moderatorId).emit('notice', `🌅 ${OUTCOME_TEXT[outcome.reason](outcome)}.`);
+    // The Vigilante's shot.
+    const vig = vigilanteOutcome();
+    for (const v of vig) {
+      if (v.saved || list.some((r) => key(r.victim) === key(v.target))) continue;
+      killPlayer(v.target, nightNumber);
+      list.push({ victim: v.target, card: null });
+      if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
+    }
+    const results = abilityResults(outcome, vig);
+    possessed = possessedNow();
+    // Give the sunrise animation a moment before the news.
+    setTimeout(() => {
+      // Night deaths get a funny morning story.
+      // A host and the Prostitute who stayed the night with them are found together: one story for both.
+      const pairs = new Map(list.filter((r) => r.guestOf).map((r) => [key(r.guestOf), r]));
+      for (const r of list) {
+        if (r.guestOf && list.some((h) => key(h.victim) === key(r.guestOf))) r.line = null;
+        else if (pairs.has(key(r.victim))) r.line = pairLine(r.victim, pairs.get(key(r.victim)).victim);
+        else r.line = toArkham(r.victim) ? `🏚️ ${r.victim} was sent to Arkham Asylum.` : deathLine(r.victim);
+      }
+      // Which animation to show: a lone Serial Killer or the wolf pack.
+      // A werewolf among the dead gets the silver-bullet animation instead.
+      const killer = list.some((r) => isWerewolf(r.victim)) && !hardMode() ? 'wolfdeath' : pickNightAnimation(dk() || wolfCount() === 1 ? 'killer' : 'night');
+      io.emit('night:result', { victims: list.map((r) => r.victim), lines: list.map((r) => r.line).filter(Boolean), killer });
+      if (!list.length) systemLobby('🌅 Nobody died last night.');
+      // A Prostitute found with her host shares the host's story, so she isn't announced twice.
+      for (const r of list) revealDeath({ ...r, announce: r.line !== null, together: pairs.get(key(r.victim))?.victim });
+      // Then each ability player gets their own result.
+      for (const [k, entry] of results) sendAbilityResult(k, entry);
+      // A Prophet whose third day has come rises again.
+      raiseProphets();
+      arrestedTonight = null;
+      lastArrest = null;
+      scheduleBotArrest();
+      broadcastState();
+    }, 1800);
+  }
+  broadcastState();
+}
+
 // ---- Sockets ----
 io.on('connection', (socket) => {
   const me = () => users.get(socket.id);
@@ -1598,8 +2126,35 @@ io.on('connection', (socket) => {
     announceRoleChanges(new Map(), true);
     systemLobby('Everyone has a secret role now. Yours is shown under your name. Tap My role in Talk to moderator to read what it does.');
     io.emit('phase:changed', { phase, silent: true });
+    if (gameMode === 'trials') tgStart();
     broadcastState();
   }
+
+  // ---- The Trials: card game ----
+  const tgReply = (err) => {
+    if (err) socket.emit('notice', err);
+    broadcastState();
+  };
+  socket.on('tc:draw', () => me() && tg && tgReply(tgDraw(key(me().name))));
+  socket.on('tc:play', ({ card, target } = {}) => me() && tg && tgReply(tgPlay(key(me().name), Number(card), String(target || ''))));
+  socket.on('tc:end', () => {
+    if (!me() || !tg) return;
+    const k = key(me().name);
+    if (!tgIsTurn(k)) return tgReply('It is not your turn.');
+    if (!tg.played) return tgReply('Draw 2 cards, or play at least one card, before ending your turn.');
+    tgEndTurn(k);
+    tgReply(null);
+  });
+  socket.on('tc:reveal', (idx) => me() && tg && tgReply(tgReveal(key(me().name), Number.isInteger(idx) ? idx : null)));
+  socket.on('tc:hex', (target) => me() && tg && tgReply(tgHex(key(me().name), String(target || ''))));
+  socket.on('tc:dawn', (idx) => me() && tg && tgReply(tgDawnAnswer(key(me().name), Number.isInteger(idx) ? idx : null)));
+  socket.on('tc:skip', () => {
+    if (!isMod(socket) || !tg || tg.stage !== 'turns') return;
+    systemLobby(`⏭️ The moderator skipped ${tgName(tg.seats[tg.turn])}'s turn.`);
+    tg.reveal = null;
+    tgNextTurn();
+    broadcastState();
+  });
 
   // End the game: wipe everything and go back to the start menu.
   socket.on('game:end', () => {
@@ -1756,91 +2311,7 @@ io.on('connection', (socket) => {
   socket.on('phase:set', (p) => {
     if (!isMod(socket) || (p !== 'day' && p !== 'night')) return;
     if (gameState !== 'running') return socket.emit('notice', 'Start a new game first.');
-    const newNight = p === 'night' && phase !== 'night';
-    const wasNight = phase === 'night';
-    phase = p;
-    phaseStartedAt = Date.now();
-    // Sunrise locks in tonight's picks; the next night starts new messages.
-    if (p === 'day') lockActionMessages();
-    if (newNight) {
-      // Yesterday's arrest now blocks that player's ability for the night.
-      arrestedTonight = dayArrest ? key(dayArrest.target) : null;
-      lastArrest = dayArrest;
-      dayArrest = null;
-      nightNumber++;
-      // A fresh night: everyone picks again, and last night's protections end.
-      // Remember which doctors protected themselves, so they can't do it again tonight.
-      selfHealedLastNight = new Set([...nightActions].filter(([k, a]) => a.kind === 'heal' && a.target && key(a.target) === k).map(([k]) => k));
-      actionMsgs = new Map();
-      nightActions = new Map();
-      autoProtected.clear();
-      protectedNames = new Set();
-      scheduleBotActions();
-      for (const bc of bots()) {
-        if (!cupidCanLink(key(bc.name))) continue;
-        setTimeout(() => {
-          const pool = mayorCandidates().sort(() => Math.random() - 0.5);
-          if (pool.length >= 2 && !cupidLink(bc.name, pool[0], pool[1])) broadcastState();
-        }, 2500);
-      }
-    }
-    io.emit('phase:changed', { phase });
-    systemLobby(p === 'night' ? (dk() ? 'Night falls over Gotham.' : 'Night falls over the village.') : dk() ? 'The sun rises over Gotham. It is day.' : 'The sun rises. It is day.');
-    if (p === 'day' && wasNight) {
-      // Settle the night: the agreed, unhealed victim dies.
-      const outcome = nightOutcome();
-      let list = pendingReveals;
-      pendingReveals = [];
-      if (outcome.victim) {
-        const card = callingCardFor(outcome.victim);
-        killPlayer(outcome.victim, nightNumber);
-        if (!list.some((r) => key(r.victim) === key(outcome.victim))) list = [{ victim: outcome.victim, card }, ...list];
-        // The Prostitute dies too if she stayed the night at the victim's house.
-        for (const g of outcome.guests || []) {
-          if (killedNames.has(key(g))) continue;
-          killPlayer(g, nightNumber);
-          list.push({ victim: g, card: null, guestOf: outcome.victim });
-        }
-      }
-      if (moderatorId) io.to(moderatorId).emit('notice', `🌅 ${OUTCOME_TEXT[outcome.reason](outcome)}.`);
-      // The Vigilante's shot.
-      const vig = vigilanteOutcome();
-      for (const v of vig) {
-        if (v.saved || list.some((r) => key(r.victim) === key(v.target))) continue;
-        killPlayer(v.target, nightNumber);
-        list.push({ victim: v.target, card: null });
-        if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
-      }
-      const results = abilityResults(outcome, vig);
-      possessed = possessedNow();
-      // Give the sunrise animation a moment before the news.
-      setTimeout(() => {
-        // Night deaths get a funny morning story.
-        // A host and the Prostitute who stayed the night with them are found together: one story for both.
-        const pairs = new Map(list.filter((r) => r.guestOf).map((r) => [key(r.guestOf), r]));
-        for (const r of list) {
-          if (r.guestOf && list.some((h) => key(h.victim) === key(r.guestOf))) r.line = null;
-          else if (pairs.has(key(r.victim))) r.line = pairLine(r.victim, pairs.get(key(r.victim)).victim);
-          else r.line = toArkham(r.victim) ? `🏚️ ${r.victim} was sent to Arkham Asylum.` : deathLine(r.victim);
-        }
-        // Which animation to show: a lone Serial Killer or the wolf pack.
-        // A werewolf among the dead gets the silver-bullet animation instead.
-        const killer = list.some((r) => isWerewolf(r.victim)) && !hardMode() ? 'wolfdeath' : pickNightAnimation(dk() || wolfCount() === 1 ? 'killer' : 'night');
-        io.emit('night:result', { victims: list.map((r) => r.victim), lines: list.map((r) => r.line).filter(Boolean), killer });
-        if (!list.length) systemLobby('🌅 Nobody died last night.');
-        // A Prostitute found with her host shares the host's story, so she isn't announced twice.
-        for (const r of list) revealDeath({ ...r, announce: r.line !== null, together: pairs.get(key(r.victim))?.victim });
-        // Then each ability player gets their own result.
-        for (const [k, entry] of results) sendAbilityResult(k, entry);
-        // A Prophet whose third day has come rises again.
-        raiseProphets();
-        arrestedTonight = null;
-        lastArrest = null;
-        scheduleBotArrest();
-        broadcastState();
-      }, 1800);
-    }
-    broadcastState();
+    setPhaseServer(p);
   });
 
   // ---- Trial ----
@@ -1958,6 +2429,7 @@ io.on('connection', (socket) => {
     if (!isMod(socket) || !['classic', 'darkknight', 'trials'].includes(mode) || mode === gameMode) return;
     if (gameState !== 'waiting') return socket.emit('notice', 'End the game before changing the game mode.');
     gameMode = mode;
+    tgStop();
     // Roles from the other mode don't carry over.
     const before = displayRoleMap();
     roles = new Map();

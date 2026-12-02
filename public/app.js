@@ -237,6 +237,7 @@ function openModal(build, locked = false) {
 function closeModal() {
   modalLocked = false;
   $('modal').classList.add('hidden');
+  setTimeout(() => state?.cards && state.me?.cards && !state.me.cards.mod && tcPrompts(state.cards, state.me.cards), 300);
   // Show the next revealed clue, if any are waiting.
   setTimeout(showNextClue, 250);
 }
@@ -885,6 +886,7 @@ function renderAll(redrawMessages = true) {
   renderMainMenu();
   renderModOverview();
   renderThreadTabs();
+  renderCardGame();
   renderComposer();
   renderPanel();
   markSeen();
@@ -2894,7 +2896,7 @@ function sceneInfo(s) {
       .filter(([, r]) => r && ROLE[r])
       .map(([k, r]) => [k, s.mode === 'trials' && trialImg(r, lookOf(k)) ? { img: trialImg(r, lookOf(k)), label: ROLE[r].label, full: true, art: TRIAL_ART[r] } : { img: ROLE_IMG[r], label: ROLE[r].label }]))
   );
-  return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
+  return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, game: s.cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }
 
 // ---------- Menu music ----------
@@ -4365,3 +4367,179 @@ document.addEventListener('pointerdown', (e) => {
   document.body.append(fx);
   setTimeout(() => fx.remove(), 520);
 }, { passive: true });
+
+
+// ---------- The Trials: your hand of cards ----------
+// A bar above the message box: whose turn it is, your secret cards, your hand, and Draw 2 / End turn.
+// Tap a card to play it, then pick who it is for. Pop-ups ask for the Hex, a card to turn over, and dawn.
+const TC_INFO = {
+  peek: ['Peek', 'green', '👁️', "Secretly look at one of a player's hidden cards."],
+  pickpocket: ['Pickpocket', 'green', '🫳', "Take a random card from a player's hand."],
+  swap: ['Swap', 'green', '🔁', 'Swap your whole hand with a player.'],
+  cleanse: ['Cleanse', 'green', '💧', 'Remove every blue card from a player.'],
+  ward: ['Ward', 'blue', '🛡️', 'Protects a player from the night kill. Stays until removed.'],
+  shackles: ['Shackles', 'blue', '⛓️', 'The player skips their next turn.'],
+  lantern: ['Lantern', 'blue', '🏮', 'Nobody can accuse this player. Stays until removed.'],
+  suspicion: ['Suspicion', 'red', '❓', '1 accusation point. At 5 points, the player turns over a secret card.'],
+  accusation: ['Accusation', 'red', '☝️', '2 accusation points. At 5 points, the player turns over a secret card.'],
+};
+let tcPromptKey = '';
+function tcBar() {
+  let bar = $('tcBar');
+  if (!bar) {
+    bar = el('div', 'tc-bar hidden');
+    bar.id = 'tcBar';
+    $('composer').before(bar);
+  }
+  return bar;
+}
+function renderCardGame() {
+  const g = state?.cards;
+  const mine = state?.me?.cards;
+  const bar = tcBar();
+  const show = !!g && trialsMode() && channel === 'lobby' && !!mine && !mine.mod;
+  bar.classList.toggle('hidden', !show);
+  document.body.classList.toggle('tc-on', show);
+  if (g && mine && !mine.mod) tcPrompts(g, mine);
+  if (!show) return;
+  const sig = JSON.stringify([g.stage, g.turn, g.deck, g.reveal, g.winner, mine]);
+  if (bar.dataset.sig === sig) return;
+  requestAnimationFrame(() => window.sceneRelayout?.());
+  bar.dataset.sig = sig;
+  bar.innerHTML = '';
+  const top = el('div', 'tc-top');
+  let status;
+  if (g.stage === 'over') status = g.winner === 'village' ? '🕊️ The village wins!' : '🔥 The Witches win!';
+  else if (g.stage === 'hex') status = '🕯️ The Witches are casting a Hex…';
+  else if (g.stage === 'night') status = '🌑 Midnight. The night is long…';
+  else if (g.stage === 'dawn') status = '🌅 Dawn. Did they come for you?';
+  else if (g.reveal) status = `⚖️ ${g.reveal} must turn over a card…`;
+  else if (mine.myTurn) status = mine.played ? '✨ Your turn: play more cards, or end your turn' : '✨ Your turn: draw 2, or play cards';
+  else status = `⏳ ${g.turn || '…'}'s turn`;
+  top.append(el('span', 'tc-status', status), el('span', 'tc-deck', `🂠 ${g.deck}`));
+  const secrets = el('span', 'tc-secrets');
+  for (const c of mine.secrets) secrets.append(el('i', 'tc-sec ' + c.type + (c.up ? ' up' : ''), c.type === 'witch' ? 'W' : 'I'));
+  secrets.title = 'Your secret cards (I = Innocent, W = Witch). Faded ones are turned over for everyone to see.';
+  top.append(secrets);
+  if (mine.myTurn && !g.reveal) {
+    const draw = btn('btn-primary tc-btn', 'Draw 2', () => socket.emit('tc:draw'));
+    draw.disabled = mine.played;
+    const end = btn('btn-ghost tc-btn', 'End turn', () => socket.emit('tc:end'));
+    end.disabled = !mine.played;
+    top.append(draw, end);
+  }
+  bar.append(top);
+  const hand = el('div', 'tc-hand');
+  if (!mine.hand.length) hand.append(el('span', 'tc-empty', 'No cards in your hand.'));
+  for (const c of mine.hand) {
+    const [name, color, icon, text] = TC_INFO[c.type] || [c.type, 'green', '🃏', ''];
+    const b = el('button', 'tc-card ' + color);
+    b.type = 'button';
+    b.title = text;
+    b.append(el('span', 'tc-ic', icon), el('span', 'tc-nm', name));
+    b.disabled = !mine.myTurn || !!g.reveal;
+    b.onclick = () => tcPickTarget(c);
+    hand.append(b);
+  }
+  bar.append(hand);
+}
+function tcPickTarget(c) {
+  const g = state.cards;
+  const [name, color, icon, text] = TC_INFO[c.type];
+  const selfOk = ['ward', 'lantern', 'cleanse'].includes(c.type);
+  openModal((card) => {
+    card.classList.add('desk-box', 'tc-pick');
+    card.append(el('div', 'note-icon', icon), el('h2', '', `Play ${name}`), el('p', 'hint', text));
+    const list = el('div', 'db-list');
+    for (const seat of g.seats) {
+      if (state.dead?.includes(key(seat.name))) continue;
+      if (!selfOk && key(seat.name) === key(me)) continue;
+      const blocked = color === 'red' && seat.blue.includes('lantern');
+      const row = el('button', 'db-row');
+      row.type = 'button';
+      row.disabled = blocked;
+      const info = `${seat.secrets.filter((x) => !x).length} hidden · ${seat.hand} in hand` + (seat.points ? ` · ⚖️ ${seat.points}/${g.accuseAt}` : '') + (seat.blue.length ? ' · ' + seat.blue.map((b) => TC_INFO[b][2]).join('') : '');
+      row.append(avatar(seat.name, 'sm'), el('span', 'db-name', seat.name + (key(seat.name) === key(me) ? ' (you)' : '')), el('span', 'db-state', blocked ? '🏮 protected' : info));
+      row.onclick = () => {
+        socket.emit('tc:play', { card: c.id, target: seat.name });
+        closeModal();
+      };
+      list.append(row);
+    }
+    card.append(list);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-ghost', 'Cancel', closeModal));
+    card.append(actions);
+  });
+}
+// Pop-ups that need an answer: the Witches' Hex, turning over a card, and dawn.
+function tcPrompts(g, mine) {
+  const want = mine.hexPick ? 'hex' : mine.mustReveal ? 'reveal' : mine.dawn ? 'dawn' : '';
+  const k = want + '|' + g.stage + '|' + (g.reveal || '') + '|' + (g.dawnUntil || '');
+  if (!want) {
+    if (tcPromptKey && $('modalCard').classList.contains('tc-ask')) closeModal();
+    tcPromptKey = '';
+    return;
+  }
+  const open = !$('modal').classList.contains('hidden');
+  const asking = open && $('modalCard').classList.contains('tc-ask');
+  if (asking && k === tcPromptKey) return;
+  // Another pop-up is showing (like your role card): ask as soon as it is closed.
+  if (open && !asking) return;
+  tcPromptKey = k;
+  const cardsRow = (onPick) => {
+    const row = el('div', 'tc-secret-pick');
+    mine.secrets.forEach((c, i) => {
+      if (c.up) return;
+      const b = el('button', 'tc-sec big ' + c.type);
+      b.type = 'button';
+      b.append(el('b', '', c.type === 'witch' ? 'Witch' : 'Innocent'));
+      b.onclick = () => onPick(i);
+      row.append(b);
+    });
+    return row;
+  };
+  openModal((card) => {
+    card.classList.add('desk-box', 'tc-ask');
+    if (want === 'hex') {
+      card.append(el('div', 'note-icon', '🕯️'), el('h2', '', 'Cast the Hex'), el('p', 'hint', 'Pick the player who will take the first turn. The other Witches pick too.'));
+      const list = el('div', 'db-list');
+      for (const seat of g.seats) {
+        if (key(seat.name) === key(me) || state.dead?.includes(key(seat.name))) continue;
+        const row = el('button', 'db-row');
+        row.type = 'button';
+        row.append(avatar(seat.name, 'sm'), el('span', 'db-name', seat.name));
+        row.onclick = () => {
+          socket.emit('tc:hex', seat.name);
+          closeModal();
+        };
+        list.append(row);
+      }
+      card.append(list);
+    } else if (want === 'reveal') {
+      card.append(el('div', 'note-icon', '⚖️'), el('h2', '', 'You have been accused'), el('p', 'hint', 'Choose one of your secret cards to turn over for everyone to see. If you wait too long, one is picked for you.'));
+      card.append(cardsRow((i) => {
+        socket.emit('tc:reveal', i);
+        closeModal();
+      }));
+    } else {
+      card.append(el('div', 'note-icon', '🌅'), el('h2', '', 'Dawn is coming'), el('p', 'hint', 'If you think the Witches came for you tonight, turn over one secret card to survive. Otherwise, stay quiet.'));
+      card.append(cardsRow((i) => {
+        socket.emit('tc:dawn', i);
+        closeModal();
+      }));
+      const actions = el('div', 'actions');
+      actions.append(btn('btn-primary', 'Stay quiet', () => {
+        socket.emit('tc:dawn', null);
+        closeModal();
+      }));
+      card.append(actions);
+    }
+  }, true);
+}
+socket.on('trials:event', (e) => {
+  if (e.kind === 'hex') window.PixelScene?.event('hex', { name: e.name });
+  if (e.kind === 'whispers') toast('🌀 Whispers! Secret cards were passed to the right.');
+  if (e.kind === 'witch') toast(`🔥 ${e.name} was a Witch!`);
+  if (e.kind === 'over') toast(e.winner === 'village' ? '🕊️ The village wins!' : '🔥 The Witches win!');
+});

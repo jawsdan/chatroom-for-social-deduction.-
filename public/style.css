@@ -2480,3 +2480,35 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 /* Card edges match the art: witches purple, demons red */
 .seat-card.full[data-art="witch"] .tc-front { border-color: #b65cff; }
 .seat-card.full[data-art="demon"] .tc-front { border-color: #ff3b3b; }
+/* ---------- The Trials: the hand of cards ---------- */
+.tc-bar { position: relative; z-index: 3; margin: 0 6px 6px; padding: 8px 10px; background: rgba(4, 8, 7, 0.92); border: 2px solid #dfe7e1; border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; color: #eef3ef; box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.55); }
+.tc-bar.hidden { display: none; }
+.tc-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.tc-status { font-weight: 800; font-family: Georgia, serif; flex: 1; min-width: 160px; }
+.tc-deck { font-size: 0.8rem; color: #b9c6bf; }
+.tc-secrets { display: inline-flex; gap: 3px; }
+.tc-sec { display: inline-grid; place-items: center; width: 20px; height: 28px; border-radius: 4px; font-style: normal; font-weight: 900; font-size: 0.75rem; background: #1f6f4f; color: #fff; border: 1.5px solid #e6ece7; }
+.tc-sec.witch { background: #6d28d9; }
+.tc-sec.up { opacity: 0.35; }
+.tc-btn { padding: 6px 14px; min-height: 0; }
+.tc-hand { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.tc-card { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 74px; height: 92px; border-radius: 9px; border: 2px solid #e6ece7; color: #fff; font-weight: 800; font-size: 0.72rem; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); transition: transform 0.15s; }
+.tc-card .tc-ic { font-size: 1.5rem; }
+.tc-card.green { background: linear-gradient(160deg, #2f8f4e, #14532d); }
+.tc-card.blue { background: linear-gradient(160deg, #2f6fbf, #1e3a8a); }
+.tc-card.red { background: linear-gradient(160deg, #c2372b, #7f1d1d); }
+.tc-card:hover:not(:disabled) { transform: translateY(-6px); }
+.tc-card:disabled { opacity: 0.45; }
+.tc-empty { color: #7d8f87; font-size: 0.85rem; padding: 6px; }
+.tc-secret-pick { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.tc-sec.big { width: 82px; height: 112px; font-size: 0.85rem; border-radius: 9px; cursor: pointer; }
+.tc-sec.big:hover { transform: translateY(-4px); }
+/* On the table: secret cards, blue cards and accusation points under each seat; a glow on whose turn it is */
+.tc-pips { position: absolute; left: 0; top: calc(var(--ch) * 0.5 + 22px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; white-space: nowrap; z-index: 2; }
+.tc-pips .pip { display: inline-grid; place-items: center; width: 11px; height: 15px; border-radius: 2px; font-style: normal; font-size: 0.55rem; font-weight: 900; background: #7a2a12; border: 1px solid #e8a35c; color: #fff; }
+.tc-pips .pip.innocent { background: #1f6f4f; border-color: #cfe9df; }
+.tc-pips .pip.witch { background: #6d28d9; border-color: #e9d5ff; }
+.tc-pips .blue { margin-left: 3px; font-size: 0.7rem; }
+.tc-pips .pts { margin-left: 3px; font-size: 0.66rem; font-weight: 800; color: #ffb4a0; text-shadow: 0 1px 2px #000; }
+.seat-card.turn .tc-face { box-shadow: 0 0 0 3px #ffd166, 0 0 24px 6px rgba(255, 209, 102, 0.7) !important; }
+.seat-card .tc-name { top: calc(var(--ch) * 0.5 + 40px); }
