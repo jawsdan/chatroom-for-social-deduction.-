@@ -1883,12 +1883,48 @@ function setPhaseServer(p) {
   broadcastState();
 }
 
+// ---- Names that insult God or Allah ----
+// The name is lowercased, look-alike characters are swapped back (0 -> o, @ -> a, ...) and everything
+// that is not a letter is removed, so "G0d_sucks" and "a.l.l.a.h" are caught too.
+// A name is caught when it names God / Allah together with an insult (in English or Norwegian).
+const DEITY = ['god', 'allah', 'gud', 'alah', 'alla'];
+const INSULT = [
+  'fuck', 'fuk', 'fck', 'shit', 'damn', 'dammit', 'bitch', 'bastard', 'ass', 'dick', 'cock', 'cunt', 'piss', 'crap', 'whore', 'slut', 'retard', 'idiot',
+  'stupid', 'dumb', 'hate', 'sucks', 'suck', 'gay', 'fag', 'dead', 'isdead', 'fake', 'notreal', 'isntreal', 'lie', 'loser', 'trash', 'pig', 'devil', 'satan',
+  'kill', 'die', 'burn', 'rape', 'poop', 'kys', 'noob', 'weak', 'ugly', 'fat', 'bad', 'evil', 'hell', 'hore', 'faen', 'fan', 'dritt', 'jaevla', 'jevla',
+  'javla', 'kuk', 'fitte', 'homo', 'hater', 'dum', 'idiot', 'drit', 'pule', 'pikk', 'satan', 'helvete', 'helvette', 'svin', 'tull', 'teit', 'falsk',
+];
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', $: 's', '!': 'i', '€': 'e', 'æ': 'ae', 'ø': 'o', 'å': 'a', 'ä': 'a', 'ö': 'o' };
+function isBlasphemous(name) {
+  const t = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[0134578@$!€æøåäö]/g, (c) => LEET[c] || c)
+    .replace(/[^a-z]/g, '')
+    .replace(/(.)\1{2,}/g, '$1$1');
+  if (/goddam|godam|godsake/.test(t)) return true;
+  // "goddess" or "godfrey" alone are fine: only a deity next to an insult counts.
+  if (!DEITY.some((d) => t.includes(d))) return false;
+  return INSULT.some((w) => t.includes(w));
+}
+// A word meaning sin in Islam, made unique if someone already has it.
+const SIN_NAMES = ['Haram', 'Ithm', 'Dhanb', 'Fasiq', 'Khatiah'];
+function sinName() {
+  const base = SIN_NAMES[Math.floor(Math.random() * SIN_NAMES.length)];
+  if (!userByName(base)) return base;
+  for (let i = 2; i < 999; i++) if (!userByName(base + ' ' + i)) return base + ' ' + i;
+  return base;
+}
+
 // ---- Sockets ----
 io.on('connection', (socket) => {
   const me = () => users.get(socket.id);
 
   socket.on('join', (rawName, ack) => {
-    const name = cleanText(rawName).replace(/\s+/g, ' ').slice(0, 20);
+    let name = cleanText(rawName).replace(/\s+/g, ' ').slice(0, 20);
+    // A name that insults God or Allah is replaced by a word for sin.
+    if (name && isBlasphemous(name)) name = sinName();
     if (!name) return ack?.({ ok: false, error: 'Please enter a name.' });
     if (userByName(name)) return ack?.({ ok: false, error: 'That name is already taken.' });
     if (users.has(socket.id)) return ack?.({ ok: false, error: 'Already joined.' });
