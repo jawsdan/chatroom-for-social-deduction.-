@@ -2824,7 +2824,7 @@ function sceneInfo(s) {
   for (const f of s.me?.family || []) known[key(f.name)] = f.role;
   for (const [k, r] of Object.entries(s.modView?.roles || {})) known[k] = r;
   const cards = Object.fromEntries(Object.entries(known).filter(([, r]) => r && ROLE[r]).map(([k, r]) => [k, { img: ROLE_IMG[r], label: ROLE[r].label }]));
-  return { running: s.gameState === 'running', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
+  return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }
 
 // ---------- Menu music ----------

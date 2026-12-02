@@ -434,10 +434,41 @@ window.SCENE_HD = (function () {
   let list = [];
   let info = {};
   let table = null;
+  // A skull, drawn here (used on the card backs and scattered around the clearing).
+  const SKULL = (fill, dark) =>
+    `<path d="M30 6C16 6 7 16 7 29c0 8 3 13 8 17v7c0 2 2 4 4 4h3v-6h3v6h10v-6h3v6h3c2 0 4-2 4-4v-7c5-4 8-9 8-17C53 16 44 6 30 6z" fill="${fill}"/>` +
+    `<ellipse class="eye" cx="20" cy="30" rx="7" ry="8" fill="${dark}"/><ellipse class="eye" cx="40" cy="30" rx="7" ry="8" fill="${dark}"/><path d="M30 37l-4 8h8z" fill="${dark}"/>`;
   const BACK =
-    '<svg viewBox="0 0 60 84" aria-hidden="true"><rect x="5" y="5" width="50" height="74" rx="5" fill="none" stroke="#e9c46a" stroke-width="1.5" opacity=".7"/>' +
-    '<path d="M36 28a15 15 0 1 0 0 28 12 12 0 1 1 0-28z" fill="#e9c46a"/><path d="M42 20l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#e9c46a"/>' +
-    '<circle cx="14" cy="14" r="1.6" fill="#e9c46a"/><circle cx="46" cy="70" r="1.6" fill="#e9c46a"/><circle cx="14" cy="70" r="1.6" fill="#e9c46a"/><circle cx="46" cy="14" r="1.6" fill="#e9c46a"/></svg>';
+    '<svg viewBox="0 0 60 84" aria-hidden="true"><rect x="4.5" y="4.5" width="51" height="75" rx="5" fill="none" stroke="#e8b27a" stroke-width="1.4" opacity=".75"/>' +
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `<path d="M30 42L30 12" stroke="#e8b27a" stroke-width="1" opacity=".28" transform="rotate(${i * 30} 30 42)"/>`).join('') +
+    '<g transform="translate(13 22) scale(0.57)">' + SKULL('#f1dcc0', '#5a1408') + '</g></svg>';
+  const TUFT = '<svg viewBox="0 0 40 30" aria-hidden="true"><path d="M4 30C6 18 9 10 8 2c4 8 5 16 6 28zM14 30c1-14 5-22 7-29 1 9 1 19 1 29zM24 30c2-10 6-18 11-24-2 9-3 16-4 24z" fill="currentColor"/></svg>';
+  // The same clearing every time: a seeded shuffle places the grass, skulls and bones.
+  function decor() {
+    let seed = 7;
+    const r = () => ((seed = (seed * 16807) % 2147483647) % 10000) / 10000;
+    let html = '';
+    for (let i = 0; i < 46; i++) {
+      // keep the middle clear for the cards
+      let x, y;
+      do {
+        x = r() * 100;
+        y = r() * 100;
+      } while (Math.hypot((x - 50) / 30, (y - 50) / 36) < 1);
+      const sc = 0.7 + r() * 1.3;
+      html += `<i class="tt-tuft" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;transform:translate(-50%,-100%) scale(${(r() < 0.5 ? -sc : sc).toFixed(2)},${sc.toFixed(2)});opacity:${(0.35 + r() * 0.5).toFixed(2)}">${TUFT}</i>`;
+    }
+    for (let i = 0; i < 9; i++) {
+      let x, y;
+      do {
+        x = 4 + r() * 92;
+        y = 8 + r() * 86;
+      } while (Math.hypot((x - 50) / 34, (y - 50) / 40) < 1);
+      const sz = 20 + r() * 16;
+      html += `<i class="tt-skull" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${sz.toFixed(0)}px;transform:translate(-50%,-50%) rotate(${(r() * 50 - 25).toFixed(0)}deg)"><svg viewBox="0 0 60 60" aria-hidden="true">${SKULL('#9fb5a8', '#0a1a18')}</svg></i>`;
+    }
+    return html;
+  }
   function ensureTable(root) {
     if (table && table.isConnected) return table;
     table = document.createElement('div');
@@ -448,7 +479,12 @@ window.SCENE_HD = (function () {
     });
     const path = [0, 2, 4, 1, 3].map((i, n) => (n ? 'L' : 'M') + star[i][0].toFixed(1) + ' ' + star[i][1].toFixed(1)).join(' ') + 'Z';
     table.innerHTML =
-      '<div class="tt-fog"></div>' +
+      '<div class="tt-decor">' + decor() + '</div>' +
+      '<div class="tt-fog"></div><div class="tt-fog two"></div>' +
+      // the big skull watching from the side: its eyes glow and flicker
+      '<div class="tt-watcher"><svg viewBox="0 0 60 60" aria-hidden="true">' + SKULL('#b9cbbf', '#020807') + '<circle class="glow" cx="20" cy="31" r="3"/><circle class="glow" cx="40" cy="31" r="3"/></svg></div>' +
+      '<div class="tt-vignette"></div>' +
+      '<div class="tt-hud"><div class="tt-box goal"></div><div class="tt-box dead"></div><div class="tt-box day"></div></div>' +
       '<div class="tt-penta"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" /><circle cx="100" cy="100" r="80" class="thin" /><path d="' + path + '" /></svg>' +
       star.map(([x, y]) => `<i class="tt-candle" style="left:${x / 2}%;top:${y / 2}%"><b></b></i>`).join('') +
       '<i class="tt-candle big" style="left:50%;top:50%"><b></b></i></div>' +
@@ -500,6 +536,10 @@ window.SCENE_HD = (function () {
     const pr = Math.max(34, Math.min(rx - cw * 0.85, ry - ch * 0.7, height * 0.3));
     const penta = table.querySelector('.tt-penta');
     penta.style.cssText = `left:${cx}px;top:${cy}px;width:${pr * 2}px;height:${pr * 2}px`;
+    const hud = table.querySelector('.tt-hud');
+    hud.style.left = left + 10 + 'px';
+    hud.style.top = top + 4 + 'px';
+    hud.classList.toggle('hidden', phone || !info.running);
     table.style.setProperty('--tcx', cx + 'px');
     table.style.setProperty('--tcy', cy + 'px');
     const trial = info.trial;
@@ -541,6 +581,10 @@ window.SCENE_HD = (function () {
     list = players.filter((p) => !p.mod);
     info = inf || {};
     table.classList.toggle('night', phase === 'night');
+    const deadN = list.filter((p) => p.dead).length;
+    table.querySelector('.tt-box.goal').innerHTML = 'Find and condemn <b>the evil ones</b>';
+    table.querySelector('.tt-box.dead').innerHTML = `Cards turned: <b>${deadN}</b> / ${list.length}`;
+    table.querySelector('.tt-box.day').textContent = (info.night ? 'Night ' : 'Day ') + (info.day || 1);
     const names = new Set(list.map((p) => p.name));
     for (const [name, el] of cards) {
       if (!names.has(name)) {
