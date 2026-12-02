@@ -3041,8 +3041,15 @@ function musicSetup() {
     menuMusic.volume = 0;
   }
 }
+// The app is in the background (another app, the home screen, a locked phone, another tab).
+const appAway = () => document.hidden || document.visibilityState !== 'visible';
 function setMenuMusic(want) {
   want = want && musicOn;
+  // Remember that the menu wants music, but never start it while the app is in the background.
+  if (appAway()) {
+    musicWant = want;
+    return;
+  }
   if (want === musicWant && (!want || !menuMusic.paused)) return;
   musicWant = want;
   musicSetup();
@@ -3072,11 +3079,20 @@ for (const ev of ['pointerdown', 'keydown']) {
     }
   });
 }
-// No music from a tab in the background.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) menuMusic.pause();
-  else if (musicWant) menuMusic.play().catch(() => {});
-});
+// No music while the app is in the background: stop it, and only start again on coming back.
+function musicAway() {
+  menuMusic.pause();
+  musicGain?.ctx?.suspend?.().catch(() => {});
+}
+function musicBack() {
+  if (appAway() || !musicWant || !musicOn) return;
+  musicGain?.ctx?.resume?.().catch(() => {});
+  menuMusic.play().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => (appAway() ? musicAway() : musicBack()));
+window.addEventListener('pagehide', musicAway);
+window.addEventListener('pageshow', musicBack);
+document.addEventListener('freeze', musicAway);
 
 // ---------- Main menu (before a game) ----------
 // A simple stack of big buttons. Each one opens its own page with a Back button.
