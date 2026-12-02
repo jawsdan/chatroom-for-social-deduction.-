@@ -138,7 +138,8 @@ function teamCount() {
 function displayRole(name) {
   const r = roles.get(key(name));
   if (!r) return null;
-  if (r === 'werewolf' && wolfCount() === 1) return 'serialkiller';
+  // The Trials has no Serial Killer: a lone Witch is still a Witch.
+  if (r === 'werewolf' && wolfCount() === 1 && gameMode !== 'trials') return 'serialkiller';
   return r;
 }
 function displayRoleMap() {
@@ -1097,17 +1098,20 @@ function familyProblem() {
 function randomizeRoles(quiet = false) {
   const players = [...users.values()].filter((u) => u.id !== moderatorId);
   // The family (Mother, Father, Son) is dealt with 20+ players, or when switched on.
-  const withFamily = !dk() && familyInPlay(players.length);
+  // The Trials only has Villagers, Priests (doctor), Witches (werewolf) and Demons.
+  const trials = gameMode === 'trials';
+  const only = (n) => (trials ? 0 : n);
+  const withFamily = !dk() && !trials && familyInPlay(players.length);
   // The Dark Knight: one Joker, plus the villains that are switched on.
   const villains = dk() ? ['dkjoker', ...['harley', 'ivy', 'clayface'].filter((r) => roleConfig[r])] : Array(roleConfig.werewolf).fill('werewolf');
-  const pros = dk() ? 0 : roleConfig.prostitute || 0;
-  const prophets = dk() ? 0 : roleConfig.prophet || 0;
+  const pros = dk() || trials ? 0 : roleConfig.prostitute || 0;
+  const prophets = dk() || trials ? 0 : roleConfig.prophet || 0;
   const demons = dk() ? 0 : roleConfig.demon || 0;
-  const cupids = dk() ? 0 : roleConfig.cupid || 0;
-  const special = villains.length + roleConfig.doctor + roleConfig.detective + roleConfig.officer + pros + prophets + demons + cupids + (withFamily ? 3 : 0);
+  const cupids = dk() || trials ? 0 : roleConfig.cupid || 0;
+  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(roleConfig.detective).fill('detective'), ...Array(roleConfig.officer).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1401,7 +1405,7 @@ io.on('connection', (socket) => {
   // ---- Roles ----
   socket.on('mod:role', ({ to, role } = {}) => {
     if (!isMod(socket)) return;
-    if (role !== null && !(dk() ? DK_ROLES : CLASSIC_ROLES).includes(role)) return;
+    if (role !== null && !(dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES).includes(role)) return;
     const target = userByName(String(to || ''));
     if (!target) return socket.emit('notice', 'That player is not online.');
     if (target.id === moderatorId) return;
