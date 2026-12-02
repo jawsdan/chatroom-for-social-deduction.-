@@ -14,6 +14,8 @@ const ROLE_LABEL = {
   demon: 'Demon',
   crookedcop: 'Crooked Cop',
   stalker: 'Stalker',
+  alien: 'Alien',
+  alienspawn: 'Alien',
   watcher: 'Watcher',
   watcher2: 'Watcher',
   cupid: 'Cupid',
@@ -56,6 +58,10 @@ const labelIn = (mode, r) => (mode === 'darkknight' && DK_LABEL[r]) || (mode ===
 const infoIn = (mode, r) => (mode === 'darkknight' && DK_ROLE_INFO[r]) || (mode === 'nobat' && NOBAT_INFO[r]) || ROLE_INFO[r];
 
 const ROLE_INFO = {
+  alien:
+    "Alien (killer side, the original). You hunt with the other killers: at night pick a victim with the Kill button, and the pack must agree. You can also turn up to 3 players into Aliens, one per night at most, with the Turn button. They join the killers the next morning. Only you can turn others.",
+  alienspawn:
+    "Alien (killer side). The original Alien turned you. You now hunt with the killers: at night pick a victim with the Kill button, and the pack must agree. You cannot turn others.",
   watcher:
     "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. Each night you each follow a player with the Follow button and learn in the morning who they went to, or that they stayed home. You never learn their role. You don't kill.",
   watcher2:

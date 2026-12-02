@@ -31,6 +31,8 @@ const ROLE = {
   doctor: { label: 'Doctor', icon: '🩺', color: '#0ea5e9', desc: 'Each night, choose one player to Protect. If the killers come for them, they survive. You can protect yourself, but not two nights in a row.' },
   watcher: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, and you work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home." },
   watcher2: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, and you work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home." },
+  alien: { label: 'Alien', icon: '👽', color: '#1e293b', desc: "You are the original Alien. Hunt with the killers each night, and turn up to three players into Aliens, one per night at most. Those you turn hunt with you, but only you can turn others." },
+  alienspawn: { label: 'Alien', icon: '👽', color: '#1e293b', desc: "The original Alien got to you. You now hunt with the killers each night. You cannot turn others." },
   stalker: { label: 'Stalker', icon: '🥷', color: '#5b3a6b', desc: "You work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home. Two Stalkers become the Watchers." },
   crookedcop: { label: 'Crooked Cop', icon: '🕴️', color: '#4c1d95', desc: "You wear the badge, but you are on the wolves' payroll. Once per game, pick a player and forge their manifesto: when they die, the village reads your lies instead of their last words. Choose your moment, and rewrite it whenever you like." },
   cupid: { label: 'Cupid', icon: '💘', color: '#db2777', desc: 'At the start of the game, connect two players. If one of them dies, the other dies too.' },
@@ -546,7 +548,7 @@ function roleTeams() {
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
   return [
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
-    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker']],
+    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn']],
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
@@ -742,7 +744,7 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
 const pickVillage = () => (trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
-const pickWolf = () => (dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker']);
+const pickWolf = () => (dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien']);
 const badName = () => (dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
 $('rolePickBtn').onclick = () => selectedThread && openRolePicker(displayName(selectedThread));
@@ -940,6 +942,9 @@ function renderNav() {
   document.querySelector('#wolfNav .nav-label').textContent = dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
   document.querySelector('#wolfNav .ri').src = (ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
+  const inf = state.me.infect;
+  $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
+  if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
   const fg = state.me.forge;
   $('forgeNav').classList.toggle('hidden', !fg || fg.dead || fg.used);
   $('forgePill').classList.toggle('hidden', !fg || !!fg.target);
@@ -1243,7 +1248,7 @@ function updateCheckHint() {
   const real = target && state.modView?.roles[key(target)];
   const hint = $('checkHint');
   // The Demon and anyone he possesses also count as evil.
-  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || real === 'crookedcop' || (['stalker', 'watcher', 'watcher2'].includes(real) && state.modView?.roleConfig?.difficulty !== 'hard') || !!state.modView?.possessed?.includes(target);
+  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || real === 'crookedcop' || real === 'alien' || real === 'alienspawn' || (['stalker', 'watcher', 'watcher2'].includes(real) && state.modView?.roleConfig?.difficulty !== 'hard') || !!state.modView?.possessed?.includes(target);
   hint.textContent = '';
   if (real) hint.append(document.createTextNode('(really '), roleIcon(real), document.createTextNode(` ${ROLE[real].label}${state.modView?.possessed?.includes(target) ? ', possessed by the Demon' : ''})`));
   else if (target) hint.textContent = '(no role yet)';
@@ -1321,7 +1326,7 @@ function dkSpecial(cfg) {
 // How many players get a special role (the rest are Civilians / Villagers).
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
-  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + (fam ? 3 : 0);
+  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0);
 }
 function familyOn(cfg, players) {
   if (trialsMode()) return false;
@@ -1418,6 +1423,7 @@ function renderRolesCard() {
   row('demon', 'Demons');
   row('crookedcop', 'Crooked Cops');
   row('stalker', 'Stalkers');
+  row('alien', 'Alien (max 1)');
   // The family trio: dealt automatically with 20+ players, or switched on/off.
   const famRow = el('div', 'stepper-row family-row' + (fam ? '' : ' off'));
   const famLab = el('span', 'stepper-label');
@@ -1774,6 +1780,7 @@ function buildRoleSetup(box) {
     stepper(bad, 'demon', 'Demons', 'demon');
     stepper(bad, 'crookedcop', 'Crooked Cops', 'crookedcop');
     stepper(bad, 'stalker', 'Stalkers', 'stalker');
+    stepper(bad, 'alien', 'Alien', 'alien');
   }
   const setSec = section('settings', '⚙️ Settings');
   row(setSec, [], '🎚️ Difficulty', seg('difficulty', [['normal', 'Normal'], ['hard', 'Hard']], (v) => (v === 'hard' ? 'Hard: nothing about roles is shown on death' : 'Normal: deaths and role changes are announced')));
@@ -2165,7 +2172,7 @@ function renderRoleFx() {
   // The Trials has its own dark look: no role colours or decorations on top of it.
   let raw = !state || amMod() || trialsMode() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
-  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', ...DK_VILLAINS].includes(raw));
+  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'alien', 'alienspawn', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');
   document.body.classList.toggle('role-pink', raw === 'prostitute');
   document.body.classList.toggle('filters-off', !filtersOn());
@@ -2493,6 +2500,39 @@ $('disguiseNav').onclick = () => openDisguisePicker();
 $('mayorNav').onclick = () => openMayorBox();
 $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
+$('alienNav').onclick = () => openAlienBox();
+// The Alien: tonight, pick one player to turn (or change/clear the pick until morning).
+function openAlienBox() {
+  if (!state.me.infect) return;
+  closeDrawers();
+  openModal(buildAlienBox);
+}
+function buildAlienBox(card) {
+  const f = state.me.infect;
+  card.innerHTML = '';
+  card.classList.add('desk-box', 'alien-box');
+  const art = el('div', 'art');
+  art.innerHTML = ART.alien;
+  card.append(art);
+  card.append(el('h2', '', 'Turn a player'));
+  card.append(el('p', 'hint', `They become an Alien in the morning and hunt with you. One player per night. ${f.left} of 3 left.`));
+  const list = el('div', 'db-list');
+  for (const n of f.candidates) {
+    const on = f.target === n;
+    const row = el('button', 'db-row' + (on ? ' on' : ''));
+    row.type = 'button';
+    row.append(avatar(n, 'sm'), el('span', 'db-name', n), el('span', 'db-state', on ? '👽 tonight' : ''));
+    row.onclick = () => {
+      socket.emit('alien:infect', on ? null : n);
+      closeModal();
+    };
+    list.append(row);
+  }
+  card.append(list);
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-primary', 'Close', closeModal));
+  card.append(actions);
+}
 // The Crooked Cop: pick a player once, then write (and rewrite) their fake manifesto.
 let forgePick = null;
 function openForgeBox() {
@@ -2929,7 +2969,7 @@ function renderModOverview() {
     const r = roles[key(u.name)];
     if (r) counts[r] = (counts[r] || 0) + 1;
   }
-  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
+  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'alien', 'alienspawn', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
   const roleItems = order.filter((r) => counts[r]).map((r) => roleLabel('ov-chip role', r, `${counts[r]} × ${ROLE[r].label}`));
   box.append(panel('🟢 Alive', 'alive', alive.map((u) => chip(u.name))), panel('💀 Dead', 'dead', dead.map((u) => chip(u.name))), panel('🎭 Roles still alive', 'roles', roleItems));
 }
@@ -3579,7 +3619,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Show it as a pop-up after the morning news.
@@ -3602,7 +3642,7 @@ socket.on('ability:result', (e) => {
 // ---------- Left sidebar box ----------
 // Players with an ability see their own results; the moderator sees every ability player.
 let freshAbilityId = null;
-const ABILITY_ROLES = ['stalker', 'watcher', 'watcher2', 'crookedcop', 'cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
+const ABILITY_ROLES = ['alien', 'alienspawn', 'stalker', 'watcher', 'watcher2', 'crookedcop', 'cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
 const ACTION_WORD = { interrogate: 'interrogate', kill: 'kill', heal: 'heal', investigate: 'check', vigil: 'kill' };
 function renderSideBox() {
   const box = $('sideBox');
@@ -3682,7 +3722,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'mother', 'father', 'son']);
+const assignRoles = () => (trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {
@@ -3934,6 +3974,7 @@ function renderPhoneDock() {
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
+  if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
   if (state.me.mayorVote) items.push({ id: 'mayor', icon: '🗳️', label: 'Mayor', badge: state.me.mayorVote.my ? '✓' : '!', go: openMayorBox });
