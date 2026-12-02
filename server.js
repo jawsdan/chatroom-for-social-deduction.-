@@ -152,7 +152,16 @@ function hasWolfAccess(socketId) {
   if (socketId === moderatorId) return true;
   const u = users.get(socketId);
   if (gameState === 'assigning') return false; // nothing is revealed until the game starts
+  // The Trials: the coven is the Witches only (the Demons don't know who the Witches are).
+  if (gameMode === 'trials') return !!u && roles.get(key(u.name)) === 'werewolf' && wolfCount() >= 2;
   return !!u && isWolfRole(roles.get(key(u.name))) && teamCount() >= 2;
+}
+// The evil players this player knows. The Trials: Witches know the Witches, Demons know the Demons.
+function knownMates(myRole) {
+  if (!isWolfRole(myRole)) return [];
+  if (gameMode !== 'trials') return wolfNames();
+  const mine = myRole === 'demon' ? 'demon' : 'werewolf';
+  return [...roles.entries()].filter(([, r]) => r === mine).map(([k]) => userByName(k)?.name || k);
 }
 function wolfNames() {
   return [...roles.entries()].filter(([, r]) => isWolfRole(r)).map(([k]) => userByName(k)?.name || k);
@@ -162,6 +171,8 @@ function wolfNames() {
 // How many pictures each role has: Villager 9, Priest 1, Witch 2, Demon 3.
 const LOOKS = { civilian: 9, doctor: 1, werewolf: 2, demon: 3 };
 let looks = new Map(); // player key -> { role, n }
+// What everyone else sees: every player looks like a Villager. A Villager's cover is their own card.
+let covers = new Map(); // player key -> villager picture 0..8
 function ensureLooks() {
   if (gameMode !== 'trials') return;
   for (const [k, l] of [...looks]) if (roles.get(k) !== l.role) looks.delete(k);
@@ -173,6 +184,19 @@ function ensureLooks() {
     const least = Math.min(...Array.from({ length: total }, (_, n) => count(n)));
     const free = Array.from({ length: total }, (_, n) => n).filter((n) => count(n) === least);
     looks.set(k, { role: r, n: free[Math.floor(Math.random() * free.length)] });
+  }
+  for (const k of [...covers.keys()]) if (!roles.has(k)) covers.delete(k);
+  for (const [k, r] of roles) {
+    if (r === 'civilian') {
+      covers.set(k, looks.get(k).n);
+      continue;
+    }
+    if (covers.has(k)) continue;
+    const used = [...covers.values()];
+    const count = (n) => used.filter((x) => x === n).length;
+    const least = Math.min(...Array.from({ length: LOOKS.civilian }, (_, n) => count(n)));
+    const free = Array.from({ length: LOOKS.civilian }, (_, n) => n).filter((n) => count(n) === least);
+    covers.set(k, free[Math.floor(Math.random() * free.length)]);
   }
 }
 const lookOf = (k) => (looks.has(k) ? looks.get(k).n : null);
@@ -238,6 +262,7 @@ function broadcastState() {
     wipe: { votes: wipeVotes.size, needed: wipeVoters().length, voters: [...wipeVotes].map((id) => users.get(id)?.name).filter(Boolean), eligible: wipeVoters().map((u) => u.name) },
     clues,
     dead: [...killedNames],
+    covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
   };
   for (const [id, sock] of io.sockets.sockets) {
     const u = users.get(id);
@@ -264,11 +289,11 @@ function broadcastState() {
       mayorVote: gameState === 'running' && !mayor && id !== moderatorId && isCivilianVoter(key(u.name)) ? { ...mayorTally(), my: mayorVotes.get(key(u.name)) || null, candidates: mayorCandidates() } : null,
       look: gameMode === 'trials' ? lookOf(key(u.name)) : null,
       // Witches and Demons see each other's cards, so they also get their pictures.
-      packLooks: gameMode === 'trials' && isWolfRole(myRole) ? Object.fromEntries(wolfNames().map((n) => [key(n), lookOf(key(n))])) : {},
-      wolfmates: isWolfRole(myRole) ? wolfNames() : [],
+      packLooks: gameMode === 'trials' ? Object.fromEntries(knownMates(myRole).map((n) => [key(n), lookOf(key(n))])) : {},
+      wolfmates: knownMates(myRole),
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
-      packRoles: isWolfRole(myRole) ? Object.fromEntries(wolfNames().map((n) => [key(n), displayRole(n)])) : {},
+      packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
       disguise: myRole === 'clayface' ? { role: disguises.get(key(u.name)) || 'civilian', options: CLAY_OPTIONS } : null,
       ai: { enabled: aiHelper.enabled, left: aiHelper.questionsLeft(key(u.name)), max: aiHelper.maxPerGame, busy: aiHelper.isBusy(key(u.name)) },
     };
@@ -432,6 +457,7 @@ function wipeEverything(reason) {
   possessed = new Map();
   lovers = null;
   looks = new Map();
+  covers = new Map();
   trial = null;
   phase = 'day';
   phaseStartedAt = Date.now();
@@ -1144,6 +1170,7 @@ function randomizeRoles(quiet = false) {
   const before = displayRoleMap();
   roles = new Map(players.map((p, i) => [key(p.name), deck[i]]));
   looks = new Map();
+  covers = new Map();
   protectedNames = new Set();
   prophetRise = new Map();
   prophetUsed = new Set();

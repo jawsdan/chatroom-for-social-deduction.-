@@ -2882,10 +2882,17 @@ function sceneInfo(s) {
   for (const f of s.me?.family || []) known[key(f.name)] = f.role;
   for (const [k, r] of Object.entries(s.modView?.roles || {})) known[k] = r;
   const lookOf = (k) => (k === key(s.me?.name || '') ? s.me?.look : s.modView?.looks?.[k] ?? s.me?.packLooks?.[k]);
+  // The Trials: everyone else looks like a Villager (each with their own villager picture).
+  if (s.mode === 'trials' && s.covers) {
+    for (const [k, n] of Object.entries(s.covers)) if (!known[k]) known[k] = { cover: n };
+  }
   const cards = Object.fromEntries(
     Object.entries(known)
+      .filter(([, r]) => r?.cover != null)
+      .map(([k, r]) => [k, { img: trialImg('civilian', r.cover), label: ROLE.civilian.label, full: true, art: 'villager' }])
+      .concat(Object.entries(known)
       .filter(([, r]) => r && ROLE[r])
-      .map(([k, r]) => [k, s.mode === 'trials' && trialImg(r, lookOf(k)) ? { img: trialImg(r, lookOf(k)), label: ROLE[r].label, full: true, art: TRIAL_ART[r] } : { img: ROLE_IMG[r], label: ROLE[r].label }])
+      .map(([k, r]) => [k, s.mode === 'trials' && trialImg(r, lookOf(k)) ? { img: trialImg(r, lookOf(k)), label: ROLE[r].label, full: true, art: TRIAL_ART[r] } : { img: ROLE_IMG[r], label: ROLE[r].label }]))
   );
   return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }
