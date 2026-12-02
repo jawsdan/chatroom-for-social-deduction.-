@@ -2518,3 +2518,5 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 .join-card .game-logo { margin: -8px auto 4px; }
 .mm-head.mm-head-logo { flex-direction: column; gap: 6px; }
 .mm-head.mm-head-logo .game-logo { max-width: 360px; }
+.forge-text { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
+.forge-text { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }

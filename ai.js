@@ -12,6 +12,7 @@ const ROLE_LABEL = {
   prostitute: 'Prostitute',
   prophet: 'Prophet',
   demon: 'Demon',
+  crookedcop: 'Crooked Cop',
   cupid: 'Cupid',
   werewolf: 'Werewolf',
   serialkiller: 'Serial Killer',
@@ -52,6 +53,8 @@ const labelIn = (mode, r) => (mode === 'darkknight' && DK_LABEL[r]) || (mode ===
 const infoIn = (mode, r) => (mode === 'darkknight' && DK_ROLE_INFO[r]) || (mode === 'nobat' && NOBAT_INFO[r]) || ROLE_INFO[r];
 
 const ROLE_INFO = {
+  crookedcop:
+    "Crooked Cop (wolf side). You are on the wolves' payroll, but you don't kill. Once per game, use the Forge button to pick a player and write a fake manifesto for them. When they die, your forgery is shown instead of their real manifesto. You can rewrite it as often as you like until then. You also have your own manifesto like everyone else.",
   cupid:
     'Cupid (village side). Once, on the first day or the first night, use the Connect button to pick two players (you may pick yourself). They become lovers and learn who the other one is. If one of them dies, the other dies of a broken heart.',
   demon:

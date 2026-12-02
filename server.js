@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_MSG = 500;
 const MAX_HISTORY = 300;
-const ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
 let gameMode = 'classic'; // 'classic' | 'darkknight' | 'trials' (the Original roles at a card table with a pentagram)
@@ -26,12 +26,12 @@ const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : 
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
-const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
+const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
 const CLAY_OPTIONS = ['civilian', 'doctor', 'officer', 'dkjoker', 'harley', 'ivy']; // every role except Batman
 let disguises = new Map(); // Clayface's key -> the role Batman sees
 // Roles on the killers' side. The Joker joins the wolves when the Son dies.
-const WOLF_ROLES = ['werewolf', 'joker', 'demon', ...['dkjoker', 'harley', 'ivy', 'clayface']];
+const WOLF_ROLES = ['werewolf', 'joker', 'demon', 'crookedcop', ...['dkjoker', 'harley', 'ivy', 'clayface']];
 const isWolfRole = (r) => WOLF_ROLES.includes(r);
 const FAMILY = ['mother', 'father', 'son'];
 const UNIQUE_ROLES = ['mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
@@ -54,7 +54,7 @@ let wipeVotes = new Set(); // socket ids of players who voted to wipe everything
 // family: 'auto' = the Mother/Father/Son trio is dealt when 20+ players joined; 'on' / 'off' to force it.
 // difficulty: 'normal' announces family changes and shows the werewolf death animation; 'hard' reveals nothing on death.
 // interrogate: Batman's Interrogate ability (only in games that started with 4+ wolves).
-const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
+const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
 let nextMsgId = 1;
 let nextBotId = 1;
 // The Officer's arrest: made by day; the arrested player can't vote that day
@@ -84,6 +84,19 @@ let pendingReveals = []; // deaths at night, revealed when day starts
 // The Prophet: the first time he dies he rises again on the third day after his death (the day he died doesn't count).
 // On Hard only a death by trial counts. prophetRise: key -> the day he comes back. prophetUsed: his second life is spent.
 let prophetRise = new Map();
+// The Crooked Cop: once per game he picks a player and writes a fake manifesto for them.
+// It replaces their real one when they die. He can rewrite it until then.
+let forged = null; // { by, target, text, used }
+function forgeView(k) {
+  if (roles.get(k) !== 'crookedcop' || gameState !== 'running') return null;
+  return {
+    target: forged ? userByName(forged.target)?.name || forged.target : null,
+    text: forged?.text || '',
+    used: !!forged?.used,
+    dead: isDeadKey(k),
+    candidates: mayorCandidates().filter((n) => key(n) !== k),
+  };
+}
 // Cupid: once, on the first day or night, he connects two players. If one dies, the other dies of a broken heart.
 let lovers = null; // { a, b, by } (keys)
 const cupidCanLink = (k) => roles.get(k) === 'cupid' && !lovers && gameState === 'running' && nightNumber <= 1 && !isDeadKey(k);
@@ -125,7 +138,7 @@ function cleanText(t) {
 // The killers on the wolf team (the Demon is on their side, but doesn't kill, so a lone werewolf is still the Serial Killer).
 function wolfCount() {
   let n = 0;
-  for (const r of roles.values()) if (isWolfRole(r) && r !== 'demon') n++;
+  for (const r of roles.values()) if (isWolfRole(r) && r !== 'demon' && r !== 'crookedcop') n++;
   return n;
 }
 // Everyone on the wolf team, the Demon included.
@@ -293,6 +306,7 @@ function broadcastState() {
       // Witches and Demons see each other's cards, so they also get their pictures.
       packLooks: gameMode === 'trials' ? Object.fromEntries(knownMates(myRole).map((n) => [key(n), lookOf(key(n))])) : {},
       wolfmates: knownMates(myRole),
+      forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -336,6 +350,7 @@ function broadcastState() {
         detectiveMode,
         disguises: Object.fromEntries(disguises),
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
+        forged: forged ? { by: userByName(forged.by)?.name || forged.by, target: userByName(forged.target)?.name || forged.target, text: forged.text, used: !!forged.used } : null,
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
         looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
@@ -459,6 +474,7 @@ function wipeEverything(reason) {
   prophetUsed = new Set();
   possessed = new Map();
   lovers = null;
+  forged = null;
   looks = new Map();
   covers = new Map();
   tgStop();
@@ -1009,7 +1025,10 @@ function revealDeath({ victim, card, announce = true, together }) {
   // The death story is shown in the morning pop-up; the chat only gets a short line.
   if (announce) systemLobby(toArkham(victim) ? `🏚️ ${victim} was sent to Arkham Asylum.` : together ? `☠️ ${victim} and ${together} were found dead together.` : `☠️ ${victim} was found dead.`);
   if (card) addClue('card', victim, card);
-  const manifesto = manifestos.get(key(victim));
+  // The Crooked Cop's forgery replaces the victim's real manifesto.
+  const fake = forged && forged.target === key(victim) && forged.text ? forged.text : null;
+  if (forged && forged.target === key(victim)) forged.used = true;
+  const manifesto = fake || manifestos.get(key(victim));
   if (manifesto) addClue('manifesto', victim, manifesto);
   checkFamily();
   checkLovers();
@@ -1164,10 +1183,11 @@ function randomizeRoles(quiet = false) {
   const prophets = dk() || trials ? 0 : roleConfig.prophet || 0;
   const demons = dk() ? 0 : roleConfig.demon || 0;
   const cupids = dk() || trials ? 0 : roleConfig.cupid || 0;
-  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + (withFamily ? 3 : 0);
+  const cops = dk() || trials ? 0 : roleConfig.crookedcop || 0;
+  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2095,7 +2115,7 @@ io.on('connection', (socket) => {
 
   socket.on('roles:config', (cfg = {}) => {
     if (!isMod(socket)) return;
-    for (const r of ['werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'demon', 'cupid']) {
+    for (const r of ['werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'demon', 'cupid', 'crookedcop']) {
       const n = Number(cfg[r]);
       if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = n;
     }
@@ -2400,6 +2420,28 @@ io.on('connection', (socket) => {
     } else if (wipeVotes.has(socket.id)) wipeVotes.delete(socket.id);
     else wipeVotes.add(socket.id);
     checkWipe();
+    broadcastState();
+  });
+
+  // ---- The Crooked Cop's forged manifesto ----
+  socket.on('forge:set', ({ target, text } = {}) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const k = key(u.name);
+    if (roles.get(k) !== 'crookedcop' || gameState !== 'running') return;
+    if (isDeadKey(k)) return socket.emit('notice', 'You are dead and can no longer change the forgery.');
+    if (forged?.used) return socket.emit('notice', 'The forged manifesto has already been found. It can no longer be changed.');
+    const t = typeof text === 'string' ? text.trim().slice(0, MANIFESTO_MAX) : '';
+    if (!forged) {
+      const pick = mayorCandidates().find((n) => key(n) === key(String(target || '')) && key(n) !== k);
+      if (!pick) return socket.emit('notice', 'Pick a living player to forge a manifesto for.');
+      forged = { by: k, target: key(pick), text: t };
+      if (moderatorId) io.to(moderatorId).emit('notice', `🕴️ The Crooked Cop forged a manifesto for ${pick}.`);
+      socket.emit('notice', `🕴️ You forged a manifesto for ${pick}. You can rewrite it until they die.`);
+    } else {
+      forged.text = t;
+      socket.emit('notice', '🕴️ Forged manifesto saved.');
+    }
     broadcastState();
   });
 

@@ -29,6 +29,7 @@ const ROLE = {
   werewolf: { label: 'Werewolf', icon: '🐺', color: 'var(--danger)', desc: 'You hunt with your pack. Each night, plan in the wolf den and pick your victim with Kill. The whole pack must choose the same player. By day, blend in with the village.' },
   serialkiller: { label: 'Serial Killer', icon: '🔪', color: 'var(--danger)', desc: 'You work alone. Each night, choose your next victim with Kill, or let them live one more night. Leave your calling card behind, and never get caught.' },
   doctor: { label: 'Doctor', icon: '🩺', color: '#0ea5e9', desc: 'Each night, choose one player to Protect. If the killers come for them, they survive. You can protect yourself, but not two nights in a row.' },
+  crookedcop: { label: 'Crooked Cop', icon: '🕴️', color: '#4c1d95', desc: "You wear the badge, but you are on the wolves' payroll. Once per game, pick a player and forge their manifesto: when they die, the village reads your lies instead of their last words. Choose your moment, and rewrite it whenever you like." },
   cupid: { label: 'Cupid', icon: '💘', color: '#db2777', desc: 'At the start of the game, connect two players. If one of them dies, the other dies too.' },
   demon: { label: 'Demon', icon: '😈', color: '#b91c1c', desc: "You are on the wolves' side, but you don't kill. Each night, possess one player. As long as you are attached to them, they look evil to anyone who investigates them." },
   prophet: { label: 'Prophet', icon: '✝️', color: '#b45309', desc: 'You have a second life. Die, and you come back three days later.' },
@@ -542,7 +543,7 @@ function roleTeams() {
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
   return [
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
-    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon']],
+    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop']],
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
@@ -738,7 +739,7 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
 const pickVillage = () => (trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
-const pickWolf = () => (dkMode() ? DK_VILLAINS : ['werewolf', 'demon']);
+const pickWolf = () => (dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop']);
 const badName = () => (dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
 $('rolePickBtn').onclick = () => selectedThread && openRolePicker(displayName(selectedThread));
@@ -936,6 +937,9 @@ function renderNav() {
   document.querySelector('#wolfNav .nav-label').textContent = dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
   document.querySelector('#wolfNav .ri').src = (ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
+  const fg = state.me.forge;
+  $('forgeNav').classList.toggle('hidden', !fg || fg.dead || fg.used);
+  $('forgePill').classList.toggle('hidden', !fg || !!fg.target);
   $('cupidNav').classList.toggle('hidden', !state.me.cupid?.can);
   $('cupidPill').classList.toggle('hidden', !state.me.cupid?.can);
   $('mayorNav').classList.toggle('hidden', !state.me.mayorVote);
@@ -1236,7 +1240,7 @@ function updateCheckHint() {
   const real = target && state.modView?.roles[key(target)];
   const hint = $('checkHint');
   // The Demon and anyone he possesses also count as evil.
-  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || !!state.modView?.possessed?.includes(target);
+  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || real === 'crookedcop' || !!state.modView?.possessed?.includes(target);
   hint.textContent = '';
   if (real) hint.append(document.createTextNode('(really '), roleIcon(real), document.createTextNode(` ${ROLE[real].label}${state.modView?.possessed?.includes(target) ? ', possessed by the Demon' : ''})`));
   else if (target) hint.textContent = '(no role yet)';
@@ -1314,7 +1318,7 @@ function dkSpecial(cfg) {
 // How many players get a special role (the rest are Civilians / Villagers).
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
-  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (fam ? 3 : 0);
+  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (fam ? 3 : 0);
 }
 function familyOn(cfg, players) {
   if (trialsMode()) return false;
@@ -1409,6 +1413,7 @@ function renderRolesCard() {
   row('prophet', 'Prophets');
   row('cupid', 'Cupids');
   row('demon', 'Demons');
+  row('crookedcop', 'Crooked Cops');
   // The family trio: dealt automatically with 20+ players, or switched on/off.
   const famRow = el('div', 'stepper-row family-row' + (fam ? '' : ' off'));
   const famLab = el('span', 'stepper-label');
@@ -1763,6 +1768,7 @@ function buildRoleSetup(box) {
     stepper(bad, cfg.werewolf === 1 ? 'serialkiller' : 'werewolf', cfg.werewolf === 1 ? 'Serial Killer' : 'Werewolves', 'werewolf');
     if (cfg.werewolf === 1) bad.append(el('p', 'rs-hint', 'With only one werewolf, they play as the Serial Killer.'));
     stepper(bad, 'demon', 'Demons', 'demon');
+    stepper(bad, 'crookedcop', 'Crooked Cops', 'crookedcop');
   }
   const setSec = section('settings', '⚙️ Settings');
   row(setSec, [], '🎚️ Difficulty', seg('difficulty', [['normal', 'Normal'], ['hard', 'Hard']], (v) => (v === 'hard' ? 'Hard: nothing about roles is shown on death' : 'Normal: deaths and role changes are announced')));
@@ -2154,7 +2160,7 @@ function renderRoleFx() {
   // The Trials has its own dark look: no role colours or decorations on top of it.
   let raw = !state || amMod() || trialsMode() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
-  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', ...DK_VILLAINS].includes(raw));
+  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');
   document.body.classList.toggle('role-pink', raw === 'prostitute');
   document.body.classList.toggle('filters-off', !filtersOn());
@@ -2480,6 +2486,60 @@ $('manifestoNav').onclick = () => openNoteEditor('manifesto');
 $('disguiseNav').onclick = () => openDisguisePicker();
 $('mayorNav').onclick = () => openMayorBox();
 $('cupidNav').onclick = () => openCupidBox();
+$('forgeNav').onclick = () => openForgeBox();
+// The Crooked Cop: pick a player once, then write (and rewrite) their fake manifesto.
+let forgePick = null;
+function openForgeBox() {
+  const f = state.me.forge;
+  if (!f || f.dead || f.used) return;
+  closeDrawers();
+  forgePick = f.target;
+  openModal(buildForgeBox);
+}
+function buildForgeBox(card) {
+  const f = state.me.forge;
+  const keep = card.querySelector('textarea')?.value;
+  card.innerHTML = '';
+  card.classList.add('desk-box', 'forge-box');
+  const art = el('div', 'art');
+  art.innerHTML = ART.crookedcop;
+  card.append(art);
+  if (!f.target) {
+    card.append(el('h2', '', 'Forge a manifesto'));
+    card.append(el('p', 'hint', 'Pick whose manifesto you fake. You can only pick once in the whole game, so choose your moment. When they die, the village reads your words instead of theirs.'));
+    const list = el('div', 'db-list');
+    for (const n of f.candidates) {
+      const on = forgePick === n;
+      const row = el('button', 'db-row' + (on ? ' on' : ''));
+      row.type = 'button';
+      row.append(avatar(n, 'sm'), el('span', 'db-name', n), el('span', 'db-state', on ? '🕴️ chosen' : ''));
+      row.onclick = () => {
+        forgePick = on ? null : n;
+        buildForgeBox(card);
+      };
+      list.append(row);
+    }
+    card.append(list);
+  } else {
+    card.append(el('h2', '', `Forged manifesto for ${f.target}`));
+    card.append(el('p', 'hint', `When ${f.target} dies, this is shown instead of their real manifesto. You can change it until then.`));
+  }
+  const ta = el('textarea', 'forge-text');
+  ta.maxLength = 200;
+  ta.rows = 4;
+  const who = f.target || forgePick;
+  ta.placeholder = who ? `Write as if you were ${who}…` : 'Pick a player first…';
+  ta.value = keep ?? f.text ?? '';
+  card.append(ta);
+  const actions = el('div', 'actions');
+  const save = btn('btn-primary', f.target ? 'Save forgery' : forgePick ? `Forge ${forgePick}'s manifesto` : 'Pick a player', () => {
+    socket.emit('forge:set', { target: who, text: ta.value });
+    closeModal();
+  });
+  save.disabled = !who;
+  actions.append(btn('btn-ghost', 'Cancel', closeModal), save);
+  card.append(actions);
+}
 // Cupid: pick two players to connect as lovers (once, on the first day or night).
 let cupidPicks = [];
 function openCupidBox() {
@@ -2863,7 +2923,7 @@ function renderModOverview() {
     const r = roles[key(u.name)];
     if (r) counts[r] = (counts[r] || 0) + 1;
   }
-  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
+  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
   const roleItems = order.filter((r) => counts[r]).map((r) => roleLabel('ov-chip role', r, `${counts[r]} × ${ROLE[r].label}`));
   box.append(panel('🟢 Alive', 'alive', alive.map((u) => chip(u.name))), panel('💀 Dead', 'dead', dead.map((u) => chip(u.name))), panel('🎭 Roles still alive', 'roles', roleItems));
 }
@@ -3536,7 +3596,7 @@ socket.on('ability:result', (e) => {
 // ---------- Left sidebar box ----------
 // Players with an ability see their own results; the moderator sees every ability player.
 let freshAbilityId = null;
-const ABILITY_ROLES = ['cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
+const ABILITY_ROLES = ['crookedcop', 'cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
 const ACTION_WORD = { interrogate: 'interrogate', kill: 'kill', heal: 'heal', investigate: 'check', vigil: 'kill' };
 function renderSideBox() {
   const box = $('sideBox');
@@ -3616,7 +3676,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'mother', 'father', 'son']);
+const assignRoles = () => (trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'mother', 'father', 'son']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {
@@ -3868,6 +3928,7 @@ function renderPhoneDock() {
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
+  if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
   if (state.me.mayorVote) items.push({ id: 'mayor', icon: '🗳️', label: 'Mayor', badge: state.me.mayorVote.my ? '✓' : '!', go: openMayorBox });
   if (state.me.canCard) items.push({ id: 'card', img: 'card', label: 'Card', go: () => openNoteEditor('card') });
