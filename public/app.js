@@ -3054,7 +3054,7 @@ function renderMainMenu() {
       $('mainMenu').dataset.sig = '';
       renderMainMenu();
     }, 'mt-music'));
-    page.append(menuTab(sfxOn ? '🔔' : '🔕', 'Hover sound', sfxOn ? 'On · a soft tick when the mouse is over a button · tap to turn off' : 'Off · tap to turn on', () => {
+    page.append(menuTab(sfxOn ? '🔔' : '🔕', 'Button sounds', sfxOn ? 'On · a tick when you hover and a pop when you click · tap to turn off' : 'Off · tap to turn on', () => {
       sfxOn = !sfxOn;
       try {
         localStorage.setItem('hoverSound', sfxOn ? 'on' : 'off');
@@ -4221,8 +4221,32 @@ function hoverTick() {
   o.start(t);
   o.stop(t + 0.1);
 }
+// The click: a lower, rounder "pop" that drops in pitch, so it can't be mistaken for the hover tick.
+function clickPop() {
+  if (!sfxCtx || !sfxOn) return;
+  const play = () => {
+    const t = sfxCtx.currentTime;
+    const o = sfxCtx.createOscillator();
+    const g = sfxCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.exponentialRampToValueAtTime(170, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.14, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(g).connect(sfxCtx.destination);
+    o.start(t);
+    o.stop(t + 0.14);
+  };
+  // The very first click also wakes the sound up: play as soon as it is running.
+  if (sfxCtx.state === 'running') play();
+  else sfxCtx.resume().then(play).catch(() => {});
+}
+let lastTouchAt = -1e9;
+for (const ev of ['touchstart', 'touchend']) document.addEventListener(ev, () => (lastTouchAt = performance.now()), { passive: true });
 document.addEventListener('pointerover', (e) => {
-  if (e.pointerType !== 'mouse') return; // touch screens have no hover
+  // Touch screens have no hover (and some send a pretend mouse right after a tap).
+  if (e.pointerType !== 'mouse' || performance.now() - lastTouchAt < 1200) return;
   const t = e.target.closest?.(CLICKABLE);
   if (t === sfxLast) return;
   sfxLast = t;
@@ -4239,6 +4263,7 @@ document.addEventListener('pointerdown', (e) => {
   if (e.button > 0) return;
   const t = e.target.closest?.('button, a, select, summary, [role="button"], .char-tile, .tile, label');
   if (!t || t.disabled) return;
+  clickPop();
   const fx = el('div', 'click-fx');
   fx.style.left = e.clientX + 'px';
   fx.style.top = e.clientY + 'px';
