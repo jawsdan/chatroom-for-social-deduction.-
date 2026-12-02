@@ -614,6 +614,7 @@ window.SCENE_HD = (function () {
       const card = info.cards?.[p.name.toLowerCase()];
       el.classList.toggle('up', !!card);
       el.classList.toggle('full', !!card?.full);
+      el.dataset.art = card?.art || '';
       if (card) {
         const img = el.querySelector('img');
         if (img.getAttribute('src') !== card.img) img.src = card.img;

@@ -510,16 +510,18 @@ socket.on('phase:changed', ({ phase, silent }) => {
 });
 
 // The secret role pop-up. preview = shown from the main menu's role overview.
-// The Trials: a Villager's own picture (one of nine, dealt at random).
-const villagerImg = (n) => `img/trials/villager-${n}.webp?v=1`;
+// The Trials: each role has its own card pictures; every player is dealt one at random.
+const TRIAL_ART = { civilian: 'villager', doctor: 'priest', werewolf: 'witch', serialkiller: 'witch', demon: 'demon' };
+const trialImg = (role, n) => (TRIAL_ART[role] && n != null ? `img/trials/${TRIAL_ART[role]}-${n}.webp?v=1` : null);
 let myLook = null;
 function roleCard(card, role, preview = false) {
   const r = ROLE[role];
   const art = el('div', 'art role');
   art.innerHTML = ART[role];
-  if (!preview && trialsMode() && role === 'civilian' && myLook != null) {
+  const own = !preview && trialsMode() && trialImg(role, myLook);
+  if (own) {
     art.className = 'art role full-card';
-    art.innerHTML = `<img src="${villagerImg(myLook)}" alt="" draggable="false">`;
+    art.innerHTML = `<img src="${own}" alt="" draggable="false">`;
   }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
@@ -2879,11 +2881,11 @@ function sceneInfo(s) {
   for (const [k, r] of Object.entries(s.me?.packRoles || {})) known[k] = r;
   for (const f of s.me?.family || []) known[key(f.name)] = f.role;
   for (const [k, r] of Object.entries(s.modView?.roles || {})) known[k] = r;
-  const lookOf = (k) => (k === key(s.me?.name || '') ? s.me?.look : s.modView?.looks?.[k]);
+  const lookOf = (k) => (k === key(s.me?.name || '') ? s.me?.look : s.modView?.looks?.[k] ?? s.me?.packLooks?.[k]);
   const cards = Object.fromEntries(
     Object.entries(known)
       .filter(([, r]) => r && ROLE[r])
-      .map(([k, r]) => [k, r === 'civilian' && s.mode === 'trials' && lookOf(k) != null ? { img: villagerImg(lookOf(k)), label: ROLE[r].label, full: true } : { img: ROLE_IMG[r], label: ROLE[r].label }])
+      .map(([k, r]) => [k, s.mode === 'trials' && trialImg(r, lookOf(k)) ? { img: trialImg(r, lookOf(k)), label: ROLE[r].label, full: true, art: TRIAL_ART[r] } : { img: ROLE_IMG[r], label: ROLE[r].label }])
   );
   return { running: s.gameState === 'running', day: (s.nightNumber || 0) + (s.phase === 'night' ? 0 : 1), night: s.phase === 'night', me: s.me?.name, cards, trial: s.trial ? { accused: s.trial.accused, open: s.trial.open, result: s.trial.result, votes: s.trial.votes } : null };
 }

@@ -158,21 +158,24 @@ function wolfNames() {
   return [...roles.entries()].filter(([, r]) => isWolfRole(r)).map(([k]) => userByName(k)?.name || k);
 }
 
-// The Trials: every Villager gets one of nine villager pictures at random (as different from each other as possible).
-const VILLAGER_LOOKS = 9;
-let looks = new Map(); // player key -> 0..8
+// The Trials: every player gets one of their role's card pictures at random (as different from each other as possible).
+// How many pictures each role has: Villager 9, Priest 1, Witch 2, Demon 3.
+const LOOKS = { civilian: 9, doctor: 1, werewolf: 2, demon: 3 };
+let looks = new Map(); // player key -> { role, n }
 function ensureLooks() {
   if (gameMode !== 'trials') return;
-  for (const k of [...looks.keys()]) if (roles.get(k) !== 'civilian') looks.delete(k);
+  for (const [k, l] of [...looks]) if (roles.get(k) !== l.role) looks.delete(k);
   for (const [k, r] of roles) {
-    if (r !== 'civilian' || looks.has(k)) continue;
-    const used = [...looks.values()];
+    const total = LOOKS[r];
+    if (!total || looks.has(k)) continue;
+    const used = [...looks.values()].filter((l) => l.role === r).map((l) => l.n);
     const count = (n) => used.filter((x) => x === n).length;
-    const least = Math.min(...Array.from({ length: VILLAGER_LOOKS }, (_, n) => count(n)));
-    const free = Array.from({ length: VILLAGER_LOOKS }, (_, n) => n).filter((n) => count(n) === least);
-    looks.set(k, free[Math.floor(Math.random() * free.length)]);
+    const least = Math.min(...Array.from({ length: total }, (_, n) => count(n)));
+    const free = Array.from({ length: total }, (_, n) => n).filter((n) => count(n) === least);
+    looks.set(k, { role: r, n: free[Math.floor(Math.random() * free.length)] });
   }
 }
+const lookOf = (k) => (looks.has(k) ? looks.get(k).n : null);
 // Tell players whose shown role changed, with a pop-up and a note in their moderator chat.
 function announceRoleChanges(before, force = false) {
   ensureLooks();
@@ -184,7 +187,7 @@ function announceRoleChanges(before, force = false) {
     if (!force && before.get(k) === role) continue;
     if (role) pushModThread(k, msg(modName, `role: ${role}`, { moderator: true, role }));
     const u = userByName(k);
-    if (u) io.to(u.id).emit('role:assigned', { role, look: looks.get(k) ?? null });
+    if (u) io.to(u.id).emit('role:assigned', { role, look: lookOf(k) });
   }
   sendWolfHistoryToAll();
 }
@@ -259,7 +262,9 @@ function broadcastState() {
       family: familyFor(u.name, id),
       // Civilians who are alive can vote for a mayor until one is elected (secret: only the counts are shown).
       mayorVote: gameState === 'running' && !mayor && id !== moderatorId && isCivilianVoter(key(u.name)) ? { ...mayorTally(), my: mayorVotes.get(key(u.name)) || null, candidates: mayorCandidates() } : null,
-      look: gameMode === 'trials' && myRole === 'civilian' ? looks.get(key(u.name)) ?? null : null,
+      look: gameMode === 'trials' ? lookOf(key(u.name)) : null,
+      // Witches and Demons see each other's cards, so they also get their pictures.
+      packLooks: gameMode === 'trials' && isWolfRole(myRole) ? Object.fromEntries(wolfNames().map((n) => [key(n), lookOf(key(n))])) : {},
       wolfmates: isWolfRole(myRole) ? wolfNames() : [],
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
@@ -304,7 +309,7 @@ function broadcastState() {
         disguises: Object.fromEntries(disguises),
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
-        looks: gameMode === 'trials' ? Object.fromEntries(looks) : {},
+        looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
     }
