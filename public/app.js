@@ -31,7 +31,7 @@ const ROLE = {
   doctor: { label: 'Doctor', icon: '🩺', color: '#0ea5e9', desc: 'Each night, choose one player to Protect. If the killers come for them, they survive. You can protect yourself, but not two nights in a row.' },
   watcher: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, and you work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home." },
   watcher2: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, and you work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home." },
-  alien: { label: 'Alien', icon: '👽', color: '#1e293b', desc: "You are the original Alien. Hunt with the killers each night, and turn up to three players into Aliens, one per night at most. Those you turn hunt with you, but only you can turn others." },
+  alien: { label: 'Alien', icon: '👽', color: '#1e293b', desc: "Hunt with the killers each night, and turn up to three players into Aliens, one per night at most. Those you turn hunt with you, but only you can turn others." },
   alienspawn: { label: 'Alien', icon: '👽', color: '#1e293b', desc: "The original Alien got to you. You now hunt with the killers each night. You cannot turn others." },
   stalker: { label: 'Stalker', icon: '🥷', color: '#5b3a6b', desc: "You work for the wolves. Each night, follow someone and learn who they went to, or if they stayed home. Two Stalkers become the Watchers." },
   crookedcop: { label: 'Crooked Cop', icon: '🕴️', color: '#4c1d95', desc: "You wear the badge, but you are on the wolves' payroll. Once per game, pick a player and forge their manifesto: when they die, the village reads your lies instead of their last words. Choose your moment, and rewrite it whenever you like." },
@@ -548,7 +548,7 @@ function roleTeams() {
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
   return [
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
-    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn']],
+    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'alien']],
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
