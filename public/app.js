@@ -2964,7 +2964,7 @@ function renderMainMenu() {
   const cfg = state.modView?.roleConfig;
   // Pages only the moderator has.
   if (!amMod() && ['mod', 'roles', 'settings', 'filters'].includes(menuPage)) menuPage = 'home';
-  const sig = JSON.stringify([menuPage, state.users, state.moderator, amMod(), state.mode, cfg, randomizeOnStart, menuBots, mineChar, state.gameState, state.modView?.detectiveMode, waiting, state.display, myFilters, musicOn]);
+  const sig = JSON.stringify([menuPage, state.users, state.moderator, amMod(), state.mode, cfg, randomizeOnStart, menuBots, mineChar, state.gameState, state.modView?.detectiveMode, waiting, state.display, myFilters, musicOn, sfxOn]);
   if (menu.dataset.sig === sig) return;
   menu.dataset.sig = sig;
   const card = $('mmCard');
@@ -3054,6 +3054,14 @@ function renderMainMenu() {
       $('mainMenu').dataset.sig = '';
       renderMainMenu();
     }, 'mt-music'));
+    page.append(menuTab(sfxOn ? '🔔' : '🔕', 'Hover sound', sfxOn ? 'On · a soft tick when the mouse is over a button · tap to turn off' : 'Off · tap to turn on', () => {
+      sfxOn = !sfxOn;
+      try {
+        localStorage.setItem('hoverSound', sfxOn ? 'on' : 'off');
+      } catch {}
+      $('mainMenu').dataset.sig = '';
+      renderMainMenu();
+    }, 'mt-sfx'));
   } else if (menuPage === 'settings') {
     back('Game settings');
     const modeIcon = el('img');
@@ -4175,6 +4183,55 @@ socket.on('batman:rise', ({ you, name, secret }) => {
   if ($('modal').classList.contains('hidden')) show();
   else clueQueue.push({ __result: show });
 });
+
+// ---------- Hover sound ----------
+// A soft tick when the mouse moves onto something clickable. Made in the browser (no sound file).
+// Browsers only allow sound after the first click or key press, so it starts after that.
+let sfxOn = (() => {
+  try {
+    return localStorage.getItem('hoverSound') !== 'off';
+  } catch {
+    return true;
+  }
+})();
+let sfxCtx = null;
+let sfxLast = null;
+let sfxAt = 0;
+const CLICKABLE = 'button, a, select, summary, [role="button"], .char-tile, .tile';
+for (const ev of ['pointerdown', 'keydown']) {
+  document.addEventListener(ev, () => {
+    try {
+      sfxCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (sfxCtx.state === 'suspended') sfxCtx.resume();
+    } catch {}
+  }, { passive: true });
+}
+function hoverTick() {
+  if (!sfxCtx || sfxCtx.state !== 'running') return;
+  const t = sfxCtx.currentTime;
+  const o = sfxCtx.createOscillator();
+  const g = sfxCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(880, t);
+  o.frequency.exponentialRampToValueAtTime(1320, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.05, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  o.connect(g).connect(sfxCtx.destination);
+  o.start(t);
+  o.stop(t + 0.1);
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return; // touch screens have no hover
+  const t = e.target.closest?.(CLICKABLE);
+  if (t === sfxLast) return;
+  sfxLast = t;
+  if (!t || t.disabled || !sfxOn) return;
+  const now = performance.now();
+  if (now - sfxAt < 45) return; // sweeping over a list: not a machine gun
+  sfxAt = now;
+  hoverTick();
+}, { passive: true });
 
 // ---------- Click effect ----------
 // A small ring and a few sparks where you click or tap something clickable.
