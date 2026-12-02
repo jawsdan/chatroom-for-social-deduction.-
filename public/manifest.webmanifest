@@ -1,7 +1,7 @@
 {
   "name": "Calling Card",
   "short_name": "Calling Card",
-  "description": "A chatroom for werewolf-style social deduction games.",
+  "description": "Calling Card: a social deduction game of werewolves, witches and secrets.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
