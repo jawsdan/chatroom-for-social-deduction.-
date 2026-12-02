@@ -1909,7 +1909,7 @@ function isBlasphemous(name) {
   return INSULT.some((w) => t.includes(w));
 }
 // A word meaning sin in Islam, made unique if someone already has it.
-const SIN_NAMES = ['Haram', 'Ithm', 'Dhanb', 'Fasiq', 'Khatiah'];
+const SIN_NAMES = ['Haram', 'Ithm', 'Dhanb', 'Fasiq', 'Khatiah', 'Astaghfirullah'];
 function sinName() {
   const base = SIN_NAMES[Math.floor(Math.random() * SIN_NAMES.length)];
   if (!userByName(base)) return base;
