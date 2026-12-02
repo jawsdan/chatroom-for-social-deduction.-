@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_MSG = 500;
 const MAX_HISTORY = 300;
-const ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
 let gameMode = 'classic'; // 'classic' | 'darkknight' | 'trials' (the Original roles at a card table with a pentagram)
@@ -26,12 +26,12 @@ const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : 
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
-const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
+const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
 const CLAY_OPTIONS = ['civilian', 'doctor', 'officer', 'dkjoker', 'harley', 'ivy']; // every role except Batman
 let disguises = new Map(); // Clayface's key -> the role Batman sees
 // Roles on the killers' side. The Joker joins the wolves when the Son dies.
-const WOLF_ROLES = ['werewolf', 'joker', 'demon', 'crookedcop', ...['dkjoker', 'harley', 'ivy', 'clayface']];
+const WOLF_ROLES = ['werewolf', 'joker', 'demon', 'crookedcop', 'stalker', ...['dkjoker', 'harley', 'ivy', 'clayface']];
 const isWolfRole = (r) => WOLF_ROLES.includes(r);
 const FAMILY = ['mother', 'father', 'son'];
 const UNIQUE_ROLES = ['mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
@@ -54,7 +54,7 @@ let wipeVotes = new Set(); // socket ids of players who voted to wipe everything
 // family: 'auto' = the Mother/Father/Son trio is dealt when 20+ players joined; 'on' / 'off' to force it.
 // difficulty: 'normal' announces family changes and shows the werewolf death animation; 'hard' reveals nothing on death.
 // interrogate: Batman's Interrogate ability (only in games that started with 4+ wolves).
-const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
+const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
 let nextMsgId = 1;
 let nextBotId = 1;
 // The Officer's arrest: made by day; the arrested player can't vote that day
@@ -138,7 +138,7 @@ function cleanText(t) {
 // The killers on the wolf team (the Demon is on their side, but doesn't kill, so a lone werewolf is still the Serial Killer).
 function wolfCount() {
   let n = 0;
-  for (const r of roles.values()) if (isWolfRole(r) && r !== 'demon' && r !== 'crookedcop') n++;
+  for (const r of roles.values()) if (isWolfRole(r) && !['demon', 'crookedcop', 'stalker'].includes(r)) n++;
   return n;
 }
 // Everyone on the wolf team, the Demon included.
@@ -475,6 +475,7 @@ function wipeEverything(reason) {
   possessed = new Map();
   lovers = null;
   forged = null;
+  stalking = new Map();
   looks = new Map();
   covers = new Map();
   tgStop();
@@ -598,8 +599,8 @@ function becomeModerator(socket) {
 }
 
 // ---- Night actions ----
-const ACTION_FOR_ROLE = { demon: 'possess', prostitute: 'visit', werewolf: 'kill', joker: 'kill', dkjoker: 'kill', ivy: 'poison', doctor: 'heal', detective: 'investigate', vigilante: 'vigil' };
-const ACTION_VERB = { possess: 'possess', visit: 'spend the night with', kill: 'kill', heal: 'heal', investigate: 'investigate', vigil: 'kill', poison: 'poison' };
+const ACTION_FOR_ROLE = { stalker: 'stalk', demon: 'possess', prostitute: 'visit', werewolf: 'kill', joker: 'kill', dkjoker: 'kill', ivy: 'poison', doctor: 'heal', detective: 'investigate', vigilante: 'vigil' };
+const ACTION_VERB = { stalk: 'follow', possess: 'possess', visit: 'spend the night with', kill: 'kill', heal: 'heal', investigate: 'investigate', vigil: 'kill', poison: 'poison' };
 function actionKindFor(name) {
   const r = roles.get(key(name));
   if (r === 'batman') return canInterrogate(key(name)) ? 'interrogate' : null;
@@ -791,8 +792,17 @@ function possessedNow() {
   return out;
 }
 const isPossessed = (name) => [...possessedNow().values()].includes(key(name));
+// The Stalker keeps following the same player until he picks someone else (or one of them dies).
+let stalking = new Map(); // stalker key -> followed key
+function stalkNow(k) {
+  if (roles.get(k) !== 'stalker' || isDeadKey(k)) return null;
+  const pick = arrestedTonight === k ? null : nightActions.get(k);
+  const t = pick?.kind === 'stalk' && pick.target ? key(pick.target) : stalking.get(k);
+  return t && !isDeadKey(t) ? t : null;
+}
 // Looks evil to the Detective and the Private Investigator: the wolf team, and anyone the Demon is attached to.
-const looksEvil = (name) => isWolfRole(roles.get(key(name))) || isPossessed(name);
+// On Hard the Stalker looks like an ordinary villager to the Detective.
+const looksEvil = (name) => (isWolfRole(roles.get(key(name))) && !(hardMode() && roles.get(key(name)) === 'stalker')) || isPossessed(name);
 // Did a (clear-headed) doctor protect this player tonight?
 function isHealed(target) {
   // The Trials: a Ward, or a confession at dawn, saves the Witches' target.
@@ -908,7 +918,7 @@ function abilityResults(outcome, vig = []) {
   // Everyone attacked tonight who survived because the Doctor protected them.
   const saved = new Set([...(outcome.reason === 'saved' ? [key(outcome.target)] : []), ...vig.filter((v) => v.saved).map((v) => key(v.target))]);
   for (const [k, r] of roles) {
-    if (!['demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
+    if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
     const pick = nightActions.get(k)?.target || null;
     if (r === 'officer') {
       if (lastArrest && lastArrest.by === k) out.push([k, { kind: 'arrest', text: `You arrested ${lastArrest.target}. They could not use an ability last night.`, tone: 'neutral', target: lastArrest.target }]);
@@ -932,6 +942,17 @@ function abilityResults(outcome, vig = []) {
       else if (!mine) out.push([k, { kind: 'vigil', text: 'You did not choose anyone last night.', tone: 'neutral' }]);
       else if (mine.saved) out.push([k, { kind: 'vigil', text: `You shot at ${mine.target}, but they survived. Someone protected them.`, tone: 'neutral', target: mine.target }]);
       else out.push([k, { kind: 'vigil', text: `You killed ${mine.target}.`, tone: 'bad', target: mine.target }]);
+    } else if (r === 'stalker') {
+      // Where the player he follows went tonight (the target of their own night action).
+      const t = stalkNow(k);
+      const tName = t ? userByName(t)?.name || t : null;
+      const a = t ? nightActions.get(t) : null;
+      let text;
+      if (!tName) text = 'You did not follow anyone last night.';
+      else if (arrestedTonight === t) text = `You followed ${tName}. They were under arrest and stayed home.`;
+      else if (!a || a.skip || !a.target || key(a.target) === t) text = `You followed ${tName}. They stayed home last night.`;
+      else text = `You followed ${tName}. Last night they went to ${a.target}.`;
+      out.push([k, { kind: 'stalk', text, tone: 'neutral', target: tName }]);
     } else if (r === 'demon') {
       const held = possessedNow().get(k);
       const heldName = held ? userByName(held)?.name || held : null;
@@ -1184,10 +1205,11 @@ function randomizeRoles(quiet = false) {
   const demons = dk() ? 0 : roleConfig.demon || 0;
   const cupids = dk() || trials ? 0 : roleConfig.cupid || 0;
   const cops = dk() || trials ? 0 : roleConfig.crookedcop || 0;
-  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + (withFamily ? 3 : 0);
+  const stalkers = dk() || trials ? 0 : roleConfig.stalker || 0;
+  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1873,6 +1895,7 @@ function setPhaseServer(p) {
     }
     const results = abilityResults(outcome, vig);
     possessed = possessedNow();
+    stalking = new Map([...roles.keys()].map((k) => [k, stalkNow(k)]).filter(([, t]) => t));
     // Give the sunrise animation a moment before the news.
     setTimeout(() => {
       // Night deaths get a funny morning story.
@@ -2115,7 +2138,7 @@ io.on('connection', (socket) => {
 
   socket.on('roles:config', (cfg = {}) => {
     if (!isMod(socket)) return;
-    for (const r of ['werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'demon', 'cupid', 'crookedcop']) {
+    for (const r of ['werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'demon', 'cupid', 'crookedcop', 'stalker']) {
       const n = Number(cfg[r]);
       if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = n;
     }

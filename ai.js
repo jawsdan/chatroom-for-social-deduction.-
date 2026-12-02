@@ -13,6 +13,7 @@ const ROLE_LABEL = {
   prophet: 'Prophet',
   demon: 'Demon',
   crookedcop: 'Crooked Cop',
+  stalker: 'Stalker',
   cupid: 'Cupid',
   werewolf: 'Werewolf',
   serialkiller: 'Serial Killer',
@@ -53,6 +54,8 @@ const labelIn = (mode, r) => (mode === 'darkknight' && DK_LABEL[r]) || (mode ===
 const infoIn = (mode, r) => (mode === 'darkknight' && DK_ROLE_INFO[r]) || (mode === 'nobat' && NOBAT_INFO[r]) || ROLE_INFO[r];
 
 const ROLE_INFO = {
+  stalker:
+    "Stalker (wolf side). You don't kill. Each night use the Follow button to pick a player; you keep following them until you pick someone else. In the morning you learn where they went: who they used their night ability on (who the Detective investigated, who the Doctor protected, and so on), or that they stayed home. On Hard, you look like an ordinary villager to the Detective.",
   crookedcop:
     "Crooked Cop (wolf side). You are on the wolves' payroll, but you don't kill. Once per game, use the Forge button to pick a player and write a fake manifesto for them. When they die, your forgery is shown instead of their real manifesto. You can rewrite it as often as you like until then. You also have your own manifesto like everyone else.",
   cupid:
