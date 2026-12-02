@@ -14,6 +14,8 @@ const ROLE_LABEL = {
   demon: 'Demon',
   crookedcop: 'Crooked Cop',
   stalker: 'Stalker',
+  watcher: 'Watcher',
+  watcher2: 'Watcher',
   cupid: 'Cupid',
   werewolf: 'Werewolf',
   serialkiller: 'Serial Killer',
@@ -54,6 +56,10 @@ const labelIn = (mode, r) => (mode === 'darkknight' && DK_LABEL[r]) || (mode ===
 const infoIn = (mode, r) => (mode === 'darkknight' && DK_ROLE_INFO[r]) || (mode === 'nobat' && NOBAT_INFO[r]) || ROLE_INFO[r];
 
 const ROLE_INFO = {
+  watcher:
+    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. You work as a pair: each night you each follow a player with the Follow button and learn in the morning where they went. You don't kill.",
+  watcher2:
+    "Watcher (wolf side). When two Stalkers are in the game they are the Watchers. You work as a pair: each night you each follow a player with the Follow button and learn in the morning where they went. You don't kill.",
   stalker:
     "Stalker (wolf side). You don't kill. Each night use the Follow button to pick a player; you keep following them until you pick someone else. In the morning you learn where they went: who they used their night ability on (who the Detective investigated, who the Doctor protected, and so on), or that they stayed home. On Hard, you look like an ordinary villager to the Detective.",
   crookedcop:

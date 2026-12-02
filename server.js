@@ -153,6 +153,11 @@ function displayRole(name) {
   if (!r) return null;
   // The Trials has no Serial Killer: a lone Witch is still a Witch.
   if (r === 'werewolf' && wolfCount() === 1 && gameMode !== 'trials') return 'serialkiller';
+  // Two Stalkers in play are the Watchers (each with their own picture).
+  if (r === 'stalker') {
+    const all = [...roles.entries()].filter(([, x]) => x === 'stalker').map(([k]) => k);
+    if (all.length >= 2) return all.indexOf(key(name)) === 1 ? 'watcher2' : 'watcher';
+  }
   return r;
 }
 function displayRoleMap() {

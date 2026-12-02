@@ -29,7 +29,9 @@ const ROLE = {
   werewolf: { label: 'Werewolf', icon: '🐺', color: 'var(--danger)', desc: 'You hunt with your pack. Each night, plan in the wolf den and pick your victim with Kill. The whole pack must choose the same player. By day, blend in with the village.' },
   serialkiller: { label: 'Serial Killer', icon: '🔪', color: 'var(--danger)', desc: 'You work alone. Each night, choose your next victim with Kill, or let them live one more night. Leave your calling card behind, and never get caught.' },
   doctor: { label: 'Doctor', icon: '🩺', color: '#0ea5e9', desc: 'Each night, choose one player to Protect. If the killers come for them, they survive. You can protect yourself, but not two nights in a row.' },
-  stalker: { label: 'Stalker', icon: '🥷', color: '#5b3a6b', desc: "You work for the wolves from the shadows. Each night, choose someone to follow. You keep following them until you pick someone else, and every morning you learn where they went: who they visited with their ability, or that they stayed home. Follow the Detective, and you know who they investigated." },
+  watcher: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, the Watchers, and you work for the wolves. Each night, choose someone to follow. You keep following them until you pick someone else, and every morning you learn where they went. Between the two of you, little in this village goes unseen." },
+  watcher2: { label: 'Watcher', icon: '👁️', color: '#5b3a6b', desc: "There are two of you, the Watchers, and you work for the wolves. Each night, choose someone to follow. You keep following them until you pick someone else, and every morning you learn where they went. Between the two of you, little in this village goes unseen." },
+  stalker: { label: 'Stalker', icon: '🥷', color: '#5b3a6b', desc: "You work for the wolves from the shadows. Each night, choose someone to follow. You keep following them until you pick someone else, and every morning you learn where they went: who they visited with their ability, or that they stayed home. Follow the Detective, and you know who they investigated. If there are two Stalkers, they become the Watchers." },
   crookedcop: { label: 'Crooked Cop', icon: '🕴️', color: '#4c1d95', desc: "You wear the badge, but you are on the wolves' payroll. Once per game, pick a player and forge their manifesto: when they die, the village reads your lies instead of their last words. Choose your moment, and rewrite it whenever you like." },
   cupid: { label: 'Cupid', icon: '💘', color: '#db2777', desc: 'At the start of the game, connect two players. If one of them dies, the other dies too.' },
   demon: { label: 'Demon', icon: '😈', color: '#b91c1c', desc: "You are on the wolves' side, but you don't kill. Each night, possess one player. As long as you are attached to them, they look evil to anyone who investigates them." },
@@ -1241,7 +1243,7 @@ function updateCheckHint() {
   const real = target && state.modView?.roles[key(target)];
   const hint = $('checkHint');
   // The Demon and anyone he possesses also count as evil.
-  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || real === 'crookedcop' || (real === 'stalker' && state.modView?.roleConfig?.difficulty !== 'hard') || !!state.modView?.possessed?.includes(target);
+  const isWolf = real === 'werewolf' || real === 'serialkiller' || real === 'joker' || real === 'demon' || real === 'crookedcop' || (['stalker', 'watcher', 'watcher2'].includes(real) && state.modView?.roleConfig?.difficulty !== 'hard') || !!state.modView?.possessed?.includes(target);
   hint.textContent = '';
   if (real) hint.append(document.createTextNode('(really '), roleIcon(real), document.createTextNode(` ${ROLE[real].label}${state.modView?.possessed?.includes(target) ? ', possessed by the Demon' : ''})`));
   else if (target) hint.textContent = '(no role yet)';
@@ -2070,7 +2072,7 @@ function appendMessage(m, live = true) {
     } else if (m.action) {
       const r = el('div', 'role-msg action-msg');
       const art = el('div', 'art');
-      const role = m.action.kind === 'kill' ? (knownRole(m.from) || 'werewolf') : { poison: 'ivy', heal: 'doctor', stalk: 'stalker', possess: 'demon', visit: 'prostitute', vigil: 'vigilante', interrogate: 'batman' }[m.action.kind] || 'detective';
+      const role = m.action.kind === 'kill' ? (knownRole(m.from) || 'werewolf') : { poison: 'ivy', heal: 'doctor', stalk: knownRole(m.from) || 'stalker', possess: 'demon', visit: 'prostitute', vigil: 'vigilante', interrogate: 'batman' }[m.action.kind] || 'detective';
       art.innerHTML = ART[role] || '';
       const txt = el('div');
       const status = m.action.locked ? ' · 🔒 locked in' : m.action.changes ? ` · changed ${m.action.changes}×` : '';
@@ -2163,7 +2165,7 @@ function renderRoleFx() {
   // The Trials has its own dark look: no role colours or decorations on top of it.
   let raw = !state || amMod() || trialsMode() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
-  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', ...DK_VILLAINS].includes(raw));
+  document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');
   document.body.classList.toggle('role-pink', raw === 'prostitute');
   document.body.classList.toggle('filters-off', !filtersOn());
@@ -2927,7 +2929,7 @@ function renderModOverview() {
     const r = roles[key(u.name)];
     if (r) counts[r] = (counts[r] || 0) + 1;
   }
-  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
+  const order = ['dkjoker', 'harley', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'vigilante', 'batman', 'mother', 'father', 'son', 'civilian'];
   const roleItems = order.filter((r) => counts[r]).map((r) => roleLabel('ov-chip role', r, `${counts[r]} × ${ROLE[r].label}`));
   box.append(panel('🟢 Alive', 'alive', alive.map((u) => chip(u.name))), panel('💀 Dead', 'dead', dead.map((u) => chip(u.name))), panel('🎭 Roles still alive', 'roles', roleItems));
 }
@@ -3600,7 +3602,7 @@ socket.on('ability:result', (e) => {
 // ---------- Left sidebar box ----------
 // Players with an ability see their own results; the moderator sees every ability player.
 let freshAbilityId = null;
-const ABILITY_ROLES = ['stalker', 'crookedcop', 'cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
+const ABILITY_ROLES = ['stalker', 'watcher', 'watcher2', 'crookedcop', 'cupid', 'demon', 'prostitute', 'prophet', 'dkjoker', 'ivy', 'clayface', 'werewolf', 'serialkiller', 'joker', 'doctor', 'detective', 'officer', 'vigilante', 'batman', 'mother', 'father', 'son'];
 const ACTION_WORD = { interrogate: 'interrogate', kill: 'kill', heal: 'heal', investigate: 'check', vigil: 'kill' };
 function renderSideBox() {
   const box = $('sideBox');
