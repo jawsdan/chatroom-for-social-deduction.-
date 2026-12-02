@@ -679,7 +679,8 @@
         houses.push(hs);
       };
       for (let kk = 0; kk < SPOKES; kk++) put((kk / SPOKES) * Math.PI * 2, rx + big * 0.62, 1, 0.25, true);
-      for (let ring = 1; ring <= 4; ring++) {
+      // Only the ring of houses around the square: no rows behind them.
+      for (let ring = 1; ring <= 0; ring++) {
         const n = SPOKES * (ring + 1);
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
