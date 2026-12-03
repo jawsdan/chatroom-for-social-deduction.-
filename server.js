@@ -363,7 +363,7 @@ function broadcastState() {
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         forged: forged ? { by: userByName(forged.by)?.name || forged.by, target: userByName(forged.target)?.name || forged.target, text: forged.text, used: !!forged.used } : null,
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
-        relic: gameMode === 'relics' ? { items: Object.fromEntries([...inventory].map(([k, inv]) => [userByName(k)?.name || k, Object.entries(inv).map(([i, n]) => `${RELIC_ITEMS[i].icon}${n > 1 ? '×' + n : ''}`).join(' ')])), bids: merchant?.bids ? Object.fromEntries([...merchant.bids].map(([k, n]) => [userByName(k)?.name || k, n])) : null, coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
+        relic: gameMode === 'relics' ? { catalog: Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })), items: Object.fromEntries([...inventory].map(([k, inv]) => [userByName(k)?.name || k, Object.entries(inv).map(([i, n]) => `${RELIC_ITEMS[i].icon}${n > 1 ? '×' + n : ''}`).join(' ')])), bids: merchant?.bids ? Object.fromEntries([...merchant.bids].map(([k, n]) => [userByName(k)?.name || k, n])) : null, coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
         looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
@@ -2995,6 +2995,27 @@ io.on('connection', (socket) => {
     if (!u || isMod(socket)) return;
     const err = relicExplore(u.name, loc ? String(loc) : null);
     if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  // The moderator hands a player an item (or coins), to test things or steer the game.
+  socket.on('mod:giveItem', (d) => {
+    if (!isMod(socket) || gameMode !== 'relics' || gameState !== 'running') return;
+    const k = key(String(d?.to || ''));
+    const to = userByName(k);
+    if (!roles.has(k) || (to && to.id === moderatorId)) return socket.emit('notice', 'Pick a player.');
+    const id = String(d?.item || '');
+    const who = to?.name || k;
+    if (id === 'coins') {
+      coins.set(k, (coins.get(k) || 0) + 500);
+      if (to && !to.bot) io.to(to.id).emit('notice', '🪙 The moderator gave you 500 coins.');
+      socket.emit('notice', `Gave ${who} 500 coins.`);
+    } else {
+      if (!RELIC_ITEMS[id]) return socket.emit('notice', 'Unknown item.');
+      giveItem(k, id);
+      if (to && !to.bot) io.to(to.id).emit('notice', `🎁 The moderator gave you: ${RELIC_ITEMS[id].name}.`);
+      socket.emit('notice', `Gave ${who}: ${RELIC_ITEMS[id].name}.`);
+    }
     broadcastState();
   });
 

@@ -2700,18 +2700,39 @@ function buildRelicModBox(card) {
   const r = state.modView?.relic;
   if (!r) return closeModal();
   card.classList.add('desk-box', 'relic-box');
-  card.append(el('div', 'note-icon', '🪙'), el('h2', '', 'Coins and explorers'));
+  card.append(el('div', 'note-icon', '🪙'), el('h2', '', 'Coins, items and explorers'), el('p', 'hint', 'Use ＋ Give to hand a player any item or coins.'));
   const list = el('div', 'db-list');
   for (const [name, n] of Object.entries(r.coins)) {
     const row = el('div', 'db-row');
     const where = r.explore[name] ? `🧭 ${r.explore[name]}` : r.tired.includes(name) ? '😮‍💨 exhausted' : '';
     row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}${r.items[name] ? r.items[name] + ' · ' : ''}${r.keys[name] ? '🗝️ ' + r.keys[name] + ' · ' : ''}🪙 ${n}`));
+    row.append(btn('btn-ghost give-btn', '＋ Give', () => openModGiveBox(name)));
     list.append(row);
   }
   card.append(list);
   const actions = el('div', 'actions');
   actions.append(btn('btn-primary', 'Close', closeModal));
   card.append(actions);
+}
+// The moderator hands a player an item or coins.
+function openModGiveBox(name) {
+  openModal((card) => {
+    card.classList.add('desk-box', 'relic-box');
+    card.append(el('div', 'note-icon', '🎁'), el('h2', '', `Give to ${name}`), el('p', 'hint', 'They get it right away. Tap as many times as you like.'));
+    const list = el('div', 'db-list');
+    const items = [{ id: 'coins', icon: '🪙', name: '500 coins' }, ...(state.modView?.relic?.catalog || [])];
+    for (const it of items) {
+      const b = el('button', 'db-row give-row');
+      b.type = 'button';
+      b.append(el('span', '', it.icon), el('b', '', it.name));
+      b.onclick = () => socket.emit('mod:giveItem', { to: name, item: it.id });
+      list.append(b);
+    }
+    card.append(list);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-primary', 'Done', openRelicBox));
+    card.append(actions);
+  });
 }
 // The Alien: tonight, pick one player to turn (or change/clear the pick until morning).
 function openAlienBox() {
