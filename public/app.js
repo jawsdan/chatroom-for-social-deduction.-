@@ -3409,7 +3409,7 @@ function renderMainMenu() {
     }
     // 2. Moderator: everything that changes the game sits in Game settings. Players see the game mode.
     const modeIcon = el('img');
-    modeIcon.src = ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
+    modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     if (amMod()) page.append(menuTab('⚙️', 'Game settings', `${modeName()} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
     else page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
@@ -3466,7 +3466,7 @@ function renderMainMenu() {
   } else if (menuPage === 'settings') {
     back('Game settings');
     const modeIcon = el('img');
-    modeIcon.src = ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
+    modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     page.append(menuTab('🎭', 'Roles', randomizeOnStart ? 'Random roles when the game starts' : 'You hand out the roles', () => menuGo('roles'), 'mt-roles'));
     page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
@@ -3490,8 +3490,8 @@ function renderMainMenu() {
     for (const [m, title, desc, art] of [
       ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
       ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
-      ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'prophet'],
-      ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'demon'],
+      ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'mode-relics'],
+      ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
     ]) {
       const on = (state.mode || 'classic') === m;
       const img = el('img');
