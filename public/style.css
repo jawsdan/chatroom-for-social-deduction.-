@@ -2709,3 +2709,35 @@ body.relic-ui .ri-pic { width: 52px; height: 52px; border-radius: 12px; backgrou
 body.relic-ui .ri-text b { font-size: 1rem; }
 /* The game and moderator boxes keep their place but stay compact */
 body.relic-ui .side-right { gap: 14px; }
+
+/* ========================================================= Relics on phones */
+@media (max-width: 760px) {
+  body.relic-phone .phone-dock, body.relic-phone .phone-players { display: none !important; }
+  body.relic-phone .chat-header { visibility: hidden; height: 132px; min-height: 132px; padding: 0; margin: 0; border: none; }
+  body.relic-phone .app { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+  body.relic-phone .composer { padding-bottom: 8px; }
+  body.relic-phone .composer-box { background: rgba(17, 13, 36, 0.92) !important; border: 1.5px solid rgba(139, 110, 220, 0.5) !important; border-radius: 999px !important; }
+  body.relic-phone #msgInput { color: var(--text); background: transparent; }
+  body.relic-phone .send-btn { background: linear-gradient(135deg, #8b5cf6, #6d3fe0); border-radius: 999px; }
+  .rp-top { position: fixed; left: 0; right: 0; top: 0; z-index: 30; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; display: flex; flex-direction: column; gap: 8px; color: #f3efff; background: linear-gradient(180deg, rgba(10, 8, 26, 0.95) 60%, transparent); }
+  body.menu-open .rp-top, body.menu-open .rp-tabs { display: none; }
+  .rph-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .rp-top .rb-me .avatar { width: 46px; height: 46px; }
+  .rp-top .rb-pill { height: 46px; background: rgba(17, 13, 36, 0.92); font-size: 1rem; }
+  .rp-day { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; height: 54px; border-radius: 18px; border: 1.5px solid rgba(190, 160, 255, 0.5); background: linear-gradient(120deg, #4a2f86, #a45a52 120%); }
+  .rp-day.night { background: linear-gradient(120deg, #120e38, #3b2a7c); }
+  .rp-day-icon { font-size: 1.7rem; }
+  .rp-day-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .rp-day-text b { font-size: 1.05rem; } .rp-day-text span { font-size: 1rem; font-weight: 700; min-height: 1.15em; }
+  .rp-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: rgba(13, 10, 30, 0.97); border-top: 1.5px solid rgba(139, 110, 220, 0.4); border-radius: 22px 22px 0 0; }
+  html.kb-open .rp-tabs { display: none; }
+  .rp-tab { position: relative; flex: 1; max-width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; border-radius: 16px; border: 1.5px solid transparent; background: none; color: #d9d2f5; font-size: 0.74rem; font-weight: 700; }
+  .rp-tab svg { width: 26px; height: 26px; }
+  .rp-tab.on { background: linear-gradient(180deg, #7c4fe8, #4a2aa8); color: #fff; border-color: #b9a2ff; box-shadow: 0 0 16px rgba(139, 92, 246, 0.6); }
+  .rp-wipe { position: relative; z-index: 2; width: auto; margin: 0 44px 8px; min-height: 50px; }
+}
+.rs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.rs-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 4px; border-radius: 16px; background: var(--surface-2); border: 1.5px solid var(--border); color: var(--text); font-weight: 700; font-size: 0.82rem; }
+.rs-item.on { border-color: var(--accent); background: var(--accent-soft); }
+.rs-icon { font-size: 1.6rem; line-height: 1; } .rs-icon img { width: 32px; height: 32px; display: block; }
+.rs-badge { position: absolute; right: 6px; top: 6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 0.7rem; font-style: normal; display: grid; place-items: center; }

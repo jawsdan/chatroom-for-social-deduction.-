@@ -4213,6 +4213,7 @@ function renderPhoneDock() {
       go: () => socket.emit('wipe:vote'),
     });
   }
+  window.__dockItems = items.slice();
   // Characters are picked before a game, not during one.
   items.push({ id: 'menu', icon: '☰', label: 'Menu', go: openMainMenu });
   // − folds the menu into one small + button (remembered on this phone); + brings it back.
@@ -4952,6 +4953,7 @@ const RELIC_SVG = {
 };
 const relicIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
 function renderRelicUI() {
+  renderRelicPhone();
   const on = relicsMode() && !!state && !isPhone();
   document.body.classList.toggle('relic-ui', on);
   let bar = $('relicBar');
@@ -5083,3 +5085,117 @@ setInterval(() => {
   const t = $('relicTime');
   if (t) t.textContent = $('phaseTimerTime')?.textContent || '';
 }, 500);
+
+
+// ---------- Relics on phones ----------
+// Top: you and your coins, then the day and the player count. Bottom: a tab bar
+// (Lobby, Abilities, Items, Shop, Players). Everything the old button menu had is under Abilities.
+function renderRelicPhone() {
+  const on = relicsMode() && !!state && isPhone();
+  document.body.classList.toggle('relic-phone', on);
+  if (!on) {
+    for (const id of ['relicPTop', 'relicTabs', 'relicPWipe']) $(id)?.remove();
+    return;
+  }
+  let top = $('relicPTop');
+  if (!top) {
+    top = el('div', 'rp-top');
+    top.id = 'relicPTop';
+    const tabs = el('nav', 'rp-tabs');
+    tabs.id = 'relicTabs';
+    $('app').before(top, tabs);
+  }
+  const tabs = $('relicTabs');
+  const r = state.me.relic;
+  const players = state.users.filter((u) => !u.moderator).length;
+  const dock = (window.__dockItems || []).filter((i) => !['lobby', 'coins', 'merchant', 'reset', 'claim'].includes(i.id));
+  const alert = dock.some((i) => i.badge && i.badge !== '✓');
+  const night = state.phase === 'night';
+  // Vote to Wipe, above the message box
+  $('relicPWipe')?.remove();
+  if (!amMod() && state.gameState !== 'waiting' && channel === 'lobby') {
+    const w = state.wipe;
+    const wb = el('button', 'relic-wipe rp-wipe' + (state.me.wiped ? ' on' : ''));
+    wb.id = 'relicPWipe';
+    wb.type = 'button';
+    wb.append(el('span', 'rw-icon', '🧹'), el('span', 'rw-label', state.me.wiped ? 'Voted to Wipe' : 'Vote to Wipe'), el('span', 'rw-count', `${w.votes} / ${w.needed}`));
+    wb.onclick = () => socket.emit('wipe:vote');
+    $('composer').before(wb);
+  }
+  const sig = JSON.stringify([channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, alert, state.wipe, state.me.wiped, myCharacter(), !state.moderator]);
+  if (top.dataset.sig === sig) return;
+  top.dataset.sig = sig;
+  top.innerHTML = '';
+  const who = el('button', 'rb-me');
+  who.type = 'button';
+  const txt = el('span', 'rb-me-text');
+  txt.append(el('b', '', me), el('small', '', amMod() ? 'Moderator' : state.me.role ? ROLE[state.me.role].label : 'No role yet'));
+  who.append(avatar(me, ''), txt);
+  who.onclick = openMainMenu;
+  const coin = el('button', 'rb-pill rb-coins');
+  coin.type = 'button';
+  coin.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+  coin.append(el('span', '', r ? String(r.coins) : '–'));
+  coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
+  const row1 = el('div', 'rph-row');
+  row1.append(who, coin);
+  const day = el('div', 'rp-day' + (night ? ' night' : ''));
+  const dt = el('div', 'rp-day-text');
+  dt.append(el('b', '', state.gameState === 'running' ? (night ? 'Night ' : 'Day ') + ((state.nightNumber || 0) + (night ? 0 : 1)) : 'Waiting'), Object.assign(el('span', ''), { id: 'relicTime' }));
+  day.append(el('span', 'rp-day-icon', night ? '🌙' : '☀️'), dt);
+  const pl = el('button', 'rb-pill');
+  pl.type = 'button';
+  pl.innerHTML = relicIcon('users');
+  pl.append(el('span', '', `${players} Player${players === 1 ? '' : 's'}`));
+  const goPlayers = () => {
+    openMainMenu();
+    menuGo('players');
+  };
+  pl.onclick = goPlayers;
+  const row2 = el('div', 'rph-row');
+  row2.append(day, pl);
+  top.append(row1, row2);
+  // the tab bar
+  tabs.innerHTML = '';
+  const tab = (icon, label, active, go, badge) => {
+    const b = el('button', 'rp-tab' + (active ? ' on' : ''));
+    b.type = 'button';
+    b.innerHTML = relicIcon(icon);
+    b.append(el('span', '', label));
+    if (badge) b.append(el('i', 'rb-dot'));
+    b.onclick = go;
+    tabs.append(b);
+  };
+  tab('home', 'Lobby', channel === 'lobby', () => switchChannel('lobby'));
+  tab('star', 'Abilities', channel !== 'lobby', openRelicSheet, alert || !state.moderator);
+  tab('box', 'Items', false, () => (amMod() ? openRelicBox() : $('coinNav').onclick()));
+  tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
+  tab('users', 'Players', false, goPlayers);
+}
+// Everything you can do right now: chats, your night action, exploring, your will and so on.
+function openRelicSheet() {
+  const items = (window.__dockItems || []).filter((i) => !['lobby', 'coins', 'merchant', 'reset'].includes(i.id));
+  openModal((card) => {
+    card.classList.add('desk-box', 'relic-sheet');
+    card.append(el('h2', '', '⭐ Abilities'));
+    const grid = el('div', 'rs-grid');
+    for (const it of items) {
+      const b = el('button', 'rs-item' + (it.on ? ' on' : ''));
+      b.type = 'button';
+      const ic = el('span', 'rs-icon');
+      if (it.img) ic.innerHTML = it.img === 'card' ? '<img src="img/calling-card-sm.webp" alt="">' : `<img src="img/roles/sm/${it.img}.webp" alt="">`;
+      else ic.textContent = it.icon;
+      b.append(ic, el('span', '', it.label));
+      if (it.badge) b.append(el('i', 'rs-badge', it.badge));
+      b.onclick = () => {
+        closeModal();
+        it.go();
+      };
+      grid.append(b);
+    }
+    card.append(grid);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-ghost', 'Close', closeModal));
+    card.append(actions);
+  });
+}
