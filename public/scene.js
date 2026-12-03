@@ -1,3 +1,13 @@
+// Where the message box sits when the keyboard is closed. While you type, the box slides up over the
+// keyboard, but the village must not move with it: so its slide is taken out of the measurement.
+window.composerRestTop = function (composer) {
+  const r = composer.getBoundingClientRect();
+  let dy = 0;
+  try {
+    dy = new DOMMatrixReadOnly(getComputedStyle(composer).transform).m42 || 0;
+  } catch {}
+  return r.top - dy;
+};
 // Background videos behind the chat: a campfire by day, a haunted house by night.
 // Both load once; switching phase cross-fades them, and the hidden one is paused.
 // Big 16:9 screens (2560x1440 and up) get sharper 1280x720 videos; everyone else the 864x576 ones.
@@ -134,7 +144,7 @@ window.SCENE_HD = (function () {
       const halfSmall = h * 0.3 + 8;
       x = spots.day.x < VIDEO_W / 2 ? minX + halfSmall : maxX - halfSmall;
       const composer = document.getElementById('composer');
-      const cb = composer ? composer.getBoundingClientRect().top - sr.top : ch - 70;
+      const cb = composer ? window.composerRestTop(composer) - sr.top : ch - 70;
       y = cb - 6;
     }
     el.style.left = x + 'px';
@@ -162,7 +172,7 @@ window.SCENE_HD = (function () {
     const chat = document.querySelector('.chat');
     const cr = chat ? chat.getBoundingClientRect() : sr;
     const composer = document.getElementById('composer');
-    const bottom = (composer ? composer.getBoundingClientRect().top : cr.bottom) - sr.top;
+    const bottom = (composer ? window.composerRestTop(composer) : cr.bottom) - sr.top;
     const head = document.querySelector('.chat-header');
     const top = (head ? head.getBoundingClientRect().bottom : cr.top) - sr.top;
     const left = cr.left - sr.left;
@@ -304,7 +314,7 @@ window.SCENE_HD = (function () {
       const comp = document.getElementById('composer');
       let lastTop = -1;
       const check = () => {
-        const t = comp ? Math.round(comp.getBoundingClientRect().top) : 0;
+        const t = comp ? Math.round(window.composerRestTop(comp)) : 0;
         if (t !== lastTop) {
           lastTop = t;
           ringLayout();
@@ -508,7 +518,7 @@ window.SCENE_HD = (function () {
     const hb = head ? head.getBoundingClientRect().bottom : cr.top;
     // Above the message box, or above the hand of cards when it is showing.
     const hb2 = document.getElementById('tcBar');
-    const cTop = hb2 && !hb2.classList.contains('hidden') ? hb2.getBoundingClientRect().top : composer ? composer.getBoundingClientRect().top : cr.bottom;
+    const cTop = hb2 && !hb2.classList.contains('hidden') ? hb2.getBoundingClientRect().top : composer ? window.composerRestTop(composer) : cr.bottom;
     const top = (tbr && tbr.bottom < cTop - 200 ? Math.max(hb, tbr.bottom) : hb) - sr.top + 8;
     const bottom = (tbr && tbr.bottom >= cTop - 200 ? tbr.top : cTop) - sr.top - 8;
     const left = cr.left - sr.left;

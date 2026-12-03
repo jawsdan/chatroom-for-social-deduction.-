@@ -17,6 +17,27 @@
   const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
   let fullH = window.innerHeight;
   let shortBy = 0;
+  // The keyboard is kb pixels tall: slide the message box up until it sits 8px above it.
+  // The distance is measured from where the box really is, so it is right in every game mode
+  // (with a tab bar under it, a role decoration, a home bar...). Nothing else on the page moves.
+  function applyKb(kb) {
+    const open = kb > 60;
+    let shift = 0;
+    const comp = document.getElementById('composer');
+    const box = comp && comp.querySelector('.composer-box');
+    if (open && box) {
+      let dy = 0;
+      try {
+        dy = new DOMMatrixReadOnly(getComputedStyle(comp).transform).m42 || 0;
+      } catch {}
+      const restBottom = box.getBoundingClientRect().bottom - dy;
+      shift = Math.max(0, restBottom - (fullH - kb - 8));
+    }
+    root.style.setProperty('--kb', kb + 'px');
+    root.style.setProperty('--kb-shift', shift + 'px');
+    root.classList.toggle('kb-open', open);
+  }
+  window.__applyKb = applyKb;
   function fit() {
     const visible = vv ? vv.height : window.innerHeight;
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -25,9 +46,8 @@
       if (!typing || window.innerHeight > fullH) fullH = Math.max(window.innerHeight, visible);
       const kb = typing ? Math.max(0, fullH - visible - (vv ? vv.offsetTop : 0)) : 0;
       root.style.setProperty('--app-h', fullH + 'px');
-      root.style.setProperty('--kb', kb + 'px');
       const was = root.classList.contains('kb-open');
-      root.classList.toggle('kb-open', kb > 60);
+      applyKb(kb);
       // When the keyboard opens, keep the newest message in view.
       if (kb > 60 && !was) {
         const box = document.getElementById('messages');
