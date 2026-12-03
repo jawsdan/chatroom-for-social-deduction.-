@@ -2522,6 +2522,10 @@ $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
 const RELIC_PICS = ['cross', 'paw'];
+// The paw's picture shows its wishes: one finger curls down for every wish made.
+const pawPic = (left) => (left == null || left >= 4 ? 'paw' : 'paw-' + Math.max(0, left));
+const relicPicOf = (it) => (it.id === 'paw' ? pawPic(it.left?.[0]) : RELIC_PICS.includes(it.id) ? it.id : null);
+const myPawPic = () => pawPic(state?.me?.relic?.items?.find((i) => i.id === 'paw')?.left?.[0]);
 const usesText = (it) => (it.left?.length ? ` · ${it.left.map((n) => `${n} ${it.id === 'paw' ? 'wish' + (n === 1 ? '' : 'es') : 'use' + (n === 1 ? '' : 's')} left`).join(', ')}` : '');
 function buildItemsBox(card) {
   const r = state.me.relic;
@@ -5175,7 +5179,7 @@ function renderRelicUI() {
   box.append(head);
   const rows = [];
   if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`, null, 'key']);
-  for (const it of r?.items || []) rows.push([RELIC_PICS.includes(it.id) ? it.id : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id, it.usable]);
+  for (const it of r?.items || []) rows.push([relicPicOf(it), it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id, it.usable]);
   if (!rows.length) box.append(el('p', 'ri-empty', amMod() ? 'Open Coins to see what everyone carries.' : r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.'));
   for (const c of r?.curses || []) box.append(el('p', 'ri-curse', c));
   for (const [img, name, sub, icon, id, usable] of rows) {
@@ -5328,9 +5332,9 @@ function renderRelicSheet() {
   const tiles = [];
   if (amMod()) tiles.push({ id: 'mod', pic: '🪙', name: 'Everyone', sub: 'Coins and items', desc: "See every player's coins, keys and items.", go: openRelicBox });
   if (r?.keys) tiles.push({ id: 'key', pic: 'img/relics/key.webp', name: 'Manor key', sub: '× ' + r.keys, desc: 'Opens the Haunted manor once. It is used up when you go in.' });
-  for (const it of r?.items || []) tiles.push({ id: it.id, usable: it.usable, pic: RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
+  for (const it of r?.items || []) tiles.push({ id: it.id, usable: it.usable, pic: relicPicOf(it) ? `img/relics/${relicPicOf(it)}.webp` : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
   if (!tiles.some((t) => t.id === relicSheetPick)) relicSheetPick = tiles[0]?.id || null;
-  const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub, t.uses]), relicSheetPick, r?.curses]);
+  const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub, t.uses, t.pic]), relicSheetPick, r?.curses]);
   if (sheet && !sheet.classList.contains('out') && sheet.dataset.sig === sig) return;
   if (!sheet || sheet.classList.contains('out')) {
     sheet?.remove();
@@ -5472,7 +5476,7 @@ function renderRelicPage() {
     else {
       const rows = [];
       if (r?.keys) rows.push(['img/relics/key.webp', 'Manor key', 'Opens the Haunted manor once.', '× ' + r.keys]);
-      for (const it of r?.items || []) rows.push([RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon, it.name, it.desc, '× ' + it.n]);
+      for (const it of r?.items || []) rows.push([relicPicOf(it) ? `img/relics/${relicPicOf(it)}.webp` : it.icon, it.name, it.desc, '× ' + it.n]);
       rows.forEach(([pic, name, sub, n], i) => (row(pic, name, sub, pillEl(n)).style.animationDelay = i * 35 + 'ms'));
       if (!rows.length) empty('📦', r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.');
     }
@@ -5489,7 +5493,7 @@ function renderRelicPage() {
           price.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
           price.append(String(it.price));
         }
-        const pic = it.id === 'key' ? 'img/relics/key.webp' : RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon;
+        const pic = it.id === 'key' ? 'img/relics/key.webp' : relicPicOf(it) ? `img/relics/${relicPicOf(it)}.webp` : it.icon;
         const c = row(pic, it.name, it.desc, price, can && !got && r.coins >= it.price ? () => socket.emit('merchant:buy', it.id) : null, !got && (!can || r.coins < it.price) ? 'dim' : '');
         c.style.animationDelay = i * 35 + 'ms';
       });
@@ -5696,7 +5700,7 @@ function openPawBox(cat, opt) {
     x.setAttribute('aria-label', 'Close');
     x.onclick = closeModal;
     const pic = el('img', 'paw-pic');
-    pic.src = 'img/relics/paw.webp';
+    pic.src = `img/relics/${pawPic(left)}.webp`;
     pic.alt = '';
     card.append(x, pic, el('h2', '', "The Monkey's Paw"), el('p', 'paw-meta', 'Legendary · Active, cursed · Tradeable'), el('p', 'paw-left', `${left} wish${left === 1 ? '' : 'es'} left`));
     const list = el('div', 'paw-list');
@@ -5788,7 +5792,7 @@ setInterval(() => {
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
       img.className = 'paw-ico';
-      img.src = `img/relics/${PICS[m[0]][0]}.webp`;
+      img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
       frag.append(img);
       at = m.index + m[0].length;
@@ -5812,3 +5816,27 @@ setInterval(() => {
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
+
+// A wish was granted: the paw shows itself. The first wish plays the finger curling down (once);
+// later wishes show the paw with one more finger down.
+socket.on('ability:result', (e) => {
+  if (e?.wishLeft == null) return;
+  $('pawShow')?.remove();
+  const first = e.wishLeft === 3;
+  const box = el('div', 'paw-show');
+  box.id = 'pawShow';
+  const img = el('img');
+  img.alt = '';
+  img.src = first ? 'img/relics/paw-wish.webp?' + Date.now() : `img/relics/${pawPic(e.wishLeft)}.webp`;
+  if (!first) img.className = 'pop';
+  box.append(img, el('b', '', e.wishLeft ? `${e.wishLeft} wish${e.wishLeft === 1 ? '' : 'es'} left` : 'The last wish is spent'));
+  document.body.append(box);
+  const done = () => {
+    if (first) img.src = 'img/relics/paw-3.webp';
+    box.classList.add('out');
+    setTimeout(() => box.remove(), 450);
+  };
+  box.onclick = done;
+  setTimeout(done, first ? 3200 : 2000);
+});
+for (const n of ['paw-wish', 'paw-3', 'paw-2', 'paw-1', 'paw-0']) setTimeout(() => window.RELICS && (new Image().src = `img/relics/${n}.webp`), 8000);

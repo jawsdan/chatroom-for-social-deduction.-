@@ -1087,6 +1087,7 @@ function pawWish(name, wish, targetName) {
   } else return 'Unknown wish.';
   // one wish is spent; the paw crumbles after the last
   left[0]--;
+  const wishLeft = Math.max(0, left[0]);
   if (left[0] <= 0) {
     left.shift();
     const inv = inventory.get(k);
@@ -1094,7 +1095,7 @@ function pawWish(name, wish, targetName) {
     if (!inv.paw) delete inv.paw;
     text += ' That was its last wish: the paw crumbles to dust.';
   } else text += ` ${left[0]} wish${left[0] === 1 ? '' : 'es'} left.`;
-  sendAbilityResult(k, { kind: 'paw', text, tone: 'neutral' });
+  sendAbilityResult(k, { kind: 'paw', text, tone: 'neutral', wishLeft });
   if (moderatorId) io.to(moderatorId).emit('notice', `🐒 ${me} used the Monkey's Paw: ${wish}${tName ? ' on ' + tName : ''}.`);
   if (wish === 'force') setPhaseServer(phase === 'night' ? 'day' : 'night');
   return null;
