@@ -2825,3 +2825,27 @@ body.relic-ui .side-right { gap: 14px; }
   .rs-tile.rs-more { flex-basis: 70px; font-size: 2rem; color: #8f86b8; border-style: dashed; }
   .rs-desc { margin: 6px 2px 0; min-height: 2.4em; font-size: 0.9rem; color: #c6bdea; }
 }
+
+/* Relics on phones: message box with "+" and emoji, like the mockup */
+.cx-plus, .cx-emoji { display: none; }
+@media (max-width: 760px) {
+  body.relic-phone .composer { padding: 6px 10px 8px; }
+  body.relic-phone .composer-box { position: relative; gap: 8px; padding: 6px !important; background: rgba(15, 11, 34, 0.96) !important; border: 1.5px solid rgba(139, 110, 220, 0.55) !important; box-shadow: 0 0 18px rgba(139, 92, 246, 0.25), 0 8px 22px rgba(0, 0, 0, 0.45) !important; }
+  body.relic-phone .cx-plus { order: -2; display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; border: none; color: #fff; font-size: 1.7rem; font-weight: 300; line-height: 1; background: rgba(255, 255, 255, 0.1); }
+  body.relic-phone .cx-plus::after { content: ''; position: absolute; left: 58px; top: 12px; bottom: 12px; width: 1px; background: rgba(255, 255, 255, 0.14); }
+  body.relic-phone .ai-toggle { order: -1; }
+  body.relic-phone #msgInput { margin-left: 8px; height: 44px; padding: 0 46px 0 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #f3efff; }
+  body.relic-phone #msgInput::placeholder { color: #a9a2c9; }
+  body.relic-phone .cx-emoji { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 44px; margin-left: -52px; margin-right: 4px; border: none; background: none; color: #f3efff; position: relative; }
+  body.relic-phone .send-btn { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #6d3fe0); box-shadow: 0 0 14px rgba(139, 92, 246, 0.6); }
+  body.relic-phone .cx-plus:active, body.relic-phone .cx-emoji:active { transform: scale(0.9); }
+  .cx-pop { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 4px); z-index: 6; padding: 8px; border-radius: 18px; background: rgba(19, 15, 40, 0.98); border: 1.5px solid rgba(139, 110, 220, 0.5); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); animation: cxIn 0.16s ease-out both; }
+  @keyframes cxIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .cx-emo { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+  .cx-emo-btn { height: 40px; border: none; background: none; font-size: 1.45rem; border-radius: 10px; }
+  .cx-emo-btn:active { background: rgba(139, 92, 246, 0.35); }
+  .cx-who { display: flex; flex-direction: column; gap: 6px; }
+  .cx-who-btn { min-height: 44px; padding: 0 14px; text-align: left; border-radius: 12px; border: 1.5px solid transparent; background: rgba(255, 255, 255, 0.06); color: #f3efff; font-size: 1rem; }
+  .cx-who-btn.on { border-color: #b9a2ff; background: rgba(110, 70, 220, 0.45); }
+}
+@media (max-width: 760px) { body.cx-open .rp-wipe { opacity: 0; pointer-events: none; } }

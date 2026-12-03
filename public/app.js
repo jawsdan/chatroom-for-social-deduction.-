@@ -5429,3 +5429,61 @@ function openRelicSheet() {
     card.append(actions);
   });
 }
+
+// ---------- Relics on phones: the "+" (who to message) and emoji buttons in the message box ----------
+(() => {
+  const input = $('msgInput');
+  const closePop = () => {
+    $('cxPop')?.remove();
+    document.body.classList.remove('cx-open');
+  };
+  const pop = (cls) => {
+    closePop();
+    const p = el('div', 'cx-pop ' + cls);
+    p.id = 'cxPop';
+    // keep the keyboard open while tapping inside
+    p.addEventListener('pointerdown', (e) => e.preventDefault());
+    $('composer').append(p);
+    document.body.classList.add('cx-open');
+    return p;
+  };
+  for (const id of ['cxPlus', 'cxEmoji']) $(id).addEventListener('pointerdown', (e) => e.preventDefault());
+  $('cxPlus').onclick = () => {
+    if ($('cxPop')?.classList.contains('cx-who')) return closePop();
+    const p = pop('cx-who');
+    const names = { lobby: 'Everyone', mod: amMod() ? 'Players (private)' : 'Moderator (private)', wolf: 'Your team' };
+    document.querySelectorAll('.nav-item[data-channel]').forEach((n) => {
+      if (n.classList.contains('hidden') || n.hidden) return;
+      const c = n.dataset.channel;
+      const b = el('button', 'cx-who-btn' + (c === channel ? ' on' : ''), names[c] || c);
+      b.type = 'button';
+      b.onclick = () => {
+        closePop();
+        switchChannel(c);
+      };
+      p.append(b);
+    });
+  };
+  const EMOJI = ['😀', '😂', '😅', '😉', '😎', '🤔', '😳', '😱', '😡', '😭', '🙏', '👍', '👎', '👀', '🔥', '💀', '🐺', '🔪', '🤝', '❤️', '🤫', '🤥', '👑', '🪙'];
+  $('cxEmoji').onclick = () => {
+    if ($('cxPop')?.classList.contains('cx-emo')) return closePop();
+    const p = pop('cx-emo');
+    for (const e of EMOJI) {
+      const b = el('button', 'cx-emo-btn', e);
+      b.type = 'button';
+      b.onclick = () => {
+        if (input.disabled) return;
+        const a = input.selectionStart ?? input.value.length;
+        const z = input.selectionEnd ?? a;
+        input.value = (input.value.slice(0, a) + e + input.value.slice(z)).slice(0, 500);
+        const at = Math.min(a + e.length, input.value.length);
+        try { input.setSelectionRange(at, at); } catch {}
+      };
+      p.append(b);
+    }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#cxPop, #cxPlus, #cxEmoji')) closePop();
+  });
+  $('composer').addEventListener('submit', closePop);
+})();
