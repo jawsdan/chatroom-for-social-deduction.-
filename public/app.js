@@ -955,7 +955,7 @@ function renderNav() {
   $('relicLabel').textContent = rm ? 'Explorers' : 'Explore';
   $('relicMeta').textContent = rm ? '' : rl?.exhausted ? '😮‍💨' : rl?.explore ? '✓' : '';
   $('coinNav').classList.toggle('hidden', !rl);
-  if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}`;
+  if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}` + (rl.keys ? ` · 🗝️ ${rl.keys}` : '');
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
   if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
@@ -2516,7 +2516,7 @@ $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
-$('coinNav').onclick = () => toast(`🪙 You have ${state.me.relic?.coins || 0} coins. Only you and the moderator can see this.`);
+$('coinNav').onclick = () => toast(`🪙 You have ${state.me.relic?.coins || 0} coins and ${state.me.relic?.keys || 0} key${state.me.relic?.keys === 1 ? '' : 's'} 🗝️. Only you and the moderator can see this.`);
 // Relics: choose where to spend the night. The Village means staying and using your ability as normal.
 function openRelicBox() {
   closeDrawers();
@@ -2535,10 +2535,11 @@ function buildRelicBox(card) {
     const on = (r.explore || null) === L.id;
     const row = el('button', 'db-row relic-row' + (on ? ' on' : ''));
     row.type = 'button';
-    row.disabled = !!L.id && r.exhausted;
+    const locked = L.needsKey && !r.keys;
+    row.disabled = (!!L.id && r.exhausted) || locked;
     const txt = el('span', 'db-name');
     txt.append(el('b', '', `${L.icon} ${L.name}`), el('small', '', L.desc));
-    row.append(txt, el('span', 'db-state', on ? '✓ tonight' : L.tiring ? '😮‍💨 exhausting' : ''));
+    row.append(txt, el('span', 'db-state', on ? '✓ tonight' : locked ? '🔒 needs a key' : (L.needsKey ? '🗝️ uses a key · ' : '') + (L.tiring ? '😮‍💨 exhausting' : '')));
     row.onclick = () => {
       socket.emit('relic:explore', L.id);
       closeModal();
@@ -2560,7 +2561,7 @@ function buildRelicModBox(card) {
   for (const [name, n] of Object.entries(r.coins)) {
     const row = el('div', 'db-row');
     const where = r.explore[name] ? `🧭 ${r.explore[name]}` : r.tired.includes(name) ? '😮‍💨 exhausted' : '';
-    row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}🪙 ${n}`));
+    row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}${r.keys[name] ? '🗝️ ' + r.keys[name] + ' · ' : ''}🪙 ${n}`));
     list.append(row);
   }
   card.append(list);
@@ -4058,7 +4059,7 @@ function renderPhoneDock() {
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
-  if (state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins), go: () => $('coinNav').onclick() });
+  if (state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
