@@ -5094,7 +5094,7 @@ function renderRelicPhone() {
   const on = relicsMode() && !!state && isPhone();
   document.body.classList.toggle('relic-phone', on);
   if (!on) {
-    for (const id of ['relicPTop', 'relicTabs', 'relicPWipe', 'relicPage']) $(id)?.remove();
+    for (const id of ['relicPTop', 'relicTabs', 'relicPWipe', 'relicPage', 'relicSheet']) $(id)?.remove();
     relicTab = 'lobby';
     document.body.classList.remove('relic-page');
     return;
@@ -5199,8 +5199,85 @@ const RELIC_ABOUT = {
   abilities: 'Every private chat with a player.',
   game: 'Day and night, trials, roles and bots.',
 };
+// Items opens as a sheet that slides up from the bottom: the village stays in view above it.
+let relicSheetPick = null;
+function renderRelicSheet() {
+  let sheet = $('relicSheet');
+  if (relicTab !== 'items') {
+    if (sheet && !sheet.classList.contains('out')) {
+      sheet.classList.add('out');
+      setTimeout(() => $('relicSheet')?.classList.contains('out') && $('relicSheet').remove(), 260);
+    }
+    return;
+  }
+  const r = state.me.relic;
+  const tiles = [];
+  if (amMod()) tiles.push({ id: 'mod', pic: '🪙', name: 'Everyone', sub: 'Coins and items', desc: "See every player's coins, keys and items.", go: openRelicBox });
+  if (r?.keys) tiles.push({ id: 'key', pic: 'img/relics/key.webp', name: 'Manor key', sub: '× ' + r.keys, desc: 'Opens the Haunted manor once. It is used up when you go in.' });
+  for (const it of r?.items || []) tiles.push({ id: it.id, pic: it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc });
+  if (!tiles.some((t) => t.id === relicSheetPick)) relicSheetPick = tiles[0]?.id || null;
+  const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub]), relicSheetPick]);
+  if (sheet && !sheet.classList.contains('out') && sheet.dataset.sig === sig) return;
+  if (!sheet || sheet.classList.contains('out')) {
+    sheet?.remove();
+    sheet = el('div', 'rp-sheet');
+    sheet.id = 'relicSheet';
+    $('app').before(sheet);
+  }
+  sheet.dataset.sig = sig;
+  sheet.innerHTML = '';
+  const close = () => {
+    relicTab = 'lobby';
+    renderRelicPhone();
+  };
+  const handle = el('button', 'rs-handle');
+  handle.type = 'button';
+  handle.setAttribute('aria-label', 'Close');
+  handle.onclick = close;
+  const head = el('div', 'rs-head');
+  head.innerHTML = relicIcon('box');
+  const x = el('button', 'rs-x', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.onclick = close;
+  head.append(el('h2', '', 'Items'), x);
+  const row = el('div', 'rs-tiles');
+  for (const t of tiles) {
+    const b = el('button', 'rs-tile' + (t.id === relicSheetPick ? ' on' : ''));
+    b.type = 'button';
+    const pic = el('span', 'rs-tpic');
+    if (/\.webp/.test(t.pic)) pic.innerHTML = `<img src="${t.pic}" alt="">`;
+    else pic.textContent = t.pic;
+    b.append(pic, el('b', '', t.name), el('small', '', t.sub));
+    b.onclick = () => {
+      if (t.go) return t.go();
+      relicSheetPick = t.id;
+      renderRelicSheet();
+    };
+    row.append(b);
+  }
+  const plus = el('button', 'rs-tile rs-more', '+');
+  plus.type = 'button';
+  plus.setAttribute('aria-label', 'Get more items in the shop');
+  plus.onclick = () => {
+    relicTab = 'shop';
+    renderRelicPhone();
+  };
+  row.append(plus);
+  sheet.append(handle, head, row);
+  const cur = tiles.find((t) => t.id === relicSheetPick);
+  sheet.append(el('p', 'rs-desc', cur ? cur.desc : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
+  // swipe down to close
+  let sy = null;
+  sheet.ontouchstart = (e) => (sy = e.touches[0].clientY);
+  sheet.ontouchend = (e) => {
+    if (sy != null && e.changedTouches[0].clientY - sy > 60) close();
+    sy = null;
+  };
+}
 function renderRelicPage() {
-  const open = relicTab !== 'lobby';
+  renderRelicSheet();
+  const open = relicTab !== 'lobby' && relicTab !== 'items';
   document.body.classList.toggle('relic-page', open);
   let page = $('relicPage');
   if (!open) {

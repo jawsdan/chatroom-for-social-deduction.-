@@ -2799,3 +2799,29 @@ body.relic-ui .side-right { gap: 14px; }
   /* 16px or more, or Safari zooms the page when the box is tapped. */
   #msgInput, .touch input, .touch textarea, .touch select { font-size: max(16px, 1em); }
 }
+/* Relics on phones: the Items sheet slides up from the bottom, over the village */
+@media (max-width: 760px) {
+  .rp-sheet { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 29; padding: 8px 16px 16px; color: #f3efff; background: linear-gradient(180deg, rgba(27, 21, 58, 0.98), rgba(13, 10, 30, 0.99)); border: 1.5px solid rgba(160, 130, 240, 0.5); border-bottom: none; border-radius: 26px 26px 0 0; box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.6); animation: rsUp 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.05) both; }
+  .rp-sheet.out { animation: rsDown 0.24s ease-in both; pointer-events: none; }
+  body.menu-open .rp-sheet { display: none; }
+  @keyframes rsUp { from { transform: translateY(105%); } to { transform: none; } }
+  @keyframes rsDown { to { transform: translateY(105%); } }
+  .rs-handle { display: block; width: 100%; height: 18px; margin: 0 0 2px; padding: 0; background: none; border: none; }
+  .rs-handle::before { content: ''; display: block; width: 44px; height: 5px; margin: 4px auto 0; border-radius: 999px; background: #8b6fe0; }
+  .rs-head { display: flex; align-items: center; gap: 12px; color: #f5d27a; margin-bottom: 12px; }
+  .rs-head svg { width: 30px; height: 30px; }
+  .rs-head h2 { flex: 1; margin: 0; font-size: 1.5rem; color: #fff; text-align: left; }
+  .rs-x { width: 38px; height: 38px; border-radius: 50%; border: none; background: none; color: #fff; font-size: 1.3rem; }
+  .rs-x:active { background: rgba(139, 92, 246, 0.3); }
+  .rs-tiles { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .rs-tiles::-webkit-scrollbar { display: none; }
+  .rs-tile { flex: 0 0 104px; height: 124px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px; border-radius: 18px; color: #f3efff; background: rgba(19, 15, 40, 0.95); border: 1.5px solid rgba(139, 110, 220, 0.35); transition: transform 0.12s ease, border-color 0.15s, box-shadow 0.15s; -webkit-tap-highlight-color: transparent; }
+  .rs-tile:active { transform: scale(0.94); }
+  .rs-tile.on { border-color: #b9a2ff; background: linear-gradient(180deg, rgba(74, 44, 150, 0.8), rgba(36, 24, 84, 0.95)); box-shadow: 0 0 18px rgba(139, 92, 246, 0.5); }
+  .rs-tpic { width: 54px; height: 54px; display: grid; place-items: center; font-size: 2.2rem; }
+  .rs-tpic img { width: 100%; height: 100%; object-fit: contain; }
+  .rs-tile b { font-size: 0.88rem; line-height: 1.1; text-align: center; }
+  .rs-tile small { font-size: 0.8rem; color: #c6bdea; }
+  .rs-tile.rs-more { flex-basis: 70px; font-size: 2rem; color: #8f86b8; border-style: dashed; }
+  .rs-desc { margin: 6px 2px 0; min-height: 2.4em; font-size: 0.9rem; color: #c6bdea; }
+}
