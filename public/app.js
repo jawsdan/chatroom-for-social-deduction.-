@@ -5769,33 +5769,40 @@ setInterval(() => {
   pill.textContent = `⏳ ${a.to === 'night' ? 'Night falls' : 'The sun rises'} in ${sec}s`;
 }, 250);
 
-// ---------- The Monkey's Paw shows as its picture everywhere, instead of a monkey emoji ----------
+// ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
+// The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const MARK = '🐒';
+  const PICS = { '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|🪙|🗝️?|✝️?/g;
+  const has = (t) => t.includes('🐒') || (window.RELICS && /🪙|🗝|✝/.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
-    const parts = node.nodeValue.split(MARK);
-    if (parts.length < 2) return;
+    const text = node.nodeValue;
     const frag = document.createDocumentFragment();
-    parts.forEach((t, i) => {
-      if (i) {
-        const img = document.createElement('img');
-        img.className = 'paw-ico';
-        img.src = 'img/relics/paw.webp';
-        img.alt = "Monkey's Paw";
-        frag.append(img);
-      }
-      if (t) frag.append(document.createTextNode(t));
-    });
+    let at = 0;
+    let hit = false;
+    for (const m of text.matchAll(RE)) {
+      if (m[0] !== '🐒' && !window.RELICS) continue;
+      hit = true;
+      if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
+      const img = document.createElement('img');
+      img.className = 'paw-ico';
+      img.src = `img/relics/${PICS[m[0]][0]}.webp`;
+      img.alt = PICS[m[0]][1];
+      frag.append(img);
+      at = m.index + m[0].length;
+    }
+    if (!hit) return;
+    if (at < text.length) frag.append(document.createTextNode(text.slice(at)));
     node.replaceWith(frag);
   };
   const scan = (root) => {
-    if (root.nodeType === 3) return root.nodeValue.includes(MARK) && swap(root);
-    if (root.nodeType !== 1 || !root.textContent.includes(MARK)) return;
+    if (root.nodeType === 3) return has(root.nodeValue) && swap(root);
+    if (root.nodeType !== 1 || !has(root.textContent)) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const hits = [];
-    while (w.nextNode()) if (w.currentNode.nodeValue.includes(MARK)) hits.push(w.currentNode);
+    while (w.nextNode()) if (has(w.currentNode.nodeValue)) hits.push(w.currentNode);
     hits.forEach(swap);
   };
   new MutationObserver((list) => {
