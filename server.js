@@ -278,6 +278,7 @@ function broadcastState() {
     mayor,
     gameState,
     serverNow: Date.now(),
+    autoPhase: autoPhase ? { at: autoPhase.at, to: autoPhase.to } : null,
     trial: trialPublic,
     wipe: { votes: wipeVotes.size, needed: wipeVoters().length, voters: [...wipeVotes].map((id) => users.get(id)?.name).filter(Boolean), eligible: wipeVoters().map((u) => u.name) },
     clues,
@@ -868,8 +869,8 @@ const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
   graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, paw: 0.04, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, paw: 0.12, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -886,6 +887,7 @@ const RELIC_ITEMS = {
   dagger: { name: 'Rusty dagger', icon: '🗡️', price: 300, desc: 'Its use is not known yet.' },
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
+  paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, rare: true, uses: 4, usable: true, desc: 'Grants 4 wishes: wealth, knowledge, death or power.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -932,6 +934,84 @@ function relicGive(fromName, id, toName) {
   const name = RELIC_ITEMS[id].name;
   const me = userByName(k)?.name || fromName;
   if (!to.bot) io.to(to.id).emit('notice', `🎁 ${me} gave you: ${name}.`);
+  return null;
+}
+// ---- The Monkey's Paw: 4 wishes ----
+// wealth: 2000 coins. knowledge: learn a player's role. death: kill a player.
+// power: revive a player, protect a player (like the Doctor; yourself too), force day/night now,
+// or start a 60 second countdown to the end of the day/night.
+let pawShield = new Set(); // protection wished for by day: it holds through the coming night
+let autoPhase = null; // { at, to, timer } the countdown started by a wish
+function clearAutoPhase() {
+  if (autoPhase) clearTimeout(autoPhase.timer);
+  autoPhase = null;
+}
+function pawWish(name, wish, targetName) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to wish for right now.';
+  if (isDeadKey(k)) return 'The dead cannot make wishes.';
+  const left = itemUses.get(k)?.paw;
+  if (!(inventory.get(k)?.paw > 0) || !left?.length) return "You do not have a Monkey's Paw.";
+  const me = userByName(k)?.name || name;
+  const needsTarget = ['reveal', 'kill', 'revive', 'protect'].includes(wish);
+  let t = null;
+  let tName = null;
+  if (needsTarget) {
+    t = key(targetName || '');
+    const tu = userByName(t);
+    if (!roles.has(t) || (tu && tu.id === moderatorId)) return 'Pick a player.';
+    tName = tu?.name || targetName;
+    if (wish === 'revive' ? !killedNames.has(t) : isDeadKey(t)) return wish === 'revive' ? 'That player is not dead.' : 'That player is dead.';
+    if (t === k && wish !== 'protect') return 'Pick another player.';
+  }
+  let text;
+  if (wish === 'wealth') {
+    coins.set(k, (coins.get(k) || 0) + 2000);
+    text = 'You wished for wealth. 2000 coins appeared in your pouch.';
+  } else if (wish === 'reveal') {
+    text = `You wished for knowledge. ${tName} is: ${ai.ROLE_LABEL[displayRole(t)] || displayRole(t)}.`;
+  } else if (wish === 'kill') {
+    killPlayer(tName);
+    const reveal = { victim: tName, card: null };
+    if (phase === 'night') pendingReveals.push(reveal);
+    else {
+      io.emit('death:shown', { victim: tName, wolf: isWerewolf(tName) && !hardMode() });
+      revealDeath(reveal);
+    }
+    text = `You wished for death. ${tName} is dead${phase === 'night' ? ' and will be found at sunrise' : ''}.`;
+  } else if (wish === 'revive') {
+    killedNames.delete(t);
+    mutedNames.delete(t);
+    deathAt.delete(t);
+    prophetRise.delete(t);
+    pendingReveals = pendingReveals.filter((r) => key(r.victim) !== t);
+    systemLobby(`✨ ${tName} is back among the living.`);
+    text = `You wished for power over death. ${tName} lives again.`;
+  } else if (wish === 'protect') {
+    if (phase === 'night') protectedNames.add(t);
+    else pawShield.add(t);
+    text = `You wished for protection. ${t === k ? 'You are' : tName + ' is'} safe from the killers ${phase === 'night' ? 'tonight' : 'this coming night'}.`;
+  } else if (wish === 'force') {
+    text = `You wished for ${phase === 'night' ? 'the sun to rise' : 'night to fall'}.`;
+  } else if (wish === 'timer') {
+    if (autoPhase) return 'A countdown is already running.';
+    const to = phase === 'night' ? 'day' : 'night';
+    autoPhase = { at: Date.now() + 60000, to, timer: setTimeout(() => { autoPhase = null; if (gameState === 'running' && phase !== to) setPhaseServer(to); }, 60000) };
+    systemLobby(`⏳ Something stirs. ${phase === 'night' ? 'The night' : 'The day'} ends in 60 seconds.`);
+    text = `You wished for time to run out. The ${phase} ends in 60 seconds.`;
+  } else return 'Unknown wish.';
+  // one wish is spent; the paw crumbles after the last
+  left[0]--;
+  if (left[0] <= 0) {
+    left.shift();
+    const inv = inventory.get(k);
+    inv.paw--;
+    if (!inv.paw) delete inv.paw;
+    text += ' That was its last wish: the paw crumbles to dust.';
+  } else text += ` ${left[0]} wish${left[0] === 1 ? '' : 'es'} left.`;
+  sendAbilityResult(k, { kind: 'paw', text, tone: 'neutral' });
+  if (moderatorId) io.to(moderatorId).emit('notice', `🐒 ${me} used the Monkey's Paw: ${wish}${tName ? ' on ' + tName : ''}.`);
+  if (wish === 'force') setPhaseServer(phase === 'night' ? 'day' : 'night');
   return null;
 }
 function merchantArrive() {
@@ -998,6 +1078,8 @@ function relicReset() {
   merchant = null;
   inventory = new Map();
   itemUses = new Map();
+  pawShield = new Set();
+  clearAutoPhase();
   explore = new Map();
   coins = new Map();
   relicKeys = new Map();
@@ -1067,6 +1149,11 @@ function relicExplore(name, loc) {
     giveItem(k, 'cross');
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
+  }
+  if (L.paw && Math.random() < L.paw) {
+    giveItem(k, 'paw');
+    text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
+    finds.push({ type: 'paw' });
   }
   if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
   if (L.tiring) {
@@ -2149,6 +2236,7 @@ function setPhaseServer(p) {
   const wasNight = phase === 'night';
   phase = p;
   phaseStartedAt = Date.now();
+  clearAutoPhase();
   // Sunrise locks in tonight's picks; the next night starts new messages.
   if (p === 'day') lockActionMessages();
   if (newNight) {
@@ -2163,7 +2251,8 @@ function setPhaseServer(p) {
     actionMsgs = new Map();
     nightActions = new Map();
     autoProtected.clear();
-    protectedNames = new Set();
+    protectedNames = new Set(pawShield);
+    pawShield = new Set();
     merchantLeave();
     explore = new Map();
     wolfPlan = { votes: new Map(), result: null };
@@ -2809,6 +2898,14 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     const err = relicExplore(u.name, loc ? String(loc) : null);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  socket.on('paw:wish', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = pawWish(u.name, String(d?.wish || ''), d?.target ? String(d.target) : null);
     if (err) return socket.emit('notice', err);
     broadcastState();
   });

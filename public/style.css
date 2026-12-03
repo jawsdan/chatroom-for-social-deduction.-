@@ -2910,3 +2910,26 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 .give-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; }
 .give-row:hover { border-color: var(--accent); }
 .rs-give { display: block; width: 100%; min-height: 46px; margin: 4px 0 2px; border-radius: 14px; border: 1.5px solid #b79cff; background: linear-gradient(180deg, #6a3fd6, #3a2190); color: #fff; font-weight: 700; font-size: 1rem; }
+
+/* Relics: the Monkey's Paw */
+.ri-row .ri-use, .rs-use { background: linear-gradient(180deg, #c8562c, #7a2616) !important; border-color: #ffb36b !important; }
+.ri-row .ri-use { margin-left: auto; margin-right: 6px; }
+.ri-row .ri-use + .ri-give { margin-left: 0; }
+.modal-card.paw-box { position: relative; width: min(480px, 94vw); padding: 26px 22px 20px; text-align: center; color: #fbeee0; background: radial-gradient(ellipse at 50% 0, #4a1a14, #1a0b10 70%) !important; border: 1.5px solid #c8703c !important; border-radius: 26px !important; box-shadow: 0 0 34px rgba(220, 110, 50, 0.4), 0 24px 60px rgba(0, 0, 0, 0.7) !important; }
+.paw-pic { width: 110px; height: 110px; border-radius: 50%; filter: drop-shadow(0 0 16px rgba(255, 140, 60, 0.6)); animation: pawFloat 3s ease-in-out infinite; }
+@keyframes pawFloat { 50% { transform: translateY(-5px) rotate(-3deg); } }
+.paw-box h2 { margin: 8px 0 2px; color: #ffe1bd; }
+.paw-left { margin: 0 0 4px; font-weight: 800; color: #ffb36b; }
+.paw-sub { margin: 6px 0 12px !important; color: #f0d6c0; font-size: 1.05rem; }
+.paw-box .hint { color: #d9bfae; }
+.paw-list { display: flex; flex-direction: column; gap: 10px; text-align: left; max-height: 46vh; overflow-y: auto; }
+.paw-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; border-radius: 16px; color: #fbeee0; background: rgba(40, 16, 18, 0.9); border: 1.5px solid rgba(200, 112, 60, 0.45); text-align: left; transition: transform 0.12s ease, border-color 0.15s, background 0.15s; }
+.paw-row:hover { border-color: #ffb36b; background: rgba(90, 34, 24, 0.9); transform: translateX(3px); }
+.paw-row:active { transform: scale(0.98); }
+.paw-icon { font-size: 1.8rem; width: 40px; text-align: center; flex-shrink: 0; }
+.paw-text { display: flex; flex-direction: column; gap: 2px; }
+.paw-text small { color: #d9bfae; font-size: 0.85rem; }
+.paw-box .actions { margin-top: 14px; display: flex; gap: 10px; justify-content: center; }
+.paw-box .btn-primary { background: linear-gradient(180deg, #d9632e, #8a2c16); border-color: #ffb36b; }
+.auto-phase { position: fixed; z-index: 45; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: rgba(40, 14, 14, 0.95); border: 1.5px solid #ffb36b; color: #ffe1bd; font-weight: 800; box-shadow: 0 0 18px rgba(255, 140, 60, 0.5); pointer-events: none; white-space: nowrap; }
+@media (max-width: 760px) { .auto-phase { top: calc(140px + env(safe-area-inset-top)); } }

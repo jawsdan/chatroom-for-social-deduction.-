@@ -2521,7 +2521,8 @@ $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const usesText = (it) => (it.left?.length ? ` · ${it.left.map((n) => `${n} use${n === 1 ? '' : 's'} left`).join(', ')}` : '');
+const RELIC_PICS = ['cross', 'paw'];
+const usesText = (it) => (it.left?.length ? ` · ${it.left.map((n) => `${n} ${it.id === 'paw' ? 'wish' + (n === 1 ? '' : 'es') : 'use' + (n === 1 ? '' : 's')} left`).join(', ')}` : '');
 function buildItemsBox(card) {
   const r = state.me.relic;
   if (!r) return closeModal();
@@ -2529,17 +2530,18 @@ function buildItemsBox(card) {
   card.innerHTML = '';
   card.append(el('div', 'note-icon', '🎒'), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
   const list = el('div', 'db-list');
-  const line = (id, icon, name, n, desc) => {
+  const line = (id, icon, name, n, desc, usable) => {
     const row = el('div', 'db-row relic-row');
     const t = el('span', 'db-name');
     t.append(el('b', '', `${icon} ${name} ×${n}`));
     if (desc) t.append(el('small', '', desc));
     row.append(t);
+    if (usable && !r.dead) row.append(btn('btn-primary give-btn', 'Use', () => openPawBox()));
     if (!r.dead) row.append(btn('btn-ghost give-btn', '🎁 Give', () => openGiveBox(id, name)));
     list.append(row);
   };
   if (r.keys) line('key', '🗝️', 'Manor key', r.keys, 'Opens the Haunted manor once.');
-  for (const it of r.items) line(it.id, it.icon, it.name, it.n, it.desc + usesText(it));
+  for (const it of r.items) line(it.id, it.icon, it.name, it.n, it.desc + usesText(it), it.usable);
   if (!list.children.length) list.append(el('p', 'hint', 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   card.append(list);
   const actions = el('div', 'actions');
@@ -3846,7 +3848,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { paw: '🐒', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -4906,10 +4908,12 @@ const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180]
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
-      ? { img: f.n >= 6 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 6 ? 'A heavy purse!' : 'A few coins.' }
+      ? { img: f.n >= 200 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 200 ? 'A heavy purse!' : 'A few coins.' }
       : f.type === 'key'
         ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
-        : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
+        : f.type === 'paw'
+          ? { img: 'paw', title: "A Monkey's Paw", sub: 'It grants 4 wishes. Use it from Items.' }
+          : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
   );
   for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
   openModal((card) => {
@@ -5146,9 +5150,9 @@ function renderRelicUI() {
   box.append(head);
   const rows = [];
   if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`, null, 'key']);
-  for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'cross' : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id]);
+  for (const it of r?.items || []) rows.push([RELIC_PICS.includes(it.id) ? it.id : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id, it.usable]);
   if (!rows.length) box.append(el('p', 'ri-empty', amMod() ? 'Open Coins to see what everyone carries.' : r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.'));
-  for (const [img, name, sub, icon, id] of rows) {
+  for (const [img, name, sub, icon, id, usable] of rows) {
     const row = el('div', 'ri-row');
     const pic = el('div', 'ri-pic');
     if (img) pic.innerHTML = `<img src="img/relics/${img}.webp" alt="">`;
@@ -5156,6 +5160,7 @@ function renderRelicUI() {
     const t = el('div', 'ri-text');
     t.append(el('b', '', name), el('small', '', sub));
     row.append(pic, t);
+    if (usable && !r.dead) row.append(btn('ri-give ri-use', 'Use', () => openPawBox()));
     if (!r.dead) {
       const g = btn('ri-give', 'Give', () => openGiveBox(id, name));
       g.title = 'Give this to another player';
@@ -5297,7 +5302,7 @@ function renderRelicSheet() {
   const tiles = [];
   if (amMod()) tiles.push({ id: 'mod', pic: '🪙', name: 'Everyone', sub: 'Coins and items', desc: "See every player's coins, keys and items.", go: openRelicBox });
   if (r?.keys) tiles.push({ id: 'key', pic: 'img/relics/key.webp', name: 'Manor key', sub: '× ' + r.keys, desc: 'Opens the Haunted manor once. It is used up when you go in.' });
-  for (const it of r?.items || []) tiles.push({ id: it.id, pic: it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
+  for (const it of r?.items || []) tiles.push({ id: it.id, usable: it.usable, pic: RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
   if (!tiles.some((t) => t.id === relicSheetPick)) relicSheetPick = tiles[0]?.id || null;
   const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub]), relicSheetPick]);
   if (sheet && !sheet.classList.contains('out') && sheet.dataset.sig === sig) return;
@@ -5349,6 +5354,7 @@ function renderRelicSheet() {
   row.append(plus);
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
+  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', '✨ Make a wish', () => openPawBox()));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
@@ -5439,7 +5445,7 @@ function renderRelicPage() {
     else {
       const rows = [];
       if (r?.keys) rows.push(['img/relics/key.webp', 'Manor key', 'Opens the Haunted manor once.', '× ' + r.keys]);
-      for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, it.name, it.desc, '× ' + it.n]);
+      for (const it of r?.items || []) rows.push([RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon, it.name, it.desc, '× ' + it.n]);
       rows.forEach(([pic, name, sub, n], i) => (row(pic, name, sub, pillEl(n)).style.animationDelay = i * 35 + 'ms'));
       if (!rows.length) empty('📦', r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.');
     }
@@ -5456,7 +5462,7 @@ function renderRelicPage() {
           price.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
           price.append(String(it.price));
         }
-        const pic = it.id === 'key' ? 'img/relics/key.webp' : it.id === 'cross' ? 'img/relics/cross.webp' : it.icon;
+        const pic = it.id === 'key' ? 'img/relics/key.webp' : RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon;
         const c = row(pic, it.name, it.desc, price, can && !got && r.coins >= it.price ? () => socket.emit('merchant:buy', it.id) : null, !got && (!can || r.coins < it.price) ? 'dim' : '');
         c.style.animationDelay = i * 35 + 'ms';
       });
@@ -5636,3 +5642,102 @@ function buildPlanBox(card) {
     card.append(row);
   }
 }
+
+// ---------- Relics: the Monkey's Paw ----------
+const PAW_WISHES = {
+  wealth: { icon: '💰', name: 'Wish for Wealth', desc: '2000 coins appear in your pouch.', opts: [{ id: 'wealth', name: 'Give me 2000 coins', desc: 'The coins are yours right away.' }] },
+  knowledge: { icon: '📖', name: 'Wish for Knowledge', desc: "Learn a player's true role.", opts: [{ id: 'reveal', name: "Reveal a player's role", desc: 'Only you see the answer.', pick: 'alive' }] },
+  death: { icon: '💀', name: 'Wish for Death', desc: 'A player of your choice dies.', opts: [{ id: 'kill', name: 'Kill a player', desc: 'By day they die at once. At night they are found at sunrise.', pick: 'alive' }] },
+  power: {
+    icon: '⚡', name: 'Wish for Power', desc: 'Bend life, safety and time.',
+    opts: [
+      { id: 'revive', name: 'Bring a player back to life', desc: 'A dead player lives again.', pick: 'dead' },
+      { id: 'protect', name: 'Protect a player', desc: 'Like the Doctor: safe from the killers for one night. You can pick yourself.', pick: 'self' },
+      { id: 'force', name: 'Force night or day', desc: 'The day or night ends right now.' },
+      { id: 'timer', name: 'Add a timer', desc: 'The day or night ends in 60 seconds, for everyone.' },
+    ],
+  },
+};
+function openPawBox(cat, opt) {
+  const paw = state.me.relic?.items.find((i) => i.id === 'paw');
+  if (!paw) return closeModal();
+  const left = paw.left?.[0] || 0;
+  openModal((card) => {
+    card.className = 'modal-card paw-box';
+    const x = el('button', 'plan-x', '✕');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.onclick = closeModal;
+    const pic = el('img', 'paw-pic');
+    pic.src = 'img/relics/paw.webp';
+    pic.alt = '';
+    card.append(x, pic, el('h2', '', "The Monkey's Paw"), el('p', 'paw-left', `${left} wish${left === 1 ? '' : 'es'} left`));
+    const list = el('div', 'paw-list');
+    const row = (icon, name, desc, go, cls = '') => {
+      const b = el('button', 'paw-row ' + cls);
+      b.type = 'button';
+      const t = el('span', 'paw-text');
+      t.append(el('b', '', name), el('small', '', desc));
+      if (icon) b.append(el('span', 'paw-icon', icon));
+      b.append(t);
+      b.onclick = go;
+      list.append(b);
+    };
+    const back = (go) => {
+      const b = btn('btn-ghost', '← Back', go);
+      const a = el('div', 'actions');
+      a.append(b);
+      return a;
+    };
+    const send = (wish, target) => {
+      socket.emit('paw:wish', { wish, target });
+      closeModal();
+    };
+    if (!cat) {
+      card.append(el('p', 'paw-sub', 'What do you wish for?'));
+      for (const [id, c] of Object.entries(PAW_WISHES)) row(c.icon, c.name, c.desc, () => (c.opts.length === 1 ? openPawBox(id, c.opts[0]) : openPawBox(id)), 'paw-' + id);
+      card.append(list);
+      return;
+    }
+    const c = PAW_WISHES[cat];
+    if (!opt) {
+      card.append(el('p', 'paw-sub', c.name));
+      for (const o of c.opts) row('', o.name, o.desc, () => openPawBox(cat, o));
+      card.append(list, back(() => openPawBox()));
+      return;
+    }
+    const up = () => (c.opts.length === 1 ? openPawBox() : openPawBox(cat));
+    if (!opt.pick) {
+      card.append(el('p', 'paw-sub', opt.name), el('p', 'hint', opt.desc + ' This uses one wish and cannot be undone.'));
+      const a = back(up);
+      a.append(btn('btn-primary', '✨ Make the wish', () => send(opt.id)));
+      card.append(a);
+      return;
+    }
+    card.append(el('p', 'paw-sub', opt.name), el('p', 'hint', opt.desc + ' Pick a player. This uses one wish.'));
+    const isDead = (u) => u.muted || state.dead?.includes(key(u.name));
+    const people = state.users.filter((u) => !u.moderator && (opt.pick === 'dead' ? isDead(u) : !isDead(u)) && (opt.pick === 'self' || u.name !== me));
+    for (const u of people) {
+      const b = el('button', 'paw-row');
+      b.type = 'button';
+      b.append(avatar(u.name, 'sm'), el('b', '', u.name + (u.name === me ? ' (you)' : '')));
+      b.onclick = () => send(opt.id, u.name);
+      list.append(b);
+    }
+    if (!people.length) list.append(el('p', 'hint', opt.pick === 'dead' ? 'Nobody is dead.' : 'There is nobody to pick.'));
+    card.append(list, back(up));
+  });
+}
+// The 60 second countdown a wish can start: everyone sees it.
+setInterval(() => {
+  const a = state?.autoPhase;
+  let pill = $('autoPhasePill');
+  if (!a) return void pill?.remove();
+  if (!pill) {
+    pill = el('div', 'auto-phase');
+    pill.id = 'autoPhasePill';
+    document.body.append(pill);
+  }
+  const sec = Math.max(0, Math.ceil((a.at - (Date.now() + clockOffset)) / 1000));
+  pill.textContent = `⏳ ${a.to === 'night' ? 'Night falls' : 'The sun rises'} in ${sec}s`;
+}, 250);
