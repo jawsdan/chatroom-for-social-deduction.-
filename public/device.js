@@ -34,13 +34,20 @@
         if (box) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
       }
     } else {
-      // iPad Home Screen app: the reported height can come out a status bar short, which left a
-      // white strip at the bottom. The body always spans the real screen, so measure the gap
-      // while the keyboard is closed and add it back.
+      // iPad Home Screen app: the reported height comes out a status bar short, which left a white
+      // strip at the bottom. The Home Screen app always covers the whole screen, so while the keyboard
+      // is closed, compare with the screen's own height and add the missing bit back.
       if (!typing) {
-        const real = document.body.getBoundingClientRect().height;
-        const gap = real - visible;
+        let gap = 0;
+        if (standalone && screen.width && screen.height) {
+          const landscape = window.innerWidth > window.innerHeight;
+          const real = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+          gap = real - visible;
+        }
+        if (!(gap > 0 && gap < 80)) gap = document.body.getBoundingClientRect().height - visible;
         shortBy = gap > 0 && gap < 80 ? gap : 0;
+        root.classList.toggle('short-view', shortBy > 0);
+        root.style.setProperty('--short', shortBy + 'px');
       }
       root.style.setProperty('--app-h', visible + shortBy + 'px');
       root.style.setProperty('--kb', '0px');

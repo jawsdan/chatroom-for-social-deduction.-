@@ -2544,3 +2544,9 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 .relic-cap { min-height: 2.6em; margin: 10px 4px 0; font-size: 0.92rem; color: var(--text-2); text-align: center; }
 .relic-cap b { color: var(--text); }
 @media (hover: none) { .relic-spot:active:not(:disabled) { transform: scale(1.05); } }
+/* iPad Home Screen app: the page is reported a status bar too short. Stretch it over the whole screen. */
+html.short-view, html.short-view body { height: calc(100% + var(--short, 0px)); min-height: calc(100% + var(--short, 0px)); }
+html.short-view body { bottom: auto; }
+html.short-view .scrim, html.short-view .modal, html.short-view .main-menu, html.short-view .char-select { height: var(--app-h); bottom: auto; }
+/* If a sliver is ever left over, it is dark like the rest of the screen, not white. */
+html { background: #0b0d1a; }
