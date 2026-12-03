@@ -2741,3 +2741,48 @@ body.relic-ui .side-right { gap: 14px; }
 .rs-item.on { border-color: var(--accent); background: var(--accent-soft); }
 .rs-icon { font-size: 1.6rem; line-height: 1; } .rs-icon img { width: 32px; height: 32px; display: block; }
 .rs-badge { position: absolute; right: 6px; top: 6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 0.7rem; font-style: normal; display: grid; place-items: center; }
+/* Relics on phones: the pages behind the tabs */
+@media (max-width: 760px) {
+  body.relic-page .rp-top .rph-row:nth-child(2) { display: none; }
+  body.relic-page .rp-top { background: #0b0918; }
+  .rp-page { position: fixed; left: 0; right: 0; top: calc(62px + env(safe-area-inset-top)); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 29; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: radial-gradient(ellipse 90% 40% at 50% 0, #1b1440, #0b0918 70%); color: #f3efff; animation: rpFade 0.2s ease both; }
+  .rp-page.out { animation: rpOut 0.18s ease both; pointer-events: none; }
+  body.menu-open .rp-page { display: none; }
+  @keyframes rpFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rpOut { to { opacity: 0; transform: translateY(10px); } }
+  .rp-body { padding: 14px 16px 24px; }
+  .rp-body.in > * { animation: rpIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  @keyframes rpIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .rpg-head { display: flex; align-items: center; gap: 12px; color: #f5d27a; }
+  .rpg-head svg { width: 30px; height: 30px; }
+  .rpg-head h2 { margin: 0; font-size: 1.55rem; color: #fff; }
+  .rp-sub { margin: 8px 2px 14px; color: #c6bdea; font-size: 0.95rem; }
+  .rp-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 74px; margin-top: 10px; padding: 12px 14px; border-radius: 20px; text-align: left; color: #f3efff; background: linear-gradient(180deg, rgba(29, 23, 58, 0.95), rgba(19, 15, 40, 0.95)); border: 1.5px solid rgba(139, 110, 220, 0.35); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05); transition: transform 0.12s ease, border-color 0.15s, box-shadow 0.15s; -webkit-tap-highlight-color: transparent; }
+  button.rp-card:active { transform: scale(0.97); border-color: #b9a2ff; box-shadow: 0 0 18px rgba(139, 92, 246, 0.5); }
+  .rp-card.hot { border-color: #a78bfa; background: linear-gradient(180deg, rgba(74, 44, 150, 0.75), rgba(36, 24, 84, 0.95)); box-shadow: 0 0 18px rgba(139, 92, 246, 0.35); }
+  .rp-card.dim { opacity: 0.6; }
+  .rp-pic { width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; font-size: 1.8rem; }
+  .rp-pic img { width: 100%; height: 100%; object-fit: contain; }
+  .rp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rp-text b { font-size: 1.05rem; }
+  .rp-text small { font-size: 0.84rem; color: #c6bdea; }
+  .rp-text small.role { color: #7ee2a0; }
+  .rp-pillr { flex-shrink: 0; padding: 6px 14px; border-radius: 999px; background: #2a2154; border: 1px solid #4a3c8a; font-weight: 700; font-size: 0.9rem; }
+  .rp-pillr.alert { background: #e5484d; border-color: #e5484d; }
+  .rp-pillr.ok { background: #14532d; border-color: #1f7a45; }
+  .rp-price { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 999px; background: #151129; border: 1.5px solid rgba(233, 185, 73, 0.6); color: #ffd98a; font-weight: 800; }
+  .rp-price img { width: 26px; height: 26px; }
+  .rp-price.got { color: #86efac; border-color: #1f7a45; padding-left: 12px; }
+  .rp-empty { margin-top: 48px; text-align: center; color: #8f86b8; }
+  .rp-empty span { font-size: 3rem; opacity: 0.7; }
+  .rpg-list { margin-top: 12px; }
+  .rp-player { display: flex; align-items: center; gap: 14px; padding: 11px 4px; border-bottom: 1px solid rgba(139, 110, 220, 0.22); }
+  .rp-player .avatar.sm { width: 44px; height: 44px; font-size: 1rem; }
+  .rp-player.dead { opacity: 0.5; }
+  .rp-bot { color: #a79fd0; font-weight: 600; font-size: 0.92rem; }
+  /* the tab bar answers the finger */
+  .rp-tab { transition: transform 0.12s ease, background 0.2s, box-shadow 0.2s; -webkit-tap-highlight-color: transparent; }
+  .rp-tab:active { transform: scale(0.9); }
+  .rp-tab.on svg { animation: rpPop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+  @keyframes rpPop { from { transform: scale(0.6); } to { transform: scale(1); } }
+}

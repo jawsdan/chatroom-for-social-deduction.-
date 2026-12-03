@@ -5094,7 +5094,9 @@ function renderRelicPhone() {
   const on = relicsMode() && !!state && isPhone();
   document.body.classList.toggle('relic-phone', on);
   if (!on) {
-    for (const id of ['relicPTop', 'relicTabs', 'relicPWipe']) $(id)?.remove();
+    for (const id of ['relicPTop', 'relicTabs', 'relicPWipe', 'relicPage']) $(id)?.remove();
+    relicTab = 'lobby';
+    document.body.classList.remove('relic-page');
     return;
   }
   let top = $('relicPTop');
@@ -5122,7 +5124,8 @@ function renderRelicPhone() {
     wb.onclick = () => socket.emit('wipe:vote');
     $('composer').before(wb);
   }
-  const sig = JSON.stringify([channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, alert, state.wipe, state.me.wiped, myCharacter(), !state.moderator]);
+  renderRelicPage();
+  const sig = JSON.stringify([relicTab, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, alert, state.wipe, state.me.wiped, myCharacter(), !state.moderator]);
   if (top.dataset.sig === sig) return;
   top.dataset.sig = sig;
   top.innerHTML = '';
@@ -5166,11 +5169,161 @@ function renderRelicPhone() {
     b.onclick = go;
     tabs.append(b);
   };
-  tab('home', 'Lobby', channel === 'lobby', () => switchChannel('lobby'));
-  tab('star', 'Abilities', channel !== 'lobby', openRelicSheet, alert || !state.moderator);
-  tab('box', 'Items', false, () => (amMod() ? openRelicBox() : $('coinNav').onclick()));
-  tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
-  tab('users', 'Players', false, goPlayers);
+  const go = (id) => () => {
+    if (id === 'lobby') switchChannel('lobby');
+    relicTab = id;
+    renderRelicPhone();
+  };
+  tab('home', 'Lobby', relicTab === 'lobby', go('lobby'));
+  tab('star', 'Abilities', relicTab === 'abilities', go('abilities'), alert || !state.moderator);
+  tab('box', 'Items', relicTab === 'items', go('items'));
+  tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
+  tab('users', 'Players', relicTab === 'players', go('players'));
+}
+// The pages behind the tabs. They slide in over the village; Lobby closes them.
+let relicTab = 'lobby';
+const RELIC_ABOUT = {
+  claim: 'Nobody runs the game yet. Step up.',
+  mod: 'A private chat with the moderator.',
+  wolf: 'Plan the night with your pack.',
+  explore: 'Go out tonight and search for coins and items.',
+  act: 'Use your role at the right time.',
+  manifesto: 'Your last words, shown when you die.',
+  results: 'What your abilities have told you.',
+  mayor: 'Vote for a mayor with the other Civilians.',
+  card: 'The card you leave with your victims.',
+  forge: "Fake one player's last words.",
+  cupid: 'Connect two players as lovers.',
+  alien: 'Turn a player into one of your own.',
+  disguise: 'Choose what others see when they check you.',
+  abilities: 'Every private chat with a player.',
+  game: 'Day and night, trials, roles and bots.',
+};
+function renderRelicPage() {
+  const open = relicTab !== 'lobby';
+  document.body.classList.toggle('relic-page', open);
+  let page = $('relicPage');
+  if (!open) {
+    if (page) {
+      page.classList.add('out');
+      setTimeout(() => $('relicPage')?.classList.contains('out') && $('relicPage').remove(), 200);
+    }
+    return;
+  }
+  const r = state.me.relic;
+  const m = state.merchant;
+  const dock = (window.__dockItems || []).filter((i) => !['lobby', 'coins', 'merchant', 'reset'].includes(i.id));
+  const sig = JSON.stringify([relicTab, r, m, state.users, state.dead, dock.map((i) => [i.id, i.label, i.badge, i.on]), state.phase]);
+  if (page && !page.classList.contains('out') && page.dataset.sig === sig) return;
+  const fresh = !page || page.classList.contains('out') || page.dataset.tab !== relicTab;
+  if (!page) {
+    page = el('div', 'rp-page');
+    page.id = 'relicPage';
+    $('app').before(page);
+  }
+  page.classList.remove('out');
+  page.dataset.sig = sig;
+  page.dataset.tab = relicTab;
+  const keep = page.scrollTop;
+  page.innerHTML = '';
+  const body = el('div', 'rp-body' + (fresh ? ' in' : ''));
+  page.append(body);
+  const head = (icon, title, sub) => {
+    const h = el('div', 'rpg-head');
+    h.innerHTML = relicIcon(icon);
+    h.append(el('h2', '', title));
+    body.append(h);
+    if (sub) body.append(el('p', 'rp-sub', sub));
+  };
+  const row = (pic, title, sub, right, onTap, cls = '') => {
+    const b = el(onTap ? 'button' : 'div', 'rp-card ' + cls);
+    if (onTap) {
+      b.type = 'button';
+      b.onclick = onTap;
+    }
+    const p = el('span', 'rp-pic');
+    if (pic instanceof Node) p.append(pic);
+    else if (/\.(webp|png)/.test(pic)) p.innerHTML = `<img src="${pic}" alt="">`;
+    else p.textContent = pic;
+    const t = el('span', 'rp-text');
+    t.append(el('b', '', title));
+    if (sub) t.append(el('small', '', sub));
+    b.append(p, t);
+    if (right) b.append(right);
+    body.append(b);
+    return b;
+  };
+  const empty = (icon, text) => {
+    const e = el('div', 'rp-empty');
+    e.append(el('span', '', icon), el('p', '', text));
+    body.append(e);
+  };
+  const pillEl = (text, cls = '') => el('span', 'rp-pillr ' + cls, text);
+  if (relicTab === 'abilities') {
+    head('star', 'Abilities', amMod() ? 'Your tools for running the game.' : 'What you can do right now.');
+    dock.forEach((it, i) => {
+      const pic = it.img ? (it.img === 'card' ? 'img/calling-card-sm.webp' : `img/roles/sm/${it.img}.webp`) : it.icon;
+      const names = { mod: amMod() ? 'Inbox' : 'Talk to moderator', manifesto: 'Your will', results: 'Results', abilities: 'Chats', game: 'Game panel' };
+      const c = row(pic, names[it.id] || it.label, RELIC_ABOUT[it.id] || '', it.badge ? pillEl(it.badge, it.badge === '✓' ? 'ok' : 'alert') : null, () => {
+        relicTab = 'lobby';
+        renderRelicPhone();
+        it.go();
+      }, it.badge && it.badge !== '✓' ? 'hot' : '');
+      c.style.animationDelay = i * 35 + 'ms';
+    });
+    if (!dock.length) empty('⭐', 'Nothing to do right now.');
+  } else if (relicTab === 'items') {
+    head('box', 'Items', 'What you carry. Only you and the moderator can see it.');
+    if (amMod()) row('🪙', 'Coins and explorers', "Everyone's coins, keys and items.", pillEl('Open'), openRelicBox);
+    else {
+      const rows = [];
+      if (r?.keys) rows.push(['img/relics/key.webp', 'Manor key', 'Opens the Haunted manor once.', '× ' + r.keys]);
+      for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, it.name, it.desc, '× ' + it.n]);
+      rows.forEach(([pic, name, sub, n], i) => (row(pic, name, sub, pillEl(n)).style.animationDelay = i * 35 + 'ms'));
+      if (!rows.length) empty('📦', r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.');
+    }
+  } else if (relicTab === 'shop') {
+    head('cart', 'Shop', m ? (m.kind === 'sale' ? 'The merchant is selling. He leaves at nightfall.' : 'The merchant is holding an auction.') : 'The merchant comes to the village every third day.');
+    if (!m) empty('🛒', 'The stall is empty today.');
+    else if (m.kind === 'sale') {
+      const can = !amMod() && r && !r.dead && state.phase === 'day';
+      m.items.forEach((it, i) => {
+        const got = r?.bought.includes(it.id);
+        const price = el('span', 'rp-price' + (got ? ' got' : ''));
+        if (got) price.textContent = '✓ Bought';
+        else {
+          price.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+          price.append(String(it.price));
+        }
+        const pic = it.id === 'key' ? 'img/relics/key.webp' : it.id === 'cross' ? 'img/relics/cross.webp' : it.icon;
+        const c = row(pic, it.name, it.desc, price, can && !got && r.coins >= it.price ? () => socket.emit('merchant:buy', it.id) : null, !got && (!can || r.coins < it.price) ? 'dim' : '');
+        c.style.animationDelay = i * 35 + 'ms';
+      });
+    } else {
+      row(m.item.icon, m.item.name, m.item.desc, pillEl(m.top ? `Top bid ${m.top}` : `From ${m.min}`), () => $('merchantNav').onclick(), 'hot');
+      body.append(el('p', 'rp-sub', r?.leading ? `You are the highest bidder with ${r.myBid} coins.` : 'Tap it to place a bid. Only the winner pays.'));
+    }
+  } else if (relicTab === 'players') {
+    const list = state.users.filter((u) => !u.moderator);
+    head('users', `Players (${list.length})`);
+    const wrap = el('div', 'rpg-list');
+    for (const u of state.users) {
+      const mine = key(u.name) === key(me);
+      const dead = state.dead?.includes(key(u.name)) || u.muted;
+      const li = el('div', 'rp-player' + (dead ? ' dead' : ''));
+      const t = el('span', 'rp-text');
+      t.append(el('b', '', u.name));
+      if (mine && state.me.role) t.append(el('small', 'role', ROLE[state.me.role].label));
+      else if (dead) t.append(el('small', '', '💀 Dead'));
+      li.append(avatar(u.name, 'sm'), t);
+      if (mine) li.append(pillEl('You'));
+      else if (u.moderator) li.append(pillEl('Mod'));
+      else if (u.bot) li.append(el('span', 'rp-bot', '🤖 bot'));
+      wrap.append(li);
+    }
+    body.append(wrap);
+  }
+  page.scrollTop = fresh ? 0 : keep;
 }
 // Everything you can do right now: chats, your night action, exploring, your will and so on.
 function openRelicSheet() {
