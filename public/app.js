@@ -4959,11 +4959,12 @@ function renderRelicUI() {
     bar?.remove();
     $('relicDay')?.remove();
     $('relicItems')?.remove();
+    $('relicSide')?.remove();
     return;
   }
   const r = state.me.relic;
   const players = state.users.filter((u) => !u.moderator).length;
-  const sig = JSON.stringify([channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter()]);
+  const sig = JSON.stringify([state.wipe, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter()]);
   if (!bar) {
     bar = el('div', 'relic-bar');
     bar.id = 'relicBar';
@@ -4973,6 +4974,11 @@ function renderRelicUI() {
     const d = el('div', 'relic-day');
     d.id = 'relicDay';
     $('profileBox').after(d);
+  }
+  if (!$('relicSide')) {
+    const n = el('div', 'relic-nav');
+    n.id = 'relicSide';
+    document.querySelector('#sideLeft .nav').after(n);
   }
   if (!$('relicItems')) {
     const it = el('section', 'card relic-items');
@@ -5028,7 +5034,29 @@ function renderRelicUI() {
   const day = $('relicDay');
   const night = state.phase === 'night';
   day.className = 'relic-day' + (night ? ' night' : '');
-  day.innerHTML = `<div class="rd-icon">${night ? '🌙' : '☀️'}</div><div class="rd-name">${state.gameState === 'running' ? (night ? 'Night ' : 'Day ') + ((state.nightNumber || 0) + (night ? 0 : 1)) : 'Waiting'}</div><div class="rd-time" id="relicTime"></div>`;
+  const SUN = '<svg viewBox="0 0 64 44" aria-hidden="true"><g stroke="#ffd98a" stroke-width="3" stroke-linecap="round"><path d="M32 3v7M11 12l5 5M53 12l-5 5M3 33h7M61 33h-7"/></g><path d="M16 38a16 16 0 0 1 32 0z" fill="#ffd27a"/><path d="M24 38a8 8 0 0 1 16 0z" fill="#fff1c4" opacity=".7"/></svg>';
+  const MOON = '<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M40 6a17 17 0 1 0 12 28A14 14 0 0 1 40 6z" fill="#f4ecd0"/><circle cx="14" cy="10" r="1.6" fill="#fff"/><circle cx="54" cy="12" r="1.200" fill="#fff"/><circle cx="20" cy="32" r="1.200" fill="#fff"/></svg>';
+  day.innerHTML = `<div class="rd-sky"></div><div class="rd-hills"></div><div class="rd-icon">${night ? MOON : SUN}</div><div class="rd-name">${state.gameState === 'running' ? (night ? 'Night ' : 'Day ') + ((state.nightNumber || 0) + (night ? 0 : 1)) : 'Waiting'}</div><div class="rd-time" id="relicTime"></div>`;
+  // Players and Vote to Wipe, under the chats
+  const nav = $('relicSide');
+  nav.innerHTML = '';
+  const pb = el('button', 'rn-item');
+  pb.type = 'button';
+  pb.innerHTML = `<span class="nav-icon">${relicIcon('users')}</span><span class="nav-label">Players</span>`;
+  pb.onclick = () => {
+    openMainMenu();
+    menuGo('players');
+  };
+  nav.append(pb);
+  const w = state.wipe;
+  if (w && !amMod() && state.gameState !== 'waiting') {
+    const wb = el('button', 'relic-wipe' + (state.me.wiped ? ' on' : ''));
+    wb.type = 'button';
+    wb.append(el('span', 'rw-icon', '🧹'), el('span', 'rw-label', state.me.wiped ? 'Voted to Wipe' : 'Vote to Wipe'), el('span', 'rw-count', `${w.votes} / ${w.needed}`));
+    wb.title = 'When every player votes, the game is wiped and starts over. Tap again to take your vote back.';
+    wb.onclick = () => socket.emit('wipe:vote');
+    nav.append(wb);
+  }
   // items box
   const box = $('relicItems');
   box.innerHTML = '';
