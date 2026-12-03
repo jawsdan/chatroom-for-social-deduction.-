@@ -2620,26 +2620,45 @@ function buildRelicBox(card) {
   if (!r) return closeModal();
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
-  card.append(el('div', 'note-icon', '🧭'), el('h2', '', 'Where do you spend the night?'));
+  card.append(el('h2', '', '🧭 Where do you spend the night?'));
   card.append(el('p', 'hint', r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : 'Exploring replaces your ability tonight. If others pick the same place, you will see each other there. You find out what you got in the morning.'));
-  const list = el('div', 'db-list');
+  // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
+  const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
-  for (const L of opts) {
-    const on = (r.explore || null) === L.id;
-    const row = el('button', 'db-row relic-row' + (on ? ' on' : ''));
-    row.type = 'button';
+  const map = el('div', 'relic-map');
+  const cap = el('p', 'relic-cap');
+  const say = (L) => {
     const locked = L.needsKey && !r.keys;
-    row.disabled = (!!L.id && r.exhausted) || locked;
-    const txt = el('span', 'db-name');
-    txt.append(el('b', '', `${L.icon} ${L.name}`), el('small', '', L.desc));
-    row.append(txt, el('span', 'db-state', on ? '✓ tonight' : locked ? '🔒 needs a key' : (L.needsKey ? '🗝️ uses a key · ' : '') + (L.tiring ? '😮‍💨 exhausting' : '')));
-    row.onclick = () => {
+    cap.innerHTML = '';
+    cap.append(el('b', '', `${L.icon} ${L.name}. `), document.createTextNode(L.desc + (locked ? ' 🔒 You have no key.' : L.needsKey ? ' 🗝️ Uses one key.' : '')));
+  };
+  const current = opts.find((L) => (r.explore || null) === L.id);
+  for (const L of opts) {
+    const [x, y, w, h] = SPOTS[L.id];
+    const on = current === L;
+    const locked = L.needsKey && !r.keys;
+    const off = (!!L.id && r.exhausted) || locked;
+    const b = el('button', 'relic-spot' + (on ? ' on' : '') + (off ? ' off' : ''));
+    b.type = 'button';
+    b.disabled = off;
+    b.setAttribute('aria-label', L.name);
+    b.style.cssText = `left:${(x / 1536) * 100}%;top:${(y / 1024) * 100}%;width:${(w / 1536) * 100}%;height:${(h / 1024) * 100}%`;
+    const pic = el('span', 'relic-img');
+    pic.style.cssText = `background-size:${(1536 / w) * 100}% ${(1024 / h) * 100}%;background-position:${(x / (1536 - w)) * 100}% ${(y / (1024 - h)) * 100}%`;
+    b.append(pic);
+    const tag = on ? '✓ Tonight' : locked ? '🔒 Key needed' : off ? '😮‍💨 Too tired' : '';
+    if (tag) b.append(el('span', 'relic-tag', tag));
+    b.onmouseenter = () => say(L);
+    b.onmouseleave = () => say(current);
+    b.onclick = () => {
       socket.emit('relic:explore', L.id);
       closeModal();
     };
-    list.append(row);
+    map.append(b);
   }
-  card.append(list);
+  say(current);
+  card.classList.add('relic-map-box');
+  card.append(map, cap);
   const actions = el('div', 'actions');
   actions.append(btn('btn-primary', 'Close', closeModal));
   card.append(actions);
