@@ -76,6 +76,24 @@
   document.addEventListener('focusout', () => setTimeout(fit, 50));
   addEventListener('orientationchange', () => setTimeout(() => { fullH = window.innerHeight; fit(); }, 300));
 
+  // The page itself never moves under your finger: only lists and chats that really scroll do.
+  const canScroll = (t) => {
+    for (let n = t; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+      if (n.matches('input[type="range"]')) return true;
+      const cs = getComputedStyle(n);
+      if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return true;
+      if (/(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && e.cancelable && !canScroll(e.target)) e.preventDefault();
+  }, { passive: false });
+  addEventListener('scroll', () => {
+    const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    if (window.scrollY && !typing) window.scrollTo(0, 0);
+  }, { passive: true });
+
   // No pinch-zoom or double-tap zoom: it should feel like an app, not a web page.
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
     document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });

@@ -2848,3 +2848,5 @@ body.relic-ui .side-right { gap: 14px; }
   .cx-who-btn.on { border-color: #b9a2ff; background: rgba(110, 70, 220, 0.45); }
 }
 @media (max-width: 760px) { body.cx-open .rp-wipe { opacity: 0; pointer-events: none; } }
+/* The page is fixed in place: it cannot be dragged up or down. */
+html { overflow: hidden; overscroll-behavior: none; }
