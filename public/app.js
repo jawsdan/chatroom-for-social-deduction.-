@@ -4944,6 +4944,7 @@ function exploreScene(x) {
 // A top bar (Lobby, Abilities, Items, Shop, coins, players, settings), a day card on the left and an
 // Items box on the right. Only on computers and iPads; phones keep their button menu.
 const RELIC_SVG = {
+  chat: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>',
   box: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>',
@@ -4952,21 +4953,35 @@ const RELIC_SVG = {
   gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
 };
 const relicIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
+let relicLastChat = 'mod';
+document.addEventListener('click', (e) => {
+  if (!document.body.classList.contains('relic-abil')) return;
+  if (e.target.closest('#abilityBox') && !e.target.closest('.nav-item')) return;
+  document.body.classList.remove('relic-abil');
+  if ($('relicBar')) $('relicBar').dataset.sig = '';
+  renderRelicUI();
+});
 function renderRelicUI() {
   renderRelicPhone();
   const on = relicsMode() && !!state && !isPhone();
   document.body.classList.toggle('relic-ui', on);
   let bar = $('relicBar');
+  // the abilities drop down from the top bar here, so they can't live in the (hidden) profile box
+  if (on && $('abilityBox').parentElement === $('profileBox')) document.querySelector('.side-left .nav').after($('abilityBox'));
+  else if (!on && document.body.classList.contains('relic-ui-was')) placeAbilityBox();
+  document.body.classList.toggle('relic-ui-was', on);
   if (!on) {
     bar?.remove();
     $('relicDay')?.remove();
     $('relicItems')?.remove();
     $('relicSide')?.remove();
+    $('relicChatTabs')?.remove();
+    document.body.classList.remove('relic-abil');
     return;
   }
   const r = state.me.relic;
   const players = state.users.filter((u) => !u.moderator).length;
-  const sig = JSON.stringify([state.wipe, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter()]);
+  const sig = JSON.stringify([state.wipe, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter(), modUnread + wolfUnread, $('wolfNav').classList.contains('hidden'), $('abilityBox').classList.contains('hidden')]);
   if (!bar) {
     bar = el('div', 'relic-bar');
     bar.id = 'relicBar';
@@ -5009,10 +5024,12 @@ function renderRelicUI() {
     tabs.append(b);
   };
   tab('home', 'Lobby', channel === 'lobby', () => document.querySelector('.nav-item[data-channel="lobby"]').click());
-  tab('star', 'Abilities', false, () => {
-    if (state.me.relic?.night && !state.me.relic.dead && !state.me.action) return openRelicBox();
-    if (state.me.action) return toggleActionPop();
-    toast(state.me.abilityLog?.length ? 'Your results are in the box on the left.' : 'You have nothing to use right now.');
+  tab('star', 'Abilities', document.body.classList.contains('relic-abil'), (e) => {
+    e.stopPropagation();
+    if ($('abilityBox').classList.contains('hidden')) return toast('You have nothing to use right now.');
+    document.body.classList.toggle('relic-abil');
+    bar.dataset.sig = '';
+    renderRelicUI();
   }, !!state.me.action && state.phase === 'night');
   tab('box', 'Items', false, () => $('coinNav').onclick());
   tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
@@ -5042,6 +5059,32 @@ function renderRelicUI() {
   // Players and Vote to Wipe, under the chats
   const nav = $('relicSide');
   nav.innerHTML = '';
+  const side = (icon, label, on, go, badge) => {
+    const b = el('button', 'rn-item' + (on ? ' on' : ''));
+    b.type = 'button';
+    b.innerHTML = `<span class="nav-icon">${relicIcon(icon)}</span><span class="nav-label">${label}</span>`;
+    if (badge) b.append(el('span', 'pill', String(badge)));
+    b.onclick = go;
+    nav.append(b);
+    return b;
+  };
+  const teamChat = !$('wolfNav').classList.contains('hidden');
+  side('home', 'Main Lobby', channel === 'lobby', () => switchChannel('lobby'));
+  side('chat', 'Chat', channel !== 'lobby', () => switchChannel(relicLastChat === 'wolf' && teamChat ? 'wolf' : 'mod'), modUnread + wolfUnread);
+  if (channel !== 'lobby') relicLastChat = channel;
+  // inside Chat: pick between the private chats, when there is more than one
+  $('relicChatTabs')?.remove();
+  if (channel !== 'lobby' && teamChat) {
+    const ct = el('div', 'relic-chat-tabs');
+    ct.id = 'relicChatTabs';
+    for (const [c, label, n] of [['mod', amMod() ? 'Players' : 'Moderator', modUnread], ['wolf', $('wolfNav').querySelector('.nav-label').textContent, wolfUnread]]) {
+      const b = el('button', 'rct' + (c === channel ? ' on' : ''), label + (n ? ` (${n})` : ''));
+      b.type = 'button';
+      b.onclick = () => switchChannel(c);
+      ct.append(b);
+    }
+    $('headerActions').before(ct);
+  }
   const pb = el('button', 'rn-item');
   pb.type = 'button';
   pb.innerHTML = `<span class="nav-icon">${relicIcon('users')}</span><span class="nav-label">Players</span>`;
