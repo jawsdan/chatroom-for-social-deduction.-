@@ -283,6 +283,7 @@ function broadcastState() {
     dead: [...killedNames],
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
+    merchant: merchantPublic(),
     relics: gameMode === 'relics' ? Object.entries(RELIC_LOCS).map(([id, L]) => ({ id, name: L.name, icon: L.icon, desc: L.desc, tiring: L.tiring, needsKey: !!L.needsKey })) : null,
   };
   for (const [id, sock] of io.sockets.sockets) {
@@ -314,7 +315,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i] })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -360,7 +361,7 @@ function broadcastState() {
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         forged: forged ? { by: userByName(forged.by)?.name || forged.by, target: userByName(forged.target)?.name || forged.target, text: forged.text, used: !!forged.used } : null,
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
-        relic: gameMode === 'relics' ? { coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
+        relic: gameMode === 'relics' ? { items: Object.fromEntries([...inventory].map(([k, inv]) => [userByName(k)?.name || k, Object.entries(inv).map(([i, n]) => `${RELIC_ITEMS[i].icon}${n > 1 ? '×' + n : ''}`).join(' ')])), bids: merchant?.bids ? Object.fromEntries([...merchant.bids].map(([k, n]) => [userByName(k)?.name || k, n])) : null, coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
         looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
@@ -860,14 +861,96 @@ const RELIC_LOCS = {
   graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [2, 4], tiring: false, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [3, 6], tiring: false, key: 0.15, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
   hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [4, 8], tiring: true, key: 0.3, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, key: 0.1, needsKey: true, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, needsKey: true, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
 let relicKeys = new Map(); // player key -> keys to the Haunted manor
 let tired = new Set(); // went somewhere exhausting last night
 let tiredTonight = new Set(); // ...so they cannot explore tonight
+// ---- The merchant: every third day he sells 4-5 objects, or auctions one rare object ----
+// The real objects come later; until then he carries manor keys and a few curios that do nothing yet.
+const RELIC_ITEMS = {
+  key: { name: 'Manor key', icon: '🗝️', price: 10, desc: 'Opens the Haunted manor once.' },
+  lantern: { name: 'Old lantern', icon: '🏮', price: 6, desc: 'Its use is not known yet.' },
+  charm: { name: 'Silver charm', icon: '🧿', price: 8, desc: 'Its use is not known yet.' },
+  dagger: { name: 'Rusty dagger', icon: '🗡️', price: 12, desc: 'Its use is not known yet.' },
+  vial: { name: 'Cloudy vial', icon: '🧪', price: 9, desc: 'Its use is not known yet.' },
+  map: { name: 'Torn map', icon: '🗺️', price: 7, desc: 'Its use is not known yet.' },
+  idol: { name: 'Strange idol', icon: '🗿', price: 15, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+  crown: { name: 'Tarnished crown', icon: '👑', price: 18, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+};
+let merchant = null; // { kind: 'sale', items: [id], bought: Map(key -> Set(id)) } | { kind: 'auction', item, bids: Map(key -> amount) }
+let inventory = new Map(); // player key -> { itemId: count }
+function giveItem(k, id) {
+  if (id === 'key') return relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
+  const inv = inventory.get(k) || {};
+  inv[id] = (inv[id] || 0) + 1;
+  inventory.set(k, inv);
+}
+function merchantArrive() {
+  const ids = Object.keys(RELIC_ITEMS);
+  if (Math.random() < 0.5) {
+    const rare = ids.filter((i) => RELIC_ITEMS[i].rare);
+    merchant = { kind: 'auction', item: rare[Math.floor(Math.random() * rare.length)], bids: new Map() };
+    systemLobby(`🛒 The merchant has come to the village with one rare object to auction: ${RELIC_ITEMS[merchant.item].icon} ${RELIC_ITEMS[merchant.item].name}. Bids close at nightfall.`);
+  } else {
+    const pool = ids.filter((i) => !RELIC_ITEMS[i].rare).sort(() => Math.random() - 0.5);
+    merchant = { kind: 'sale', items: pool.slice(0, 4 + Math.floor(Math.random() * 2)), bought: new Map() };
+    systemLobby(`🛒 The merchant has come to the village with ${merchant.items.length} objects for sale. He leaves at nightfall.`);
+  }
+  io.emit('merchant:here', { kind: merchant.kind });
+}
+const topBid = () => (merchant?.kind === 'auction' ? [...merchant.bids].filter(([k, n]) => !isDeadKey(k) && (coins.get(k) || 0) >= n).sort((a, b) => b[1] - a[1])[0] || null : null);
+function merchantLeave() {
+  if (!merchant) return;
+  if (merchant.kind === 'auction') {
+    const win = topBid();
+    const it = RELIC_ITEMS[merchant.item];
+    if (win) {
+      coins.set(win[0], (coins.get(win[0]) || 0) - win[1]);
+      giveItem(win[0], merchant.item);
+      sendAbilityResult(win[0], { kind: 'merchant', text: `You won the auction: ${it.icon} ${it.name} for ${win[1]} coins.`, tone: 'good' });
+      systemLobby(`🛒 The auction is over. The ${it.name} went to the highest bidder for ${win[1]} coins. The merchant has left.`);
+    } else systemLobby('🛒 Nobody bid at the auction. The merchant has left.');
+  } else systemLobby('🛒 The merchant has packed up and left.');
+  merchant = null;
+}
+function merchantBuy(k, id) {
+  if (!merchant || merchant.kind !== 'sale' || phase !== 'day') return 'The merchant is not selling right now.';
+  if (isDeadKey(k)) return 'The dead cannot trade.';
+  if (!merchant.items.includes(id)) return 'He does not have that.';
+  const mine = merchant.bought.get(k) || new Set();
+  if (mine.has(id)) return 'You already bought that one.';
+  const it = RELIC_ITEMS[id];
+  if ((coins.get(k) || 0) < it.price) return `You need ${it.price} coins for that.`;
+  coins.set(k, coins.get(k) - it.price);
+  mine.add(id);
+  merchant.bought.set(k, mine);
+  giveItem(k, id);
+  return null;
+}
+function merchantBid(k, amount) {
+  if (!merchant || merchant.kind !== 'auction' || phase !== 'day') return 'There is no auction right now.';
+  if (isDeadKey(k)) return 'The dead cannot trade.';
+  const n = Math.floor(Number(amount));
+  const top = topBid();
+  const min = top ? top[1] + 1 : RELIC_ITEMS[merchant.item].price;
+  if (!Number.isFinite(n) || n < min) return `Bid at least ${min} coins.`;
+  if ((coins.get(k) || 0) < n) return 'You do not have that many coins.';
+  merchant.bids.set(k, n);
+  return null;
+}
+function merchantPublic() {
+  if (gameMode !== 'relics' || !merchant) return null;
+  const item = (id) => ({ id, ...RELIC_ITEMS[id] });
+  if (merchant.kind === 'sale') return { kind: 'sale', items: merchant.items.map(item) };
+  const top = topBid();
+  return { kind: 'auction', item: item(merchant.item), top: top ? top[1] : 0, min: top ? top[1] + 1 : RELIC_ITEMS[merchant.item].price };
+}
 function relicReset() {
+  merchant = null;
+  inventory = new Map();
   explore = new Map();
   coins = new Map();
   relicKeys = new Map();
@@ -922,6 +1005,8 @@ function relicSunrise() {
     }
     sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral' });
   }
+  // Every third day the merchant comes by.
+  if (dayNumber() % 3 === 0) merchantArrive();
 }
 // The Stalker keeps following the same player until he picks someone else (or one of them dies).
 let stalking = new Map(); // stalker key -> followed key
@@ -1998,6 +2083,7 @@ function setPhaseServer(p) {
     nightActions = new Map();
     autoProtected.clear();
     protectedNames = new Set();
+    merchantLeave();
     explore = new Map();
     tiredTonight = tired;
     tired = new Set();
@@ -2602,6 +2688,22 @@ io.on('connection', (socket) => {
     } else if (wipeVotes.has(socket.id)) wipeVotes.delete(socket.id);
     else wipeVotes.add(socket.id);
     checkWipe();
+    broadcastState();
+  });
+
+  // ---- Relics: the merchant ----
+  socket.on('merchant:buy', (id) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = merchantBuy(key(u.name), String(id || ''));
+    socket.emit('notice', err || `🛒 Bought: ${RELIC_ITEMS[id].icon} ${RELIC_ITEMS[id].name}.`);
+    broadcastState();
+  });
+  socket.on('merchant:bid', (amount) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = merchantBid(key(u.name), amount);
+    socket.emit('notice', err || '🛒 Your bid is in. You only pay if you win.');
     broadcastState();
   });
 

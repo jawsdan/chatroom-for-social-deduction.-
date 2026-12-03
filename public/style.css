@@ -2524,3 +2524,6 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 .relic-row .db-name { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
 .relic-row .db-name small { font-weight: 500; font-size: 0.78rem; color: var(--text-2); }
 #coinNav { cursor: default; }
+.bid-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.bid-row input { margin: 0; flex: 1; }
+#coinNav { cursor: pointer; }

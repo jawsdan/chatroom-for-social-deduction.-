@@ -956,6 +956,8 @@ function renderNav() {
   $('relicMeta').textContent = rm ? '' : rl?.exhausted ? '😮‍💨' : rl?.explore ? '✓' : '';
   $('coinNav').classList.toggle('hidden', !rl);
   if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}` + (rl.keys ? ` · 🗝️ ${rl.keys}` : '');
+  $('merchantNav').classList.toggle('hidden', !state.merchant || !(rl || rm));
+  refreshMerchantBox();
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
   if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
@@ -2516,7 +2518,98 @@ $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
-$('coinNav').onclick = () => toast(`🪙 You have ${state.me.relic?.coins || 0} coins and ${state.me.relic?.keys || 0} key${state.me.relic?.keys === 1 ? '' : 's'} 🗝️. Only you and the moderator can see this.`);
+// Your pouch: coins, keys and the objects you own.
+$('coinNav').onclick = () => {
+  const r = state.me.relic;
+  if (!r) return;
+  closeDrawers();
+  openModal((card) => {
+    card.classList.add('desk-box', 'relic-box');
+    card.append(el('div', 'note-icon', '🪙'), el('h2', '', 'Your pouch'), el('p', 'hint', 'Only you and the moderator can see this.'));
+    const list = el('div', 'db-list');
+    const line = (icon, name, right, desc) => {
+      const row = el('div', 'db-row relic-row');
+      const t = el('span', 'db-name');
+      t.append(el('b', '', `${icon} ${name}`));
+      if (desc) t.append(el('small', '', desc));
+      row.append(t, el('span', 'db-state', right));
+      list.append(row);
+    };
+    line('🪙', 'Coins', String(r.coins));
+    if (r.keys) line('🗝️', 'Manor key', '×' + r.keys, 'Opens the Haunted manor once.');
+    for (const it of r.items) line(it.icon, it.name, '×' + it.n, it.desc);
+    card.append(list);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-primary', 'Close', closeModal));
+    card.append(actions);
+  });
+};
+$('merchantNav').onclick = () => {
+  closeDrawers();
+  openModal(buildMerchantBox);
+};
+function refreshMerchantBox() {
+  const card = $('modalCard');
+  if ($('modal').classList.contains('hidden') || !card.classList.contains('merchant-box')) return;
+  if (!state.merchant) return closeModal();
+  if (document.activeElement?.tagName === 'INPUT') return; // don't wipe a bid being typed
+  card.innerHTML = '';
+  buildMerchantBox(card);
+}
+function buildMerchantBox(card) {
+  const m = state.merchant;
+  const r = state.me.relic;
+  const mod = amMod();
+  if (!m) return closeModal();
+  card.classList.add('desk-box', 'relic-box', 'merchant-box');
+  card.append(el('div', 'note-icon', '🛒'), el('h2', '', m.kind === 'sale' ? 'The merchant is selling' : "The merchant's auction"));
+  const can = !mod && r && !r.dead && state.phase === 'day';
+  const list = el('div', 'db-list');
+  if (m.kind === 'sale') {
+    card.append(el('p', 'hint', `Everyone can buy each object once. He leaves at nightfall.${r ? ' You have ' + r.coins + ' coins.' : ''}`));
+    for (const it of m.items) {
+      const row = el('div', 'db-row relic-row');
+      const t = el('span', 'db-name');
+      t.append(el('b', '', `${it.icon} ${it.name}`), el('small', '', it.desc));
+      row.append(t);
+      const got = r?.bought.includes(it.id);
+      const b = btn('btn-primary tc-btn', got ? '✓ Bought' : `🪙 ${it.price}`, () => socket.emit('merchant:buy', it.id));
+      b.disabled = !can || got || r.coins < it.price;
+      row.append(b);
+      list.append(row);
+    }
+    card.append(list);
+  } else {
+    const it = m.item;
+    card.append(el('p', 'hint', 'One rare object. The highest bid at nightfall wins it, and only the winner pays.'));
+    const row = el('div', 'db-row relic-row');
+    const t = el('span', 'db-name');
+    t.append(el('b', '', `${it.icon} ${it.name}`), el('small', '', it.desc));
+    row.append(t, el('span', 'db-state', m.top ? `Top bid: 🪙 ${m.top}` : `Starts at 🪙 ${m.min}`));
+    list.append(row);
+    card.append(list);
+    if (mod) {
+      const bids = Object.entries(state.modView?.relic?.bids || {});
+      card.append(el('p', 'hint', bids.length ? 'Bids: ' + bids.map(([n, a]) => `${n} ${a}`).join(', ') : 'No bids yet.'));
+    } else if (r) {
+      card.append(el('p', 'hint', r.leading ? `✓ You are the highest bidder with ${r.myBid} coins.` : r.myBid ? `You bid ${r.myBid} and have been outbid.` : `You have ${r.coins} coins.`));
+      const bidRow = el('div', 'bid-row');
+      const inp = el('input', 'forge-text');
+      inp.type = 'number';
+      inp.min = m.min;
+      inp.max = r.coins;
+      inp.value = Math.min(Math.max(m.min, 0), Math.max(r.coins, m.min));
+      const go = btn('btn-primary', 'Bid', () => socket.emit('merchant:bid', Number(inp.value)));
+      go.disabled = inp.disabled = !can || r.coins < m.min;
+      bidRow.append(inp, go);
+      card.append(bidRow);
+    }
+  }
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-ghost', 'Close', closeModal));
+  card.append(actions);
+}
+socket.on('merchant:here', ({ kind }) => toast(kind === 'sale' ? '🛒 The merchant is in the village, selling.' : '🛒 The merchant is in the village with an auction.'));
 // Relics: choose where to spend the night. The Village means staying and using your ability as normal.
 function openRelicBox() {
   closeDrawers();
@@ -2561,7 +2654,7 @@ function buildRelicModBox(card) {
   for (const [name, n] of Object.entries(r.coins)) {
     const row = el('div', 'db-row');
     const where = r.explore[name] ? `🧭 ${r.explore[name]}` : r.tired.includes(name) ? '😮‍💨 exhausted' : '';
-    row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}${r.keys[name] ? '🗝️ ' + r.keys[name] + ' · ' : ''}🪙 ${n}`));
+    row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}${r.items[name] ? r.items[name] + ' · ' : ''}${r.keys[name] ? '🗝️ ' + r.keys[name] + ' · ' : ''}🪙 ${n}`));
     list.append(row);
   }
   card.append(list);
@@ -4060,6 +4153,7 @@ function renderPhoneDock() {
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
   if (state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
+  if (state.merchant && state.me.relic) items.push({ id: 'merchant', icon: '🛒', label: 'Merchant', badge: '!', go: () => $('merchantNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
