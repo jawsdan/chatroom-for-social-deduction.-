@@ -800,7 +800,8 @@ function possessedNow() {
     if (r !== 'demon' || isDeadKey(k)) continue;
     const pick = arrestedTonight === k ? null : nightActions.get(k);
     const t = pick?.kind === 'possess' && pick.target ? key(pick.target) : possessed.get(k);
-    if (t && !isDeadKey(t)) out.set(k, t);
+    // Relics: the Demon cannot possess someone who carries a cross.
+    if (t && !isDeadKey(t) && !hasCross(t)) out.set(k, t);
   }
   return out;
 }
@@ -858,10 +859,10 @@ function alienSunrise() {
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [1, 3], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [2, 4], tiring: false, desc: 'The dead keep a few coins. Not everyone dares to look.' },
-  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [3, 6], tiring: false, key: 0.15, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [4, 8], tiring: true, key: 0.3, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, needsKey: true, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [2, 4], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [3, 6], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [4, 8], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -872,6 +873,7 @@ let tiredTonight = new Set(); // ...so they cannot explore tonight
 // The real objects come later; until then he carries manor keys and a few curios that do nothing yet.
 const RELIC_ITEMS = {
   key: { name: 'Manor key', icon: '🗝️', price: 10, desc: 'Opens the Haunted manor once.' },
+  cross: { name: 'Cross', icon: '✝️', price: 12, desc: 'The Demon cannot possess whoever carries it.' },
   lantern: { name: 'Old lantern', icon: '🏮', price: 6, desc: 'Its use is not known yet.' },
   charm: { name: 'Silver charm', icon: '🧿', price: 8, desc: 'Its use is not known yet.' },
   dagger: { name: 'Rusty dagger', icon: '🗡️', price: 12, desc: 'Its use is not known yet.' },
@@ -880,6 +882,9 @@ const RELIC_ITEMS = {
   idol: { name: 'Strange idol', icon: '🗿', price: 15, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 18, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
+function hasCross(k) {
+  return gameMode === 'relics' && (inventory.get(k)?.cross || 0) > 0;
+}
 let merchant = null; // { kind: 'sale', items: [id], bought: Map(key -> Set(id)) } | { kind: 'auction', item, bids: Map(key -> amount) }
 let inventory = new Map(); // player key -> { itemId: count }
 function giveItem(k, id) {
@@ -989,21 +994,29 @@ function relicSunrise() {
     }
     const others = [...explore].filter(([o, l]) => o !== k && l === loc).map(([o]) => userByName(o)?.name || o);
     let text;
+    const finds = [];
     if (Math.random() < L.find) {
       const n = L.coins[0] + Math.floor(Math.random() * (L.coins[1] - L.coins[0] + 1));
       coins.set(k, (coins.get(k) || 0) + n);
+      finds.push({ type: 'coins', n });
       text = `You explored the ${L.name} and found ${n} coin${n === 1 ? '' : 's'}.`;
     } else text = `You explored the ${L.name} but found nothing.`;
     if (L.key && Math.random() < L.key) {
       relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
       text += ' You also found a key to the Haunted manor! 🗝️';
+      finds.push({ type: 'key' });
+    }
+    if (L.cross && !hasCross(k) && Math.random() < L.cross) {
+      giveItem(k, 'cross');
+      text += ' You also found a cross! ✝️ The Demon cannot possess you while you carry it.';
+      finds.push({ type: 'cross' });
     }
     if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
     if (L.tiring) {
       tired.add(k);
       text += ' You are exhausted and cannot explore tonight.';
     }
-    sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral' });
+    sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral', explore: { loc, name: L.name, finds, others, tired: !!L.tiring } });
   }
   // Every third day the merchant comes by.
   if (dayNumber() % 3 === 0) merchantArrive();
@@ -1176,7 +1189,8 @@ function abilityResults(outcome, vig = []) {
     } else if (r === 'demon') {
       const held = possessedNow().get(k);
       const heldName = held ? userByName(held)?.name || held : null;
-      if (pick && heldName) out.push([k, { kind: 'possess', text: `You possessed ${heldName}. As long as you hold them, they look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
+      if (pick && hasCross(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but something holy drove you back.`, tone: 'neutral', target: pick }]);
+      else if (pick && heldName) out.push([k, { kind: 'possess', text: `You possessed ${heldName}. As long as you hold them, they look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else if (heldName) out.push([k, { kind: 'possess', text: `You are still attached to ${heldName}. They look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else out.push([k, { kind: 'possess', text: 'You are not attached to anyone.', tone: 'neutral' }]);
     } else if (r === 'ivy') {

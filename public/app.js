@@ -3819,6 +3819,11 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 const ABILITY_ICON = { explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
+  // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
+  if (e.explore) {
+    clueQueue.push({ __result: () => exploreScene(e.explore) });
+    return showNextClue();
+  }
   // Show it as a pop-up after the morning news.
   const show = () =>
     openModal((card) => {
@@ -4860,3 +4865,74 @@ socket.on('trials:event', (e) => {
   if (e.kind === 'witch') toast(`🔥 ${e.name} was a Witch!`);
   if (e.kind === 'over') toast(e.winner === 'village' ? '🕊️ The village wins!' : '🔥 The Witches win!');
 });
+
+
+// ---------- Relics: the search scene ----------
+// You stand in the place you chose, a chest in front of you. Tap it: it rattles, opens, and what you
+// found rises out of it, one thing at a time.
+// The part of the map behind you in each place (above its name label), in the scene's 3:2 shape.
+const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180], hut: [1210, 150, 300, 200], warehouse: [20, 530, 345, 230], manor: [1130, 470, 360, 240] };
+function exploreScene(x) {
+  const finds = x.finds.map((f) =>
+    f.type === 'coins'
+      ? { img: f.n >= 6 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 6 ? 'A heavy purse!' : 'A few coins.' }
+      : f.type === 'key'
+        ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
+        : { img: 'cross', title: 'A cross', sub: 'The Demon cannot possess you while you carry it.' }
+  );
+  for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
+  openModal((card) => {
+    card.classList.add('explore-card');
+    const [vx, vy, vw, vh] = RELIC_VIEW[x.loc] || [500, 360, 510, 310];
+    const scene = el('div', 'ex-scene');
+    const bg = el('div', 'ex-bg');
+    bg.style.cssText = `background-size:${(1536 / vw) * 100}% ${(1024 / vh) * 100}%;background-position:${(vx / (1536 - vw)) * 100}% ${(vy / (1024 - vh)) * 100}%`;
+    const place = el('div', 'ex-place', x.name);
+    const chest = el('button', 'ex-chest');
+    chest.type = 'button';
+    chest.setAttribute('aria-label', 'Search the chest');
+    chest.innerHTML = '<span class="ex-glow"></span><span class="ex-lid"><i></i></span><span class="ex-box"><i></i></span>';
+    const item = el('div', 'ex-item');
+    const text = el('div', 'ex-text');
+    const hint = el('div', 'ex-hint', 'Tap the chest to search it');
+    const next = btn('btn-primary ex-next hidden', 'Next', () => step());
+    scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), place, chest, item, text, hint, next);
+    card.append(scene);
+    let i = -1;
+    const notes = [x.others.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tonight.' : ''].filter(Boolean).join(' ');
+    const end = () => {
+      next.textContent = 'Back to the village';
+      next.onclick = closeModal;
+    };
+    const step = () => {
+      i++;
+      const f = finds[i];
+      item.classList.remove('up');
+      void item.offsetWidth;
+      if (!f) {
+        item.innerHTML = '';
+        text.innerHTML = '';
+        text.append(el('b', '', finds.length ? 'That was everything.' : 'Empty. Nothing but dust.'));
+        if (notes) text.append(el('span', '', notes));
+        end();
+      } else {
+        item.innerHTML = `<img src="img/relics/${f.img}.webp" alt="" draggable="false">`;
+        item.classList.add('up');
+        text.innerHTML = '';
+        text.append(el('b', '', f.title), el('span', '', f.sub));
+        if (i === finds.length - 1 && !notes) end();
+      }
+      next.classList.remove('hidden');
+    };
+    chest.onclick = () => {
+      if (chest.classList.contains('open') || chest.classList.contains('shake')) return;
+      hint.classList.add('hidden');
+      chest.classList.add('shake');
+      setTimeout(() => {
+        chest.classList.remove('shake');
+        chest.classList.add('open');
+        setTimeout(step, 450);
+      }, 750);
+    };
+  }, true);
+}
