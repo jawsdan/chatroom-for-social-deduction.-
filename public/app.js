@@ -3361,6 +3361,31 @@ function menuGo(page) {
   $('mmCard').scrollTop = 0;
   renderMainMenu();
 }
+// Line icons for the main menu rows.
+const MM_ICONS = {
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/><circle cx="12" cy="12" r="6.6"/>',
+  book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500zM12 6.500v13"/>',
+  people: '<circle cx="12" cy="8" r="3.200"/><path d="M5.500 19c.500-3.600 3-5.500 6.500-5.500s6 1.900 6.500 5.500z"/><circle cx="5" cy="10" r="2.200"/><circle cx="19" cy="10" r="2.200"/><path d="M1.800 17.500c.300-2 1.500-3.300 3.400-3.600M22.200 17.500c-.300-2-1.500-3.300-3.400-3.600"/>',
+  mask: '<path d="M4 5c5 1.500 11 1.500 16 0v6c0 5-3.500 8.500-8 9-4.500-.500-8-4-8-9z"/><path d="M7.500 10.500c1-.900 2.200-.900 3.200 0M13.300 10.500c1-.900 2.200-.900 3.200 0M8.500 14.500c2 1.800 5 1.800 7 0"/>',
+  sliders: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="17" r="2" fill="currentColor"/>',
+  chat: '<path d="M4 5.500h16v10.500H10l-4.500 3.500V16H4z"/><path d="M8.500 10.800h.01M12 10.800h.01M15.500 10.800h.01" stroke-width="2.600"/>',
+  shield: '<path d="M12 3l7.500 2.800v5.700c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V5.800z"/>',
+  wait: '<path d="M7 3.500h10M7 20.500h10M8 3.500c0 5 8 5.500 8 8.500s-8 3.500-8 8.500M16 3.500c0 5-8 5.500-8 8.500s8 3.500 8 8.500"/>',
+  pad: '<path d="M7 8h10a4.500 4.500 0 0 1 4.400 5.400l-.700 3.400a2.300 2.300 0 0 1-4 1L15 16H9l-1.700 1.800a2.300 2.300 0 0 1-4-1l-.700-3.400A4.500 4.500 0 0 1 7 8z"/><path d="M7.500 11v3M6 12.500h3M15.500 11.500h.01M17.500 13.500h.01" stroke-width="2"/>',
+};
+function mmIcon(name) {
+  const s = el('span', 'mm-ico');
+  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MM_ICONS[name] || ''}</svg>`;
+  return s;
+}
+// The game modes: id, name, what it is, picture.
+const MENU_MODES = [
+  ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
+  ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
+  ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'mode-relics'],
+  ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
+];
 // A big menu button: icon, title and a small line under it.
 function menuTab(icon, title, sub, onClick, cls = '') {
   const b = el('button', 'mm-tab ' + cls);
@@ -3454,17 +3479,18 @@ function renderMainMenu() {
     const c = (window.CHARACTERS || []).find((x) => x.id === mineChar);
     // 1. Start game (or what's needed first). During a game: back to the game.
     if (!waiting) {
-      page.append(menuTab('▶', 'Back to the game', state.gameState === 'running' ? `Day ${(state.nightNumber || 0) + (state.phase === 'night' ? 0 : 1)} · ${state.phase === 'night' ? 'night' : 'day'}` : 'Roles are being handed out', closeMainMenu, 'mm-main'));
+      page.append(menuTab(mmIcon('play'), 'Back to the game', state.gameState === 'running' ? `Day ${(state.nightNumber || 0) + (state.phase === 'night' ? 0 : 1)} · ${state.phase === 'night' ? 'night' : 'day'}` : 'Roles are being handed out', closeMainMenu, 'mm-main'));
     } else if (!state.moderator) {
-      page.append(menuTab('🛡️', 'Become moderator', 'Someone has to run the game before it can start', () => socket.emit('mod:claim'), 'mm-main'));
+      page.append(menuTab(mmIcon('shield'), 'Become moderator', 'Someone has to run the game before it can start', () => socket.emit('mod:claim'), 'mm-main'));
     } else if (amMod()) {
       const problem = menuStartProblem(players, cfg);
-      const start = menuTab('▶', 'Start game', problem || `${players.length} player${players.length === 1 ? '' : 's'} · ${randomizeOnStart ? 'random roles' : 'you hand out the roles'}`, () => !problem && socket.emit('game:start', { randomize: randomizeOnStart }), 'mm-main');
+      const start = menuTab(mmIcon('play'), 'Start game', problem || `${players.length} player${players.length === 1 ? '' : 's'} · ${randomizeOnStart ? 'random roles' : 'you hand out the roles'}`, () => !problem && socket.emit('game:start', { randomize: randomizeOnStart }), 'mm-main');
       start.disabled = !!problem;
       page.append(start);
     } else {
       const w = el('div', 'mm-tab mm-main mm-waiting');
-      w.append(el('span', 'mm-tab-icon', '⏳'), Object.assign(el('span', 'mm-tab-text'), { innerHTML: '' }));
+      w.append(Object.assign(el('span', 'mm-tab-icon'), { innerHTML: '' }), Object.assign(el('span', 'mm-tab-text'), { innerHTML: '' }));
+      w.firstChild.append(mmIcon('wait'));
       w.lastChild.append(el('b', '', 'Waiting to start'), el('span', '', `${state.moderator} starts the game`));
       page.append(w);
     }
@@ -3472,11 +3498,11 @@ function renderMainMenu() {
     const modeIcon = el('img');
     modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
-    if (amMod()) page.append(menuTab('⚙️', 'Game settings', `${modeName()} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
-    else page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
-    page.append(menuTab('📖', 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
-    page.append(menuTab('👥', amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
-    let charIcon = '🙂';
+    if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', `${modeName()} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
+    page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
+    page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
+    page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
+    let charIcon = mmIcon('mask');
     if (c) {
       charIcon = el('img');
       charIcon.src = c.still || c.img;
@@ -3488,8 +3514,42 @@ function renderMainMenu() {
       page.append(m);
     }
     // Your own settings: music and filters.
-    page.append(menuTab('🔧', 'Settings', `Music ${musicOn ? 'on' : 'off'} · filters ${state.display?.filters === false ? 'off for everyone' : myFilters ? 'on' : 'off'}`, () => menuGo('prefs'), 'mt-prefs'));
-    if (waiting) page.append(menuTab('💬', 'Go to chat', 'Talk while you wait · tap your name to come back', closeMainMenu, 'mm-quiet mt-chat'));
+    page.append(menuTab(mmIcon('sliders'), 'Settings', `Music ${musicOn ? 'on' : 'off'} · filters ${state.display?.filters === false ? 'off for everyone' : myFilters ? 'on' : 'off'}`, () => menuGo('prefs'), 'mt-prefs'));
+    if (waiting) page.append(menuTab(mmIcon('chat'), 'Go to chat', 'Talk while you wait · tap your name to come back', closeMainMenu, 'mm-quiet mt-chat'));
+    // The rows sit in one panel, the game mode in a panel beside it (wide screens).
+    const rows = el('div', 'mm-panel mm-rows');
+    rows.append(...page.childNodes);
+    const gm = el('div', 'mm-panel mm-gm');
+    const cur = Math.max(0, MENU_MODES.findIndex((x) => x[0] === (state.mode || 'classic')));
+    const [, gName, gDesc, gArt] = MENU_MODES[cur];
+    const canPick = amMod() && waiting;
+    const gHead = el('button', 'mm-gm-head');
+    gHead.type = 'button';
+    gHead.append(mmIcon('pad'), el('b', '', 'Game mode'), el('span', 'mm-gm-cur', gName), el('span', 'mm-gm-caret', '⌄'));
+    gHead.onclick = () => menuGo('mode');
+    const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
+    const gImg = el('img');
+    gImg.src = ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
+    gImg.alt = '';
+    gImg.draggable = false;
+    gArtBox.append(gImg);
+    const gFoot = el('div', 'mm-gm-foot');
+    const step = (d, label, sym) => {
+      const b = el('button', 'mm-gm-arrow', sym);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.disabled = !canPick;
+      b.onclick = () => canPick && socket.emit('mode:set', MENU_MODES[(cur + d + MENU_MODES.length) % MENU_MODES.length][0]);
+      return b;
+    };
+    const dots = el('div', 'mm-gm-dots');
+    MENU_MODES.forEach((x, i) => dots.append(el('i', i === cur ? 'on' : '')));
+    gFoot.append(step(-1, 'Previous game mode', '‹'), dots, step(1, 'Next game mode', '›'));
+    gm.append(gHead, gArtBox, el('h3', 'mm-gm-name', gName), el('p', 'mm-gm-desc', gDesc));
+    if (!canPick) gm.append(el('p', 'mm-gm-hint', waiting ? 'The moderator picks the game mode.' : 'The game mode can be changed between games.'));
+    gm.append(gFoot);
+    page.classList.add('mm-split');
+    page.append(rows, gm);
   } else if (menuPage === 'prefs') {
     back('Settings');
     // Filters: your own switch (the moderator can turn them off for everyone).
@@ -3548,12 +3608,7 @@ function renderMainMenu() {
     page.append(el('p', 'mm-note', 'The Batman filter is for the Original game mode. The Dark Knight always uses its own roles.'));
   } else if (menuPage === 'mode') {
     back('Game mode');
-    for (const [m, title, desc, art] of [
-      ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
-      ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
-      ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'mode-relics'],
-      ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
-    ]) {
+    for (const [m, title, desc, art] of MENU_MODES) {
       const on = (state.mode || 'classic') === m;
       const img = el('img');
       img.src = ROLE_IMG[art] || `img/roles/${art}.webp`;
