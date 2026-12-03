@@ -2520,3 +2520,7 @@ body.mode-trials .tag { background: #16221f; color: #cfdad3; }
 .mm-head.mm-head-logo .game-logo { max-width: 360px; }
 .forge-text { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
 .forge-text { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
+/* Relics: the list of places */
+.relic-row .db-name { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+.relic-row .db-name small { font-weight: 500; font-size: 0.78rem; color: var(--text-2); }
+#coinNav { cursor: default; }

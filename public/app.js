@@ -92,7 +92,8 @@ function applyBatmanFilter(on) {
 }
 // The Trials: the Original roles, played at a card table. No characters: your role card is your picture.
 const trialsMode = () => !!window.TRIALS;
-const modeName = () => (trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
+const relicsMode = () => !!window.RELICS;
+const modeName = () => (relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
 // The Trials has its own four roles. They play like roles we already have, under their own names:
 // Villager (Civilian), Priest (Doctor), Witch (Werewolf) and the Demon.
 const TRIALS_SKIN = {
@@ -107,6 +108,12 @@ function trialsSkin(on) {
   for (const [k, skin] of Object.entries(TRIALS_SKIN)) ROLE[k] = on ? { ...TRIALS_BASE[k], ...skin } : { ...TRIALS_BASE[k] };
 }
 function applyGameMode(mode) {
+  // Relics plays like the Original game, with places to explore at night.
+  if ((mode === 'relics') !== !!window.RELICS) {
+    window.RELICS = mode === 'relics';
+    document.body.classList.toggle('mode-relics', window.RELICS);
+    document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
+  }
   const wasTrials = !!window.TRIALS;
   if (wasTrials && mode !== 'trials') trialsSkin(false); // back to the plain roles before another mode dresses them
   applyGameModeBase(mode);
@@ -942,6 +949,13 @@ function renderNav() {
   document.querySelector('#wolfNav .nav-label').textContent = dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
   document.querySelector('#wolfNav .ri').src = (ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
+  const rl = state.me.relic;
+  const rm = amMod() && state.modView?.relic;
+  $('relicNav').classList.toggle('hidden', !(rm || (rl && rl.night && !rl.dead)));
+  $('relicLabel').textContent = rm ? 'Explorers' : 'Explore';
+  $('relicMeta').textContent = rm ? '' : rl?.exhausted ? '😮‍💨' : rl?.explore ? '✓' : '';
+  $('coinNav').classList.toggle('hidden', !rl);
+  if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}`;
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
   if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
@@ -2501,6 +2515,59 @@ $('mayorNav').onclick = () => openMayorBox();
 $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
+$('relicNav').onclick = () => openRelicBox();
+$('coinNav').onclick = () => toast(`🪙 You have ${state.me.relic?.coins || 0} coins. Only you and the moderator can see this.`);
+// Relics: choose where to spend the night. The Village means staying and using your ability as normal.
+function openRelicBox() {
+  closeDrawers();
+  openModal(amMod() ? buildRelicModBox : buildRelicBox);
+}
+function buildRelicBox(card) {
+  const r = state.me.relic;
+  if (!r) return closeModal();
+  card.innerHTML = '';
+  card.classList.add('desk-box', 'relic-box');
+  card.append(el('div', 'note-icon', '🧭'), el('h2', '', 'Where do you spend the night?'));
+  card.append(el('p', 'hint', r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : 'Exploring replaces your ability tonight. If others pick the same place, you will see each other there. You find out what you got in the morning.'));
+  const list = el('div', 'db-list');
+  const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
+  for (const L of opts) {
+    const on = (r.explore || null) === L.id;
+    const row = el('button', 'db-row relic-row' + (on ? ' on' : ''));
+    row.type = 'button';
+    row.disabled = !!L.id && r.exhausted;
+    const txt = el('span', 'db-name');
+    txt.append(el('b', '', `${L.icon} ${L.name}`), el('small', '', L.desc));
+    row.append(txt, el('span', 'db-state', on ? '✓ tonight' : L.tiring ? '😮‍💨 exhausting' : ''));
+    row.onclick = () => {
+      socket.emit('relic:explore', L.id);
+      closeModal();
+    };
+    list.append(row);
+  }
+  card.append(list);
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-primary', 'Close', closeModal));
+  card.append(actions);
+}
+// The moderator: everyone's coins, and who is out exploring tonight.
+function buildRelicModBox(card) {
+  const r = state.modView?.relic;
+  if (!r) return closeModal();
+  card.classList.add('desk-box', 'relic-box');
+  card.append(el('div', 'note-icon', '🪙'), el('h2', '', 'Coins and explorers'));
+  const list = el('div', 'db-list');
+  for (const [name, n] of Object.entries(r.coins)) {
+    const row = el('div', 'db-row');
+    const where = r.explore[name] ? `🧭 ${r.explore[name]}` : r.tired.includes(name) ? '😮‍💨 exhausted' : '';
+    row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}🪙 ${n}`));
+    list.append(row);
+  }
+  card.append(list);
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-primary', 'Close', closeModal));
+  card.append(actions);
+}
 // The Alien: tonight, pick one player to turn (or change/clear the pick until morning).
 function openAlienBox() {
   if (!state.me.infect) return;
@@ -3310,6 +3377,7 @@ function renderMainMenu() {
     for (const [m, title, desc, art] of [
       ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
       ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
+      ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'prophet'],
       ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'demon'],
     ]) {
       const on = (state.mode || 'classic') === m;
@@ -3471,7 +3539,7 @@ function renderStartScreen() {
   modeRow.append(el('div', 'start-label', 'Game mode'));
   if (amMod()) {
     const seg = el('div', 'segmented');
-    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials']]) {
+    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics']]) {
       const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t);
       b.type = 'button';
       b.onclick = () => socket.emit('mode:set', m);
@@ -3635,7 +3703,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Show it as a pop-up after the morning news.
@@ -3990,6 +4058,8 @@ function renderPhoneDock() {
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
+  if (state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins), go: () => $('coinNav').onclick() });
+  if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });

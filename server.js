@@ -283,6 +283,7 @@ function broadcastState() {
     dead: [...killedNames],
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
+    relics: gameMode === 'relics' ? Object.entries(RELIC_LOCS).map(([id, L]) => ({ id, name: L.name, icon: L.icon, desc: L.desc, tiring: L.tiring })) : null,
   };
   for (const [id, sock] of io.sockets.sockets) {
     const u = users.get(id);
@@ -313,6 +314,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -358,6 +360,7 @@ function broadcastState() {
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         forged: forged ? { by: userByName(forged.by)?.name || forged.by, target: userByName(forged.target)?.name || forged.target, text: forged.text, used: !!forged.used } : null,
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
+        relic: gameMode === 'relics' ? { coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
         looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
@@ -487,6 +490,7 @@ function wipeEverything(reason) {
   looks = new Map();
   covers = new Map();
   tgStop();
+  relicReset();
   trial = null;
   phase = 'day';
   phaseStartedAt = Date.now();
@@ -709,7 +713,7 @@ function scheduleBotActions() {
   for (const b of bots()) {
     if (!actionKindFor(b.name)) continue;
     setTimeout(() => {
-      if (phase !== 'night' || !users.has(b.id) || nightActions.has(key(b.name)) || arrestedTonight === key(b.name)) return;
+      if (phase !== 'night' || !users.has(b.id) || nightActions.has(key(b.name)) || arrestedTonight === key(b.name) || explore.has(key(b.name))) return;
       const options = validTargets(b.name);
       if (!options.length) return;
       // Bot wolves go along with a packmate's pick so the pack can agree.
@@ -847,6 +851,66 @@ function alienSunrise() {
   sendAbilityResult(p.by, { kind: 'infect', text: `You turned ${name} into an Alien. They now hunt with you. (${ALIEN_MAX - alienTurned} left)`, tone: 'bad', target: name });
   if (moderatorId) io.to(moderatorId).emit('notice', `👽 ${name} has been turned into an Alien.`);
 }
+// ---------- Relics: exploring at night ----------
+// The Original game with places to explore. At night a player may go exploring instead of using their
+// ability. If one of the killers goes, nobody is killed that night. Coins are the most common find.
+// The richest places are exhausting: no exploring the night after.
+const RELIC_LOCS = {
+  forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [1, 3], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [2, 4], tiring: false, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.5, coins: [3, 6], tiring: false, desc: 'Often empty, sometimes generous.' },
+  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.8, coins: [4, 8], tiring: true, desc: 'Good loot behind heavy crates. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, desc: 'The best loot around, if you last the night. Exhausting.' },
+};
+let explore = new Map(); // player key -> location id, for tonight
+let coins = new Map(); // player key -> coins
+let tired = new Set(); // went somewhere exhausting last night
+let tiredTonight = new Set(); // ...so they cannot explore tonight
+function relicReset() {
+  explore = new Map();
+  coins = new Map();
+  tired = new Set();
+  tiredTonight = new Set();
+}
+function relicExplore(name, loc) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to explore right now.';
+  if (phase !== 'night') return 'You can only explore at night.';
+  if (isDeadKey(k)) return 'The dead stay where they are.';
+  if (!loc || loc === 'village') {
+    explore.delete(k);
+    return null;
+  }
+  if (!RELIC_LOCS[loc]) return 'Unknown place.';
+  if (tiredTonight.has(k)) return 'You are exhausted from last night and must stay in the village tonight.';
+  if (arrestedTonight === k) return 'You were arrested today and cannot leave the village tonight.';
+  // Exploring replaces your ability for the night.
+  if (nightActions.has(k)) setNightAction(name, null);
+  explore.set(k, loc);
+  return null;
+}
+// Sunrise: what every explorer found, and who they saw there.
+function relicSunrise() {
+  if (gameMode !== 'relics') return;
+  tired = new Set();
+  for (const [k, loc] of explore) {
+    if (isDeadKey(k)) continue;
+    const L = RELIC_LOCS[loc];
+    const others = [...explore].filter(([o, l]) => o !== k && l === loc).map(([o]) => userByName(o)?.name || o);
+    let text;
+    if (Math.random() < L.find) {
+      const n = L.coins[0] + Math.floor(Math.random() * (L.coins[1] - L.coins[0] + 1));
+      coins.set(k, (coins.get(k) || 0) + n);
+      text = `You explored the ${L.name} and found ${n} coin${n === 1 ? '' : 's'}.`;
+    } else text = `You explored the ${L.name} but found nothing.`;
+    if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
+    if (L.tiring) {
+      tired.add(k);
+      text += ' You are exhausted and cannot explore tonight.';
+    }
+    sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral' });
+  }
+}
 // The Stalker keeps following the same player until he picks someone else (or one of them dies).
 let stalking = new Map(); // stalker key -> followed key
 function stalkNow(k) {
@@ -882,6 +946,8 @@ function prostituteGuestsAt(name) {
 function nightOutcome() {
   const all = livingKillers();
   if (!all.length) return { victim: null, reason: 'nokiller' };
+  // Relics: if one of the killers is out exploring, there is no kill tonight.
+  if (gameMode === 'relics' && all.some((k) => explore.has(k))) return { victim: null, reason: 'exploring' };
   // An arrested wolf sits this night out; if every killer is arrested, nobody dies.
   const wolves = all.filter((k) => k !== arrestedTonight);
   if (!wolves.length) return { victim: null, reason: 'arrested' };
@@ -911,6 +977,7 @@ const OUTCOME_TEXT = {
   skipped: () => 'The killer chose not to kill anyone',
   arrested: () => 'The killer was arrested and could not kill',
   nokiller: () => 'There is no killer alive',
+  exploring: () => 'One of the killers went exploring, so nobody is killed',
 };
 function killPlayer(name, day = dayNumber()) {
   const k = key(name);
@@ -1004,6 +1071,7 @@ function abilityResults(outcome, vig = []) {
       const a = t ? nightActions.get(t) : null;
       let text;
       if (!tName) text = 'You did not follow anyone last night.';
+      else if (explore.has(t)) text = `You followed ${tName}. Last night they went to the ${RELIC_LOCS[explore.get(t)].name}.`;
       else if (arrestedTonight === t) text = `You followed ${tName}. They were under arrest and stayed home.`;
       else if (!a || a.skip || !a.target || key(a.target) === t) text = `You followed ${tName}. They stayed home last night.`;
       else text = `You followed ${tName}. Last night they went to ${a.target}.`;
@@ -1022,6 +1090,7 @@ function abilityResults(outcome, vig = []) {
       if (outcome.reason === 'killed') [text, tone] = [`You killed ${outcome.victim}.`, 'bad'];
       else if (outcome.reason === 'away') [text, tone] = [`You broke into ${outcome.target}'s house, but nobody was home.`, 'neutral'];
       else if (outcome.reason === 'saved') [text, tone] = [`You attacked ${outcome.target}, but they survived. Someone protected them.`, 'neutral'];
+      else if (outcome.reason === 'exploring') [text, tone] = [explore.has(k) ? 'You went exploring, so nobody was killed last night.' : 'One of the pack went exploring, so nobody was killed last night.', 'neutral'];
       else if (outcome.reason === 'disagree') [text, tone] = ['The pack did not agree on one victim, so nobody was killed.', 'neutral'];
       else if (outcome.reason === 'skipped') [text, tone] = [single ? 'You chose not to kill anyone last night.' : 'The pack chose not to kill anyone last night.', 'neutral'];
       else [text, tone] = [single ? 'You did not choose anyone, so nobody was killed.' : 'Nobody was chosen, so nobody was killed.', 'neutral'];
@@ -1917,6 +1986,11 @@ function setPhaseServer(p) {
     nightActions = new Map();
     autoProtected.clear();
     protectedNames = new Set();
+    explore = new Map();
+    tiredTonight = tired;
+    tired = new Set();
+    // Relics: bots that are not killers go exploring now and then.
+    if (gameMode === 'relics') for (const bx of bots()) if (!isDeadKey(key(bx.name)) && actionKindFor(bx.name) !== 'kill' && Math.random() < 0.3) relicExplore(bx.name, Object.keys(RELIC_LOCS)[Math.floor(Math.random() * 5)]);
     scheduleBotActions();
     // A bot Alien turns someone now and then.
     for (const ba of bots()) {
@@ -1984,6 +2058,7 @@ function setPhaseServer(p) {
       // Then each ability player gets their own result.
       for (const [k, entry] of results) sendAbilityResult(k, entry);
       alienSunrise();
+      relicSunrise();
       // A Prophet whose third day has come rises again.
       raiseProphets();
       arrestedTonight = null;
@@ -2274,6 +2349,7 @@ io.on('connection', (socket) => {
     announceRoleChanges(new Map(), true);
     systemLobby('Everyone has a secret role now. Yours is shown under your name. Tap My role in Talk to moderator to read what it does.');
     io.emit('phase:changed', { phase, silent: true });
+    relicReset();
     if (gameMode === 'trials') tgStart();
     broadcastState();
   }
@@ -2428,6 +2504,8 @@ io.on('connection', (socket) => {
     if (!u || isMod(socket)) return;
     const err = setNightAction(u.name, target ? String(target) : null);
     if (err) return socket.emit('notice', err);
+    // Using your ability means staying in the village.
+    if (target) explore.delete(key(u.name));
     if (actionKindFor(u.name) === 'kill' && target) {
       for (const b of bots()) if (actionKindFor(b.name) === 'kill' && livingWolves().includes(key(b.name))) setNightAction(b.name, String(target));
     }
@@ -2512,6 +2590,15 @@ io.on('connection', (socket) => {
     } else if (wipeVotes.has(socket.id)) wipeVotes.delete(socket.id);
     else wipeVotes.add(socket.id);
     checkWipe();
+    broadcastState();
+  });
+
+  // ---- Relics: go exploring tonight ----
+  socket.on('relic:explore', (loc) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = relicExplore(u.name, loc ? String(loc) : null);
+    if (err) return socket.emit('notice', err);
     broadcastState();
   });
 
@@ -2605,16 +2692,17 @@ io.on('connection', (socket) => {
 
   // ---- Game mode (only between games) ----
   socket.on('mode:set', (mode) => {
-    if (!isMod(socket) || !['classic', 'darkknight', 'trials'].includes(mode) || mode === gameMode) return;
+    if (!isMod(socket) || !['classic', 'darkknight', 'trials', 'relics'].includes(mode) || mode === gameMode) return;
     if (gameState !== 'waiting') return socket.emit('notice', 'End the game before changing the game mode.');
     gameMode = mode;
     tgStop();
+    relicReset();
     // Roles from the other mode don't carry over.
     const before = displayRoleMap();
     roles = new Map();
     disguises = new Map();
     announceRoleChanges(before);
-    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : '🏡 Game mode: Original.');
+    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : gameMode === 'relics' ? '🧭 Game mode: Relics. The night hides more than wolves.' : '🏡 Game mode: Original.');
     broadcastState();
   });
   // Clayface picks which role The Batman sees when investigating him.
