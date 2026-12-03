@@ -317,7 +317,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -668,6 +668,7 @@ function setNightAction(actorName, targetName) {
     if (wolfPlan.result === 'explore') return 'The pack went exploring tonight. Nobody is killed.';
     if (!wolfPlan.result && livingWolves().length > 1) return 'The pack has to vote first: kill or explore.';
   }
+  if (targetName && inPrison(k)) return 'You are locked in the prison for your own safety. You cannot use your ability.';
   if (kind === 'possess' && targetName && (shunned.get(k) || 0) >= nightNumber) return 'You are shunned: a cross burned you. You cannot possess anyone tonight.';
   if (kind === 'heal' && autoProtected.has(k)) {
     protectedNames.delete(autoProtected.get(k));
@@ -869,8 +870,9 @@ const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
   graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, paw: 0.04, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, paw: 0.12, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, desc: "Old stones by the river. The only place the Monkey's Paw can be found. Exhausting." },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -887,7 +889,7 @@ const RELIC_ITEMS = {
   dagger: { name: 'Rusty dagger', icon: '🗡️', price: 300, desc: 'Its use is not known yet.' },
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
-  paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, rare: true, uses: 4, usable: true, desc: 'Grants 4 wishes: wealth, knowledge, death or power.' },
+  paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -916,6 +918,7 @@ function relicGive(fromName, id, toName) {
   const t = key(toName || '');
   if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to give right now.';
   if (isDeadKey(k)) return 'The dead cannot give anything away.';
+  if (inPrison(k) || inPrison(t)) return inPrison(k) ? 'You are locked in the prison and cannot trade.' : 'That player is locked in the prison and cannot trade.';
   const to = userByName(t);
   if (!to || t === k || to.id === moderatorId || !roles.has(t)) return 'Pick another player.';
   if (isDeadKey(t)) return 'That player is dead.';
@@ -941,10 +944,59 @@ function relicGive(fromName, id, toName) {
 // power: revive a player, protect a player (like the Doctor; yourself too), force day/night now,
 // or start a 60 second countdown to the end of the day/night.
 let pawShield = new Set(); // protection wished for by day: it holds through the coming night
+let pawGuard = new Set(); // protected by a wish tonight
+let pawSteal = new Set(); // wishers who pulled the Doctor's protection onto themselves tonight
+let pawStealNext = new Set(); // the same, wished for by day
+let pawBond = new Map(); // revived player -> the one who wished them back (if they die again, so does the wisher)
+let pawSpawned = false; // only one Monkey's Paw per match
+let noExplore = new Map(); // player key -> last night they cannot explore (Infinity = never again)
+let prison = new Map(); // player key -> last night they sit in the prison
 let autoPhase = null; // { at, to, timer } the countdown started by a wish
+const nightNow = () => (phase === 'night' ? nightNumber : nightNumber + 1); // tonight, or the coming night
+const inPrison = (k) => (prison.get(k) || 0) >= nightNow();
+function groundedWhy(k) {
+  if (inPrison(k)) return 'You are locked in the prison for your own safety and cannot leave.';
+  const n = noExplore.get(k) || 0;
+  if (n === Infinity) return 'You are too afraid to leave your house. You cannot explore for the rest of the game.';
+  if (n >= nightNow()) return 'You are badly injured and cannot explore yet.';
+  return null;
+}
+function curseList(k) {
+  const out = [];
+  const left = (until) => until - nightNow() + 1;
+  if (inPrison(k)) out.push(`⛓️ In prison: no exploring, trading or night ability for ${left(prison.get(k))} more night${left(prison.get(k)) === 1 ? '' : 's'}.`);
+  const n = noExplore.get(k) || 0;
+  if (n === Infinity) out.push('😨 Paranoia: you cannot explore for the rest of the game.');
+  else if (n >= nightNow()) out.push(`🩹 Injured: no exploring for ${left(n)} more night${left(n) === 1 ? '' : 's'}.`);
+  for (const [r, w] of pawBond) if (w === k && !isDeadKey(r)) out.push(`🔗 Bound to ${userByName(r)?.name || r}: if they die, you die.`);
+  return out;
+}
+// The one who wished a player back to life dies with them.
+function checkPawBond() {
+  for (const [r, w] of [...pawBond]) {
+    if (!isDeadKey(r)) continue;
+    pawBond.delete(r);
+    if (isDeadKey(w) || gameState !== 'running') continue;
+    const name = userByName(w)?.name || w;
+    const lost = userByName(r)?.name || r;
+    killPlayer(name);
+    systemLobby(hardMode() ? `☠️ ${name} has died.` : `🐒 ${name} wished ${lost} back to life, and was bound to them. ${lost} died, and so ${name} died too.`);
+    io.emit('death:shown', { victim: name, wolf: isWerewolf(name) && !hardMode() });
+    revealDeath({ victim: name, card: null, announce: false });
+  }
+}
 function clearAutoPhase() {
   if (autoPhase) clearTimeout(autoPhase.timer);
   autoPhase = null;
+}
+function pawDeath(tName) {
+  killPlayer(tName);
+  const reveal = { victim: tName, card: null };
+  if (phase === 'night') pendingReveals.push(reveal);
+  else {
+    io.emit('death:shown', { victim: tName, wolf: isWerewolf(tName) && !hardMode() });
+    revealDeath(reveal);
+  }
 }
 function pawWish(name, wish, targetName) {
   const k = key(name);
@@ -954,6 +1006,7 @@ function pawWish(name, wish, targetName) {
   if (!(inventory.get(k)?.paw > 0) || !left?.length) return "You do not have a Monkey's Paw.";
   const me = userByName(k)?.name || name;
   const needsTarget = ['reveal', 'kill', 'revive', 'protect'].includes(wish);
+  const label = (x) => ai.ROLE_LABEL[displayRole(x)] || displayRole(x);
   let t = null;
   let tName = null;
   if (needsTarget) {
@@ -964,20 +1017,30 @@ function pawWish(name, wish, targetName) {
     if (wish === 'revive' ? !killedNames.has(t) : isDeadKey(t)) return wish === 'revive' ? 'That player is not dead.' : 'That player is dead.';
     if (t === k && wish !== 'protect') return 'Pick another player.';
   }
+  const until = (nights) => nightNow() + nights - 1;
   let text;
   if (wish === 'wealth') {
-    coins.set(k, (coins.get(k) || 0) + 2000);
-    text = 'You wished for wealth. 2000 coins appeared in your pouch.';
-  } else if (wish === 'reveal') {
-    text = `You wished for knowledge. ${tName} is: ${ai.ROLE_LABEL[displayRole(t)] || displayRole(t)}.`;
-  } else if (wish === 'kill') {
-    killPlayer(tName);
-    const reveal = { victim: tName, card: null };
-    if (phase === 'night') pendingReveals.push(reveal);
-    else {
-      io.emit('death:shown', { victim: tName, wolf: isWerewolf(tName) && !hardMode() });
-      revealDeath(reveal);
+    const others = [...roles.keys()].filter((o) => o !== k && !isDeadKey(o) && userByName(o)?.id !== moderatorId);
+    if (others.length && Math.random() < 0.5) {
+      // Inheritance: a random other player dies, and the wisher gets what they had.
+      const v = others[Math.floor(Math.random() * others.length)];
+      const vName = userByName(v)?.name || v;
+      const got = coins.get(v) || 0;
+      coins.set(v, 0);
+      coins.set(k, (coins.get(k) || 0) + got);
+      pawDeath(vName);
+      text = `You wished for wealth. Inheritance: ${vName} died, and you inherit everything they had: ${got} coin${got === 1 ? '' : 's'}.`;
+    } else {
+      // Compensation: a serious injury, paid for in coins.
+      coins.set(k, (coins.get(k) || 0) + 2000);
+      noExplore.set(k, Math.max(noExplore.get(k) || 0, until(3)));
+      text = 'You wished for wealth. Compensation: you suffer a serious injury and receive 2000 coins for it. You cannot explore for the next three days.';
     }
+  } else if (wish === 'reveal') {
+    text = `You wished for knowledge. ${tName} is: ${label(t)}. In return, ${tName} learned your role too.`;
+    sendAbilityResult(t, { kind: 'paw', text: `🐒 ${me} used a Monkey's Paw to learn your role. The paw shows you theirs in return: ${me} is: ${label(k)}.`, tone: 'neutral' });
+  } else if (wish === 'kill') {
+    pawDeath(tName);
     text = `You wished for death. ${tName} is dead${phase === 'night' ? ' and will be found at sunrise' : ''}.`;
   } else if (wish === 'revive') {
     killedNames.delete(t);
@@ -985,12 +1048,28 @@ function pawWish(name, wish, targetName) {
     deathAt.delete(t);
     prophetRise.delete(t);
     pendingReveals = pendingReveals.filter((r) => key(r.victim) !== t);
+    pawBond.set(t, k);
     systemLobby(`✨ ${tName} is back among the living.`);
-    text = `You wished for power over death. ${tName} lives again.`;
+    text = `You wished for power over death. ${tName} lives again, but you are bound to them now: if ${tName} dies, you die too.`;
   } else if (wish === 'protect') {
+    const when = phase === 'night' ? 'tonight' : 'this coming night';
+    (phase === 'night' ? pawGuard : pawShield).add(t);
     if (phase === 'night') protectedNames.add(t);
-    else pawShield.add(t);
-    text = `You wished for protection. ${t === k ? 'You are' : tName + ' is'} safe from the killers ${phase === 'night' ? 'tonight' : 'this coming night'}.`;
+    if (t !== k) text = `You wished for protection. ${tName} is safe from the killers ${when}.`;
+    else {
+      const doctor = [...roles.entries()].some(([d, r]) => r === 'doctor' && !isDeadKey(d) && arrestedTonight !== d && !inPrison(d));
+      if (doctor) {
+        (phase === 'night' ? pawSteal : pawStealNext).add(k);
+        text = `You wished for your own safety. The Doctor's protection is pulled to you ${when}: you are safe, and whoever the Doctor chose is not.`;
+      } else if (Math.random() < 0.5) {
+        prison.set(k, Math.max(prison.get(k) || 0, until(2)));
+        nightActions.delete(k);
+        text = `You wished for your own safety. You are locked inside a prison for your own safety: you are safe ${when}, but you cannot explore, trade or use your night ability for two days.`;
+      } else {
+        noExplore.set(k, Infinity);
+        text = `You wished for your own safety. Paranoia: you are safe ${when}, but you become so afraid of being attacked that you refuse to leave your house. You cannot explore for the remainder of the game.`;
+      }
+    }
   } else if (wish === 'force') {
     text = `You wished for ${phase === 'night' ? 'the sun to rise' : 'night to fall'}.`;
   } else if (wish === 'timer') {
@@ -1015,7 +1094,7 @@ function pawWish(name, wish, targetName) {
   return null;
 }
 function merchantArrive() {
-  const ids = Object.keys(RELIC_ITEMS);
+  const ids = Object.keys(RELIC_ITEMS).filter((i) => !RELIC_ITEMS[i].noShop);
   if (Math.random() < 0.5) {
     const rare = ids.filter((i) => RELIC_ITEMS[i].rare);
     merchant = { kind: 'auction', item: rare[Math.floor(Math.random() * rare.length)], bids: new Map() };
@@ -1045,6 +1124,7 @@ function merchantLeave() {
 function merchantBuy(k, id) {
   if (!merchant || merchant.kind !== 'sale' || phase !== 'day') return 'The merchant is not selling right now.';
   if (isDeadKey(k)) return 'The dead cannot trade.';
+  if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
   if (!merchant.items.includes(id)) return 'He does not have that.';
   const mine = merchant.bought.get(k) || new Set();
   if (mine.has(id)) return 'You already bought that one.';
@@ -1059,6 +1139,7 @@ function merchantBuy(k, id) {
 function merchantBid(k, amount) {
   if (!merchant || merchant.kind !== 'auction' || phase !== 'day') return 'There is no auction right now.';
   if (isDeadKey(k)) return 'The dead cannot trade.';
+  if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
   const n = Math.floor(Number(amount));
   const top = topBid();
   const min = top ? top[1] + 10 : RELIC_ITEMS[merchant.item].price;
@@ -1079,6 +1160,13 @@ function relicReset() {
   inventory = new Map();
   itemUses = new Map();
   pawShield = new Set();
+  pawGuard = new Set();
+  pawSteal = new Set();
+  pawStealNext = new Set();
+  pawBond = new Map();
+  pawSpawned = false;
+  noExplore = new Map();
+  prison = new Map();
   clearAutoPhase();
   explore = new Map();
   coins = new Map();
@@ -1124,6 +1212,7 @@ function relicExplore(name, loc) {
   if (tiredTonight.has(k)) return 'You are exhausted from last night and must stay in the village tonight.';
   if (L.needsKey && !(relicKeys.get(k) > 0)) return `The ${L.name} is locked. You need a key to get in.`;
   if (arrestedTonight === k) return 'You were arrested today and cannot leave the village tonight.';
+  if (groundedWhy(k)) return groundedWhy(k);
   if (isWolfRole(roles.get(k)) && wolfPlan.result !== 'explore') return wolfPlan.result ? 'The pack voted to stay and kill tonight.' : 'The pack has to vote first: kill or explore.';
   // Exploring replaces your ability for the night. You go there, and search, right away.
   if (nightActions.has(k)) setNightAction(name, null);
@@ -1150,7 +1239,8 @@ function relicExplore(name, loc) {
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
   }
-  if (L.paw && Math.random() < L.paw) {
+  if (L.paw && !pawSpawned && Math.random() < L.paw) {
+    pawSpawned = true; // only one per match
     giveItem(k, 'paw');
     text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
     finds.push({ type: 'paw' });
@@ -1189,6 +1279,8 @@ const looksEvil = (name) => (isWolfRole(roles.get(key(name))) && !(hardMode() &&
 function isHealed(target) {
   // The Trials: a Ward, or a confession at dawn, saves the Witches' target.
   if (tg?.saved?.has(key(target))) return true;
+  if (pawGuard.has(key(target))) return true; // a Monkey's Paw wish
+  if (pawSteal.size) return false; // a wish pulled the Doctor's protection away from his own pick
   const poisoned = poisonedTonight();
   return [...nightActions].some(([k, a]) => a.kind === 'heal' && a.target && key(a.target) === key(target) && !poisoned.has(k));
 }
@@ -1441,6 +1533,7 @@ function revealDeath({ victim, card, announce = true, together }) {
   if (manifesto) addClue('manifesto', victim, manifesto);
   checkFamily();
   checkLovers();
+  checkPawBond();
 }
 // Cupid connects two players.
 function cupidLink(cupidName, aName, bName) {
@@ -2252,7 +2345,10 @@ function setPhaseServer(p) {
     nightActions = new Map();
     autoProtected.clear();
     protectedNames = new Set(pawShield);
+    pawGuard = pawShield;
+    pawSteal = pawStealNext;
     pawShield = new Set();
+    pawStealNext = new Set();
     merchantLeave();
     explore = new Map();
     wolfPlan = { votes: new Map(), result: null };

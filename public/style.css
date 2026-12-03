@@ -2933,3 +2933,7 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 .paw-box .btn-primary { background: linear-gradient(180deg, #d9632e, #8a2c16); border-color: #ffb36b; }
 .auto-phase { position: fixed; z-index: 45; left: 50%; top: calc(92px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: rgba(40, 14, 14, 0.95); border: 1.5px solid #ffb36b; color: #ffe1bd; font-weight: 800; box-shadow: 0 0 18px rgba(255, 140, 60, 0.5); pointer-events: none; white-space: nowrap; }
 @media (max-width: 760px) { .auto-phase { top: calc(140px + env(safe-area-inset-top)); } }
+
+.paw-meta { margin: 0 0 2px; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #ffcf7a; }
+.ri-curse { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; font-size: 0.85rem; color: #ffd9d0; background: rgba(120, 30, 30, 0.45); border: 1px solid rgba(255, 120, 100, 0.5); }
+.paw-text small { line-height: 1.3; }

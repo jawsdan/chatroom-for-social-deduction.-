@@ -2653,9 +2653,9 @@ function buildRelicBox(card) {
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
-  card.append(el('p', 'hint', r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
+  card.append(el('p', 'hint', r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
-  const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380] };
+  const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380], ruins: [520, 720, 440, 290] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
   const map = el('div', 'relic-map');
   const cap = el('p', 'relic-cap');
@@ -2669,7 +2669,7 @@ function buildRelicBox(card) {
     const [x, y, w, h] = SPOTS[L.id];
     const on = current === L;
     const locked = L.needsKey && !r.keys;
-    const off = (!!L.id && r.exhausted) || locked || (!!r.explore && !on);
+    const off = (!!L.id && (r.exhausted || !!r.grounded)) || locked || (!!r.explore && !on);
     const b = el('button', 'relic-spot' + (on ? ' on' : '') + (off ? ' off' : ''));
     b.type = 'button';
     b.disabled = off;
@@ -2678,7 +2678,7 @@ function buildRelicBox(card) {
     const pic = el('span', 'relic-img');
     pic.style.cssText = `background-size:${(1536 / w) * 100}% ${(1024 / h) * 100}%;background-position:${(x / (1536 - w)) * 100}% ${(y / (1024 - h)) * 100}%`;
     b.append(pic);
-    const tag = on ? (L.id ? '✓ Explored' : '✓ Tonight') : r.explore ? '' : locked ? '🔒 Key needed' : off ? '😮‍💨 Too tired' : '';
+    const tag = on ? (L.id ? '✓ Explored' : '✓ Tonight') : r.explore ? '' : locked ? '🔒 Key needed' : off ? (r.grounded ? '🚫 Not tonight' : '😮‍💨 Too tired') : '';
     if (tag) b.append(el('span', 'relic-tag', tag));
     b.onmouseenter = () => say(L);
     b.onmouseleave = () => say(current);
@@ -4904,7 +4904,7 @@ socket.on('trials:event', (e) => {
 // You stand in the place you chose, a chest in front of you. Tap it: it rattles, opens, and what you
 // found rises out of it, one thing at a time.
 // The part of the map behind you in each place (above its name label), in the scene's 3:2 shape.
-const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180], hut: [1210, 150, 300, 200], warehouse: [20, 530, 345, 230], manor: [1130, 470, 360, 240] };
+const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180], hut: [1210, 150, 300, 200], warehouse: [20, 530, 345, 230], manor: [1130, 470, 360, 240], ruins: [540, 740, 400, 260] };
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
@@ -5152,6 +5152,7 @@ function renderRelicUI() {
   if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`, null, 'key']);
   for (const it of r?.items || []) rows.push([RELIC_PICS.includes(it.id) ? it.id : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id, it.usable]);
   if (!rows.length) box.append(el('p', 'ri-empty', amMod() ? 'Open Coins to see what everyone carries.' : r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.'));
+  for (const c of r?.curses || []) box.append(el('p', 'ri-curse', c));
   for (const [img, name, sub, icon, id, usable] of rows) {
     const row = el('div', 'ri-row');
     const pic = el('div', 'ri-pic');
@@ -5304,7 +5305,7 @@ function renderRelicSheet() {
   if (r?.keys) tiles.push({ id: 'key', pic: 'img/relics/key.webp', name: 'Manor key', sub: '× ' + r.keys, desc: 'Opens the Haunted manor once. It is used up when you go in.' });
   for (const it of r?.items || []) tiles.push({ id: it.id, usable: it.usable, pic: RELIC_PICS.includes(it.id) ? `img/relics/${it.id}.webp` : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
   if (!tiles.some((t) => t.id === relicSheetPick)) relicSheetPick = tiles[0]?.id || null;
-  const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub]), relicSheetPick]);
+  const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub, t.uses]), relicSheetPick, r?.curses]);
   if (sheet && !sheet.classList.contains('out') && sheet.dataset.sig === sig) return;
   if (!sheet || sheet.classList.contains('out')) {
     sheet?.remove();
@@ -5354,6 +5355,7 @@ function renderRelicSheet() {
   row.append(plus);
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
+  for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
   if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', '✨ Make a wish', () => openPawBox()));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
@@ -5593,13 +5595,13 @@ function relicPlanCheck() {
     if (r.plan?.result) {
       // the pack has decided
       closeModal();
-      if (r.plan.result === 'explore' && !r.explore && !r.exhausted) openRelicBox();
+      if (r.plan.result === 'explore' && !r.explore && !r.exhausted && !r.grounded) openRelicBox();
       return;
     }
     return buildPlanBox(card);
   }
   if (!ok || planShownNight === state.nightNumber) return;
-  if (r.explore || state.me.arrestedTonight || (r.exhausted && !r.plan) || r.plan?.result) return void (planShownNight = state.nightNumber);
+  if (r.explore || state.me.arrestedTonight || ((r.exhausted || r.grounded) && !r.plan) || r.plan?.result) return void (planShownNight = state.nightNumber);
   clearTimeout(planTimer);
   // wait until no other pop-up is in the way
   if (!$('modal').classList.contains('hidden')) return void (planTimer = setTimeout(relicPlanCheck, 800));
@@ -5645,14 +5647,14 @@ function buildPlanBox(card) {
 
 // ---------- Relics: the Monkey's Paw ----------
 const PAW_WISHES = {
-  wealth: { icon: '💰', name: 'Wish for Wealth', desc: '2000 coins appear in your pouch.', opts: [{ id: 'wealth', name: 'Give me 2000 coins', desc: 'The coins are yours right away.' }] },
-  knowledge: { icon: '📖', name: 'Wish for Knowledge', desc: "Learn a player's true role.", opts: [{ id: 'reveal', name: "Reveal a player's role", desc: 'Only you see the answer.', pick: 'alive' }] },
+  wealth: { icon: '💰', name: 'Wish for Wealth', desc: 'Coins, paid for in blood: yours or another\'s.', opts: [{ id: 'wealth', name: 'Make me rich', desc: 'One of two things happens. Compensation: you are badly injured, get 2000 coins, and cannot explore for three days. Inheritance: a random other player dies and you get all their coins.' }] },
+  knowledge: { icon: '📖', name: 'Wish for Knowledge', desc: "Learn a player's true role.", opts: [{ id: 'reveal', name: "Reveal a player's role", desc: 'You learn their role, and they learn yours.', pick: 'alive' }] },
   death: { icon: '💀', name: 'Wish for Death', desc: 'A player of your choice dies.', opts: [{ id: 'kill', name: 'Kill a player', desc: 'By day they die at once. At night they are found at sunrise.', pick: 'alive' }] },
   power: {
     icon: '⚡', name: 'Wish for Power', desc: 'Bend life, safety and time.',
     opts: [
-      { id: 'revive', name: 'Bring a player back to life', desc: 'A dead player lives again.', pick: 'dead' },
-      { id: 'protect', name: 'Protect a player', desc: 'Like the Doctor: safe from the killers for one night. You can pick yourself.', pick: 'self' },
+      { id: 'revive', name: 'Bring a player back to life', desc: 'A dead player lives again. You are bound to them: if they die, you die.', pick: 'dead' },
+      { id: 'protect', name: 'Protect a player', desc: 'Safe from the killers for one night. Picking yourself has a price: you take the Doctor\'s protection from whoever he chose, or, with no Doctor, end up in prison for two days or too afraid to ever explore again.', pick: 'self' },
       { id: 'force', name: 'Force night or day', desc: 'The day or night ends right now.' },
       { id: 'timer', name: 'Add a timer', desc: 'The day or night ends in 60 seconds, for everyone.' },
     ],
@@ -5671,7 +5673,7 @@ function openPawBox(cat, opt) {
     const pic = el('img', 'paw-pic');
     pic.src = 'img/relics/paw.webp';
     pic.alt = '';
-    card.append(x, pic, el('h2', '', "The Monkey's Paw"), el('p', 'paw-left', `${left} wish${left === 1 ? '' : 'es'} left`));
+    card.append(x, pic, el('h2', '', "The Monkey's Paw"), el('p', 'paw-meta', 'Legendary · Active, cursed · Tradeable'), el('p', 'paw-left', `${left} wish${left === 1 ? '' : 'es'} left`));
     const list = el('div', 'paw-list');
     const row = (icon, name, desc, go, cls = '') => {
       const b = el('button', 'paw-row ' + cls);
