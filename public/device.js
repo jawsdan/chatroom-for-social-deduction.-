@@ -16,7 +16,6 @@
   const vv = window.visualViewport;
   const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
   let fullH = window.innerHeight;
-  let shortBy = 0;
   // The keyboard is kb pixels tall: slide the message box up until it sits 8px above it.
   // The distance is measured from where the box really is, so it is right in every game mode
   // (with a tab bar under it, a role decoration, a home bar...). Nothing else on the page moves.
@@ -54,22 +53,12 @@
         if (box) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
       }
     } else {
-      // iPad Home Screen app: the reported height comes out a status bar short, which left a white
-      // strip at the bottom. The Home Screen app always covers the whole screen, so while the keyboard
-      // is closed, compare with the screen's own height and add the missing bit back.
-      if (!typing) {
-        let gap = 0;
-        if (standalone && screen.width && screen.height) {
-          const landscape = window.innerWidth > window.innerHeight;
-          const real = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-          gap = real - visible;
-        }
-        if (!(gap > 0 && gap < 80)) gap = document.body.getBoundingClientRect().height - visible;
-        shortBy = gap > 0 && gap < 80 ? gap : 0;
-        root.classList.toggle('short-view', shortBy > 0);
-        root.style.setProperty('--short', shortBy + 'px');
-      }
-      root.style.setProperty('--app-h', visible + shortBy + 'px');
+      // iPad Home Screen app: the heights the browser reports there can be a status bar off in either
+      // direction, which either left a strip at the bottom or pushed the message box off the screen.
+      // So don't measure at all: the page is pinned to all four edges and the app simply fills it.
+      // Only while typing does the app shrink to the part the keyboard leaves visible.
+      root.classList.remove('short-view');
+      root.style.setProperty('--app-h', standalone && !typing ? '100%' : visible + 'px');
       root.style.setProperty('--kb', '0px');
       root.classList.remove('kb-open');
     }
