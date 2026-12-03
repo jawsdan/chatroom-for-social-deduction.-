@@ -2591,3 +2591,68 @@ html { background: #0b0d1a; }
 .ex-hint { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; font-weight: 700; color: #ffe2a6; text-shadow: 0 2px 6px #000; animation: exHint 1.2s ease-in-out infinite alternate; }
 @keyframes exHint { from { opacity: 0.55; } to { opacity: 1; } }
 .ex-next { position: absolute; right: 3%; top: 4%; z-index: 5; }
+
+/* ========================================================= Relics: its own look (computers and iPads) */
+body.mode-relics, body.mode-relics.night {
+  --bg: #0b0918; --surface: #151129; --surface-2: #1d1837; --surface-3: #292150; --border: #3a2f66; --text: #f3efff; --text-2: #c6bdea; --muted: #8f86b8;
+  --accent: #8b5cf6; --accent-2: #a78bfa; --accent-soft: #2f2363; --danger-soft: #3a1626; --success-soft: #11302a; --bubble: #1d1837;
+}
+/* a dusky purple light over the village */
+body.mode-relics .scene::after { background: linear-gradient(180deg, rgba(30, 16, 70, 0.55), rgba(40, 20, 80, 0.28) 45%, rgba(8, 6, 24, 0.7)) !important; }
+body.mode-relics.night .scene::after { background: linear-gradient(180deg, rgba(14, 8, 44, 0.5), rgba(20, 10, 50, 0.3) 45%, rgba(4, 3, 14, 0.75)) !important; }
+body.relic-ui .side { background: transparent !important; border: none !important; box-shadow: none !important; }
+body.relic-ui .side-left > *, body.relic-ui .side-right > .card, body.relic-ui .composer-box, body.relic-ui .chat-header, body.relic-ui .trial-banner, body.relic-ui .mod-desk {
+  background: rgba(17, 13, 36, 0.9) !important; border: 1.5px solid rgba(139, 110, 220, 0.45) !important; border-radius: 22px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important; color: var(--text);
+}
+body.relic-ui .composer-box { border-color: rgba(233, 185, 73, 0.65) !important; border-radius: 999px !important; }
+body.relic-ui #msgInput { color: var(--text); background: transparent; }
+body.relic-ui .send-btn { background: linear-gradient(135deg, #8b5cf6, #6d3fe0); border-radius: 999px; }
+body.relic-ui .side-left > .brand, body.relic-ui .side-left > .profile-box { display: none; }
+body.relic-ui .nav-item, body.relic-ui .me-card { background: #1d1837 !important; color: var(--text); border-radius: 16px; }
+body.relic-ui .nav-item.active, body.relic-ui .nav-item.on { background: linear-gradient(135deg, #8b5cf6, #6d3fe0) !important; color: #fff; box-shadow: 0 0 18px rgba(139, 92, 246, 0.55); }
+body.relic-ui .chat-header { min-height: 0; padding: 8px 18px; }
+body.relic-ui .chat-header .day-count, body.relic-ui .chat-header .phase-timer, body.relic-ui .chat-header .phase-corner { display: none !important; }
+body.relic-ui .tag { background: #292150; color: #d6ccff; }
+body.relic-ui .app { padding-top: calc(84px + env(safe-area-inset-top)); }
+/* the top bar */
+.relic-bar {
+  position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 30; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  background: rgba(13, 10, 30, 0.92); border: 1.5px solid rgba(139, 110, 220, 0.4); border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); color: #f3efff;
+}
+body.menu-open .relic-bar { display: none; }
+.rb-me { display: flex; align-items: center; gap: 10px; background: none; border: none; color: inherit; padding: 0; min-width: 0; text-align: left; }
+.rb-me .avatar { width: 44px; height: 44px; border: 2px solid #e9b949; }
+.rb-me-text { display: flex; flex-direction: column; min-width: 0; }
+.rb-me-text b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.rb-me-text small { color: #b9f5c8; font-size: 0.78rem; }
+.rb-tabs { display: flex; gap: 6px; margin: 0 auto; }
+.rb-tab { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid transparent; background: none; color: #d9d2f5; font-weight: 700; font-size: 0.95rem; }
+.rb-tab svg, .rb-pill svg, .rb-gear svg, .ri-head svg { width: 22px; height: 22px; flex-shrink: 0; }
+.rb-tab:hover { background: rgba(139, 92, 246, 0.18); }
+.rb-tab.on { background: linear-gradient(180deg, #7c4fe8, #4a2aa8); color: #fff; border-color: #e9b949; box-shadow: 0 0 18px rgba(139, 92, 246, 0.6); }
+.rb-dot { position: absolute; right: 8px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.rb-right { display: flex; align-items: center; gap: 10px; }
+.rb-pill { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 999px; background: #151129; border: 1.5px solid rgba(139, 110, 220, 0.45); color: #f3efff; font-weight: 700; font-size: 0.92rem; white-space: nowrap; }
+.rb-coins img { width: 28px; height: 28px; }
+.rb-coins { border-color: rgba(233, 185, 73, 0.6); }
+.rb-gear { width: 44px; height: 44px; border-radius: 50%; background: none; border: none; color: #d9d2f5; display: grid; place-items: center; }
+.rb-gear:hover { background: rgba(139, 92, 246, 0.18); }
+@media (max-width: 1100px) { .rb-tab span { display: none; } .rb-tab { padding: 0 13px; } .rb-me-text b { max-width: 90px; } }
+/* the day card */
+.relic-day { flex-shrink: 0; padding: 16px 12px; text-align: center; background: linear-gradient(180deg, #5b3b8f, #c8743f 130%) !important; overflow: hidden; }
+.relic-day.night { background: linear-gradient(180deg, #171040, #3a2a7a 140%) !important; }
+.rd-icon { font-size: 2rem; line-height: 1; }
+.rd-name { font-size: 1.5rem; font-weight: 800; margin-top: 4px; }
+.rd-time { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.04em; min-height: 1.4em; opacity: 0.95; }
+/* the items box */
+.ri-head { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.05rem; margin-bottom: 10px; color: #f5d27a; }
+.ri-head span { color: var(--text); }
+.ri-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; background: #1d1837; border: 1px solid #332a5c; margin-top: 6px; }
+.ri-pic { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; font-size: 1.5rem; }
+.ri-pic img { width: 100%; height: 100%; }
+.ri-text { display: flex; flex-direction: column; min-width: 0; }
+.ri-text small, .ri-empty { color: var(--text-2); font-size: 0.8rem; }
+.ri-empty { margin: 0; }
+body.mode-relics .scene::after { z-index: 5; mix-blend-mode: multiply; background: linear-gradient(180deg, rgba(92, 70, 170, 0.85), rgba(150, 110, 190, 0.6) 50%, rgba(60, 44, 120, 0.9)) !important; }
+body.mode-relics.night .scene::after { mix-blend-mode: normal; }

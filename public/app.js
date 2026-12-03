@@ -900,6 +900,7 @@ function renderAll(redrawMessages = true) {
   renderModOverview();
   renderThreadTabs();
   renderCardGame();
+  renderRelicUI();
   renderComposer();
   renderPanel();
   markSeen();
@@ -2186,7 +2187,7 @@ try {
 const filtersOn = () => myFilters && state?.display?.filters !== false;
 function renderRoleFx() {
   // The Trials has its own dark look: no role colours or decorations on top of it.
-  let raw = !state || amMod() || trialsMode() ? null : state.me.role || null;
+  let raw = !state || amMod() || trialsMode() || relicsMode() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
   document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'alien', 'alienspawn', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');
@@ -4936,3 +4937,121 @@ function exploreScene(x) {
     };
   }, true);
 }
+
+
+// ---------- Relics: its own look ----------
+// A top bar (Lobby, Abilities, Items, Shop, coins, players, settings), a day card on the left and an
+// Items box on the right. Only on computers and iPads; phones keep their button menu.
+const RELIC_SVG = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+  box: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>',
+  cart: '<path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>',
+  users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M16 5a3.300 3.300 0 0 1 0 6.400M18 14.800c2 .700 3.200 2.400 3.600 5.200"/>',
+  gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
+};
+const relicIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
+function renderRelicUI() {
+  const on = relicsMode() && !!state && !isPhone();
+  document.body.classList.toggle('relic-ui', on);
+  let bar = $('relicBar');
+  if (!on) {
+    bar?.remove();
+    $('relicDay')?.remove();
+    $('relicItems')?.remove();
+    return;
+  }
+  const r = state.me.relic;
+  const players = state.users.filter((u) => !u.moderator).length;
+  const sig = JSON.stringify([channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter()]);
+  if (!bar) {
+    bar = el('div', 'relic-bar');
+    bar.id = 'relicBar';
+    $('app').before(bar);
+  }
+  if (!$('relicDay')) {
+    const d = el('div', 'relic-day');
+    d.id = 'relicDay';
+    $('profileBox').after(d);
+  }
+  if (!$('relicItems')) {
+    const it = el('section', 'card relic-items');
+    it.id = 'relicItems';
+    $('sideRight').append(it);
+  }
+  if (bar.dataset.sig === sig) return;
+  bar.dataset.sig = sig;
+  // top bar
+  bar.innerHTML = '';
+  const who = el('button', 'rb-me');
+  who.type = 'button';
+  const roleName = amMod() ? 'Moderator' : state.me.role ? ROLE[state.me.role].label : 'No role yet';
+  const txt = el('span', 'rb-me-text');
+  txt.append(el('b', '', me), el('small', '', roleName));
+  who.append(avatar(me, ''), txt);
+  who.onclick = openMainMenu;
+  const tabs = el('div', 'rb-tabs');
+  const tab = (icon, label, active, go, badge) => {
+    const b = el('button', 'rb-tab' + (active ? ' on' : ''));
+    b.type = 'button';
+    b.innerHTML = relicIcon(icon);
+    b.append(el('span', '', label));
+    if (badge) b.append(el('i', 'rb-dot'));
+    b.onclick = go;
+    tabs.append(b);
+  };
+  tab('home', 'Lobby', channel === 'lobby', () => document.querySelector('.nav-item[data-channel="lobby"]').click());
+  tab('star', 'Abilities', false, () => {
+    if (state.me.relic?.night && !state.me.relic.dead && !state.me.action) return openRelicBox();
+    if (state.me.action) return toggleActionPop();
+    toast(state.me.abilityLog?.length ? 'Your results are in the box on the left.' : 'You have nothing to use right now.');
+  }, !!state.me.action && state.phase === 'night');
+  tab('box', 'Items', false, () => $('coinNav').onclick());
+  tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
+  const right = el('div', 'rb-right');
+  const coin = el('button', 'rb-pill rb-coins');
+  coin.type = 'button';
+  coin.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+  coin.append(el('span', '', r ? `${r.coins} Coin${r.coins === 1 ? '' : 's'}` : 'Coins'));
+  coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
+  const pl = el('div', 'rb-pill');
+  pl.innerHTML = relicIcon('users');
+  pl.append(el('span', '', `${players} Player${players === 1 ? '' : 's'}`));
+  const gear = el('button', 'rb-gear');
+  gear.type = 'button';
+  gear.innerHTML = relicIcon('gear');
+  gear.setAttribute('aria-label', 'Menu');
+  gear.onclick = openMainMenu;
+  right.append(coin, pl, gear);
+  bar.append(who, tabs, right);
+  // day card
+  const day = $('relicDay');
+  const night = state.phase === 'night';
+  day.className = 'relic-day' + (night ? ' night' : '');
+  day.innerHTML = `<div class="rd-icon">${night ? '🌙' : '☀️'}</div><div class="rd-name">${state.gameState === 'running' ? (night ? 'Night ' : 'Day ') + ((state.nightNumber || 0) + (night ? 0 : 1)) : 'Waiting'}</div><div class="rd-time" id="relicTime"></div>`;
+  // items box
+  const box = $('relicItems');
+  box.innerHTML = '';
+  const head = el('div', 'ri-head');
+  head.innerHTML = relicIcon('box');
+  head.append(el('span', '', 'Items'));
+  box.append(head);
+  const rows = [];
+  if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`]);
+  for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'cross' : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc, it.icon]);
+  if (!rows.length) box.append(el('p', 'ri-empty', amMod() ? 'Open Coins to see what everyone carries.' : r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.'));
+  for (const [img, name, sub, icon] of rows) {
+    const row = el('div', 'ri-row');
+    const pic = el('div', 'ri-pic');
+    if (img) pic.innerHTML = `<img src="img/relics/${img}.webp" alt="">`;
+    else pic.textContent = icon || '📦';
+    const t = el('div', 'ri-text');
+    t.append(el('b', '', name), el('small', '', sub));
+    row.append(pic, t);
+    box.append(row);
+  }
+}
+setInterval(() => {
+  const t = $('relicTime');
+  if (t) t.textContent = $('phaseTimerTime')?.textContent || '';
+}, 500);
