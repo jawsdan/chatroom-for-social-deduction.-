@@ -2687,3 +2687,25 @@ body.relic-ui .side-left > .relic-day.night { background: linear-gradient(180deg
 .rd-icon svg { width: 100%; display: block; }
 .rd-name { font-size: 1.9rem; font-weight: 800; margin-top: 2px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 .rd-time { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.03em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+/* Relics, right side: a tall Players panel with dividers, and the Items panel */
+body.relic-ui #playersCard, body.relic-ui #relicItems { padding: 20px 20px 14px; }
+body.relic-ui #playersCard .card-title { font-size: 1.3rem; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text); margin-bottom: 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(139, 110, 220, 0.3); }
+body.relic-ui #playersCard .card-title .count { background: none; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; }
+body.relic-ui #playersCard .card-title .count::before { content: '('; }
+body.relic-ui #playersCard .card-title .count::after { content: ')'; }
+body.relic-ui .players { gap: 0; }
+body.relic-ui .players li { padding: 9px 4px; border-radius: 0; border-bottom: 1px solid rgba(139, 110, 220, 0.2); font-size: 1.08rem; gap: 14px; }
+body.relic-ui .players li:last-child { border-bottom: none; }
+body.relic-ui .players li:hover { background: rgba(139, 92, 246, 0.1); }
+body.relic-ui .players li .avatar.sm { width: 42px; height: 42px; font-size: 1rem; }
+body.relic-ui .players li .pname { font-weight: 600; }
+body.relic-ui .players li .tag { background: none; color: #a79fd0; font-size: 0.9rem; font-weight: 600; text-transform: none; letter-spacing: 0; padding: 0 4px; }
+body.relic-ui .players li.me .tag, body.relic-ui .players li .tag.mod { background: #241d48; border: 1px solid #3a2f66; color: #efeaff; border-radius: 999px; padding: 4px 12px; text-transform: capitalize; }
+body.relic-ui .players li .role-tag { color: #7ee2a0; font-size: 0.85rem; }
+body.relic-ui #relicItems .ri-head { font-size: 1.3rem; margin-bottom: 12px; }
+body.relic-ui #relicItems .ri-head svg { width: 28px; height: 28px; }
+body.relic-ui .ri-row { padding: 10px; border-radius: 16px; background: rgba(13, 10, 30, 0.7); border: 1px solid rgba(139, 110, 220, 0.3); gap: 12px; }
+body.relic-ui .ri-pic { width: 52px; height: 52px; border-radius: 12px; background: #1d1837; }
+body.relic-ui .ri-text b { font-size: 1rem; }
+/* The game and moderator boxes keep their place but stay compact */
+body.relic-ui .side-right { gap: 14px; }
