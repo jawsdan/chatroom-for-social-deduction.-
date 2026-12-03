@@ -2724,7 +2724,11 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      b.append(el('span', '', it.icon), el('b', '', it.name));
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw' };
+      const ic = el('span', 'give-ico');
+      if (pics[it.id]) ic.innerHTML = `<img src="img/relics/${pics[it.id]}.webp" alt="">`;
+      else ic.textContent = it.icon;
+      b.append(ic, el('b', '', it.name));
       b.onclick = () => socket.emit('mod:giveItem', { to: name, item: it.id });
       list.append(b);
     }
