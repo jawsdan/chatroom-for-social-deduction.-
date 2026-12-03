@@ -16,6 +16,7 @@
   const vv = window.visualViewport;
   const isPhone = () => window.matchMedia('(max-width: 760px)').matches;
   let fullH = window.innerHeight;
+  let shortBy = 0;
   function fit() {
     const visible = vv ? vv.height : window.innerHeight;
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -33,7 +34,15 @@
         if (box) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
       }
     } else {
-      root.style.setProperty('--app-h', visible + 'px');
+      // iPad Home Screen app: the reported height can come out a status bar short, which left a
+      // white strip at the bottom. The body always spans the real screen, so measure the gap
+      // while the keyboard is closed and add it back.
+      if (!typing) {
+        const real = document.body.getBoundingClientRect().height;
+        const gap = real - visible;
+        shortBy = gap > 0 && gap < 80 ? gap : 0;
+      }
+      root.style.setProperty('--app-h', visible + shortBy + 'px');
       root.style.setProperty('--kb', '0px');
       root.classList.remove('kb-open');
     }
@@ -43,6 +52,8 @@
     if (window.scrollY && (isPhone() || !typing)) window.scrollTo(0, 0);
   }
   fit();
+  addEventListener('load', () => setTimeout(fit, 100));
+  addEventListener('pageshow', () => setTimeout(fit, 100));
   (vv || window).addEventListener('resize', fit);
   if (vv) vv.addEventListener('scroll', fit);
   document.addEventListener('focusin', () => setTimeout(fit, 50));
