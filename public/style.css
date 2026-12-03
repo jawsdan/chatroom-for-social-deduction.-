@@ -2550,3 +2550,15 @@ html.short-view body { bottom: auto; }
 html.short-view .scrim, html.short-view .modal, html.short-view .main-menu, html.short-view .char-select { height: var(--app-h); bottom: auto; }
 /* If a sliver is ever left over, it is dark like the rest of the screen, not white. */
 html { background: #0b0d1a; }
+/* iPad Home Screen app: newer iPadOS lays a soft, blurred band over the status bar, tinted with the
+   page's background colour (it was whitish). Keep the boxes below the status bar so the band covers
+   nothing, and give the page the colour of the scene so the band blends in instead of looking white. */
+@media (min-width: 761px) {
+  .app { padding-top: calc(12px + var(--fx-top, 0px) + env(safe-area-inset-top)); }
+  html, body { background: #b9ab82; }
+  html:has(body.night), body.night { background: #0d1124; }
+  html:has(body.mode-dk), body.mode-dk { background: #4f5160; }
+  html:has(body.mode-dk.night), body.mode-dk.night { background: #0c0e1c; }
+  html:has(body.mode-trials), body.mode-trials, body.mode-trials.night { background: #00080a; }
+  html:has(body.menu-open), body.menu-open { background: #12152f; }
+}
