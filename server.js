@@ -1239,7 +1239,7 @@ function relicExplore(name, loc) {
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
   }
-  if (L.paw && !pawSpawned && Math.random() < L.paw) {
+  if (L.paw && !pawSpawned && !userByName(k)?.bot && Math.random() < L.paw) {
     pawSpawned = true; // only one per match
     giveItem(k, 'paw');
     text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
