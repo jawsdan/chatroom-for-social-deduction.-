@@ -2621,7 +2621,7 @@ function buildRelicBox(card) {
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
-  card.append(el('p', 'hint', r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : 'Exploring replaces your ability tonight. If others pick the same place, you will see each other there. You find out what you got in the morning.'));
+  card.append(el('p', 'hint', r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
   const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
@@ -2637,7 +2637,7 @@ function buildRelicBox(card) {
     const [x, y, w, h] = SPOTS[L.id];
     const on = current === L;
     const locked = L.needsKey && !r.keys;
-    const off = (!!L.id && r.exhausted) || locked;
+    const off = (!!L.id && r.exhausted) || locked || (!!r.explore && !on);
     const b = el('button', 'relic-spot' + (on ? ' on' : '') + (off ? ' off' : ''));
     b.type = 'button';
     b.disabled = off;
@@ -2646,7 +2646,7 @@ function buildRelicBox(card) {
     const pic = el('span', 'relic-img');
     pic.style.cssText = `background-size:${(1536 / w) * 100}% ${(1024 / h) * 100}%;background-position:${(x / (1536 - w)) * 100}% ${(y / (1024 - h)) * 100}%`;
     b.append(pic);
-    const tag = on ? '✓ Tonight' : locked ? '🔒 Key needed' : off ? '😮‍💨 Too tired' : '';
+    const tag = on ? (L.id ? '✓ Explored' : '✓ Tonight') : r.explore ? '' : locked ? '🔒 Key needed' : off ? '😮‍💨 Too tired' : '';
     if (tag) b.append(el('span', 'relic-tag', tag));
     b.onmouseenter = () => say(L);
     b.onmouseleave = () => say(current);
@@ -4899,7 +4899,7 @@ function exploreScene(x) {
     scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), place, chest, item, text, hint, next);
     card.append(scene);
     let i = -1;
-    const notes = [x.others.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tonight.' : ''].filter(Boolean).join(' ');
+    const notes = [x.others.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tomorrow night.' : ''].filter(Boolean).join(' ');
     const end = () => {
       next.textContent = 'Back to the village';
       next.onclick = closeModal;

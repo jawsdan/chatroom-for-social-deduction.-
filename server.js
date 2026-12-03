@@ -967,58 +967,55 @@ function relicExplore(name, loc) {
   if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to explore right now.';
   if (phase !== 'night') return 'You can only explore at night.';
   if (isDeadKey(k)) return 'The dead stay where they are.';
-  if (!loc || loc === 'village') {
-    explore.delete(k);
-    return null;
-  }
-  if (!RELIC_LOCS[loc]) return 'Unknown place.';
+  if (explore.has(k)) return 'You have already been out tonight.';
+  if (!loc || loc === 'village') return null;
+  const L = RELIC_LOCS[loc];
+  if (!L) return 'Unknown place.';
   if (tiredTonight.has(k)) return 'You are exhausted from last night and must stay in the village tonight.';
-  if (RELIC_LOCS[loc].needsKey && !(relicKeys.get(k) > 0)) return `The ${RELIC_LOCS[loc].name} is locked. You need a key to get in.`;
+  if (L.needsKey && !(relicKeys.get(k) > 0)) return `The ${L.name} is locked. You need a key to get in.`;
   if (arrestedTonight === k) return 'You were arrested today and cannot leave the village tonight.';
-  // Exploring replaces your ability for the night.
+  // Exploring replaces your ability for the night. You go there, and search, right away.
   if (nightActions.has(k)) setNightAction(name, null);
+  if (L.needsKey) relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up getting in
+  const me = userByName(k)?.name || name;
+  const there = [...explore].filter(([o, l]) => o !== k && l === loc && !isDeadKey(o)).map(([o]) => o);
+  const others = there.map((o) => userByName(o)?.name || o);
   explore.set(k, loc);
+  let text;
+  const finds = [];
+  if (Math.random() < L.find) {
+    const n = L.coins[0] + Math.floor(Math.random() * (L.coins[1] - L.coins[0] + 1));
+    coins.set(k, (coins.get(k) || 0) + n);
+    finds.push({ type: 'coins', n });
+    text = `You explored the ${L.name} and found ${n} coin${n === 1 ? '' : 's'}.`;
+  } else text = `You explored the ${L.name} but found nothing.`;
+  if (L.key && Math.random() < L.key) {
+    relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
+    text += ' You also found a key to the Haunted manor! 🗝️';
+    finds.push({ type: 'key' });
+  }
+  if (L.cross && !hasCross(k) && Math.random() < L.cross) {
+    giveItem(k, 'cross');
+    text += ' You also found a cross! ✝️ The Demon cannot possess you while you carry it.';
+    finds.push({ type: 'cross' });
+  }
+  if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
+  if (L.tiring) {
+    tired.add(k);
+    text += ' You are exhausted and cannot explore tomorrow night.';
+  }
+  sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral', explore: { loc, name: L.name, finds, others, tired: !!L.tiring } });
+  // Those who were already there see the newcomer arrive.
+  for (const o of there) {
+    addAbilityResult(o, { kind: 'explore', text: `While you were at the ${L.name}, you saw ${me} arrive.`, tone: 'neutral' });
+    const ou = userByName(o);
+    if (ou) io.to(ou.id).emit('notice', `👀 You saw ${me} arrive at the ${L.name}.`);
+  }
   return null;
 }
-// Sunrise: what every explorer found, and who they saw there.
+// Sunrise: every third day the merchant comes by.
 function relicSunrise() {
   if (gameMode !== 'relics') return;
-  tired = new Set();
-  for (const [k, loc] of explore) {
-    if (isDeadKey(k)) continue;
-    const L = RELIC_LOCS[loc];
-    // The key is used up getting in.
-    if (L.needsKey) {
-      if (!(relicKeys.get(k) > 0)) continue;
-      relicKeys.set(k, relicKeys.get(k) - 1);
-    }
-    const others = [...explore].filter(([o, l]) => o !== k && l === loc).map(([o]) => userByName(o)?.name || o);
-    let text;
-    const finds = [];
-    if (Math.random() < L.find) {
-      const n = L.coins[0] + Math.floor(Math.random() * (L.coins[1] - L.coins[0] + 1));
-      coins.set(k, (coins.get(k) || 0) + n);
-      finds.push({ type: 'coins', n });
-      text = `You explored the ${L.name} and found ${n} coin${n === 1 ? '' : 's'}.`;
-    } else text = `You explored the ${L.name} but found nothing.`;
-    if (L.key && Math.random() < L.key) {
-      relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
-      text += ' You also found a key to the Haunted manor! 🗝️';
-      finds.push({ type: 'key' });
-    }
-    if (L.cross && !hasCross(k) && Math.random() < L.cross) {
-      giveItem(k, 'cross');
-      text += ' You also found a cross! ✝️ The Demon cannot possess you while you carry it.';
-      finds.push({ type: 'cross' });
-    }
-    if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
-    if (L.tiring) {
-      tired.add(k);
-      text += ' You are exhausted and cannot explore tonight.';
-    }
-    sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral', explore: { loc, name: L.name, finds, others, tired: !!L.tiring } });
-  }
-  // Every third day the merchant comes by.
   if (dayNumber() % 3 === 0) merchantArrive();
 }
 // The Stalker keeps following the same player until he picks someone else (or one of them dies).
@@ -2614,10 +2611,10 @@ io.on('connection', (socket) => {
   socket.on('night:choose', (target) => {
     const u = me();
     if (!u || isMod(socket)) return;
+    // Relics: whoever went exploring tonight has no time left for their ability.
+    if (gameMode === 'relics' && explore.has(key(u.name))) return socket.emit('notice', 'You went exploring tonight, so you cannot use your ability.');
     const err = setNightAction(u.name, target ? String(target) : null);
     if (err) return socket.emit('notice', err);
-    // Using your ability means staying in the village.
-    if (target) explore.delete(key(u.name));
     if (actionKindFor(u.name) === 'kill' && target) {
       for (const b of bots()) if (actionKindFor(b.name) === 'kill' && livingWolves().includes(key(b.name))) setNightAction(b.name, String(target));
     }
