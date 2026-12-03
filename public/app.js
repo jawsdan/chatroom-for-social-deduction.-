@@ -4881,7 +4881,7 @@ function exploreScene(x) {
       ? { img: f.n >= 6 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 6 ? 'A heavy purse!' : 'A few coins.' }
       : f.type === 'key'
         ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
-        : { img: 'cross', title: 'A cross', sub: 'The Demon cannot possess you while you carry it.' }
+        : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
   );
   for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
   openModal((card) => {

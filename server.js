@@ -102,6 +102,7 @@ let lovers = null; // { a, b, by } (keys)
 const cupidCanLink = (k) => roles.get(k) === 'cupid' && !lovers && gameState === 'running' && nightNumber <= 1 && !isDeadKey(k);
 // The Demon: demon key -> the player he is attached to. They look evil to anyone who investigates them.
 let possessed = new Map();
+let shunned = new Map(); // demon key -> the last night he is shunned (a cross burned him)
 let prophetUsed = new Set();
 // Day 1 is the first day; night N belongs to day N (it follows it).
 const dayNumber = () => (phase === 'day' ? nightNumber + 1 : nightNumber);
@@ -483,6 +484,7 @@ function wipeEverything(reason) {
   prophetRise = new Map();
   prophetUsed = new Set();
   possessed = new Map();
+  shunned = new Map();
   lovers = null;
   forged = null;
   stalking = new Map();
@@ -665,6 +667,7 @@ function setNightAction(actorName, targetName) {
     if (wolfPlan.result === 'explore') return 'The pack went exploring tonight. Nobody is killed.';
     if (!wolfPlan.result && livingWolves().length > 1) return 'The pack has to vote first: kill or explore.';
   }
+  if (kind === 'possess' && targetName && (shunned.get(k) || 0) >= nightNumber) return 'You are shunned: a cross burned you. You cannot possess anyone tonight.';
   if (kind === 'heal' && autoProtected.has(k)) {
     protectedNames.delete(autoProtected.get(k));
     autoProtected.delete(k);
@@ -801,6 +804,7 @@ function possessedNow() {
   const out = new Map();
   for (const [k, r] of roles) {
     if (r !== 'demon' || isDeadKey(k)) continue;
+    if ((shunned.get(k) || 0) >= nightNumber) continue; // shunned: he holds nobody
     const pick = arrestedTonight === k ? null : nightActions.get(k);
     const t = pick?.kind === 'possess' && pick.target ? key(pick.target) : possessed.get(k);
     // Relics: the Demon cannot possess someone who carries a cross.
@@ -861,11 +865,11 @@ function alienSunrise() {
 // ability. If one of the killers goes, nobody is killed that night. Coins are the most common find.
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
-  forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [1, 3], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [2, 4], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
-  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [3, 6], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [4, 8], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [6, 12], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -875,15 +879,15 @@ let tiredTonight = new Set(); // ...so they cannot explore tonight
 // ---- The merchant: every third day he sells 4-5 objects, or auctions one rare object ----
 // The real objects come later; until then he carries manor keys and a few curios that do nothing yet.
 const RELIC_ITEMS = {
-  key: { name: 'Manor key', icon: '🗝️', price: 10, desc: 'Opens the Haunted manor once.' },
-  cross: { name: 'Cross', icon: '✝️', price: 12, desc: 'The Demon cannot possess whoever carries it.' },
-  lantern: { name: 'Old lantern', icon: '🏮', price: 6, desc: 'Its use is not known yet.' },
-  charm: { name: 'Silver charm', icon: '🧿', price: 8, desc: 'Its use is not known yet.' },
-  dagger: { name: 'Rusty dagger', icon: '🗡️', price: 12, desc: 'Its use is not known yet.' },
-  vial: { name: 'Cloudy vial', icon: '🧪', price: 9, desc: 'Its use is not known yet.' },
-  map: { name: 'Torn map', icon: '🗺️', price: 7, desc: 'Its use is not known yet.' },
-  idol: { name: 'Strange idol', icon: '🗿', price: 15, rare: true, desc: 'A rare thing. Its use is not known yet.' },
-  crown: { name: 'Tarnished crown', icon: '👑', price: 18, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+  key: { name: 'Manor key', icon: '🗝️', price: 250, desc: 'Opens the Haunted manor once.' },
+  cross: { name: 'Cross', icon: '✝️', price: 300, desc: 'Protects you from the Demon once: it burns up when he tries to possess you, and he is shunned for two nights.' },
+  lantern: { name: 'Old lantern', icon: '🏮', price: 150, desc: 'Its use is not known yet.' },
+  charm: { name: 'Silver charm', icon: '🧿', price: 200, desc: 'Its use is not known yet.' },
+  dagger: { name: 'Rusty dagger', icon: '🗡️', price: 300, desc: 'Its use is not known yet.' },
+  vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
+  map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
+  idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+  crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
 function hasCross(k) {
   return gameMode === 'relics' && (inventory.get(k)?.cross || 0) > 0;
@@ -943,7 +947,7 @@ function merchantBid(k, amount) {
   if (isDeadKey(k)) return 'The dead cannot trade.';
   const n = Math.floor(Number(amount));
   const top = topBid();
-  const min = top ? top[1] + 1 : RELIC_ITEMS[merchant.item].price;
+  const min = top ? top[1] + 10 : RELIC_ITEMS[merchant.item].price;
   if (!Number.isFinite(n) || n < min) return `Bid at least ${min} coins.`;
   if ((coins.get(k) || 0) < n) return 'You do not have that many coins.';
   merchant.bids.set(k, n);
@@ -954,7 +958,7 @@ function merchantPublic() {
   const item = (id) => ({ id, ...RELIC_ITEMS[id] });
   if (merchant.kind === 'sale') return { kind: 'sale', items: merchant.items.map(item) };
   const top = topBid();
-  return { kind: 'auction', item: item(merchant.item), top: top ? top[1] : 0, min: top ? top[1] + 1 : RELIC_ITEMS[merchant.item].price };
+  return { kind: 'auction', item: item(merchant.item), top: top ? top[1] : 0, min: top ? top[1] + 10 : RELIC_ITEMS[merchant.item].price };
 }
 function relicReset() {
   merchant = null;
@@ -1026,7 +1030,7 @@ function relicExplore(name, loc) {
   }
   if (L.cross && !hasCross(k) && Math.random() < L.cross) {
     giveItem(k, 'cross');
-    text += ' You also found a cross! ✝️ The Demon cannot possess you while you carry it.';
+    text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
   }
   if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
@@ -1216,7 +1220,7 @@ function abilityResults(outcome, vig = []) {
     } else if (r === 'demon') {
       const held = possessedNow().get(k);
       const heldName = held ? userByName(held)?.name || held : null;
-      if (pick && hasCross(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but something holy drove you back.`, tone: 'neutral', target: pick }]);
+      if (pick && hasCross(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but their cross burned you. You are shunned: you cannot possess anyone tonight or tomorrow night.`, tone: 'neutral', target: pick }]);
       else if (pick && heldName) out.push([k, { kind: 'possess', text: `You possessed ${heldName}. As long as you hold them, they look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else if (heldName) out.push([k, { kind: 'possess', text: `You are still attached to ${heldName}. They look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else out.push([k, { kind: 'possess', text: 'You are not attached to anyone.', tone: 'neutral' }]);
@@ -1486,6 +1490,7 @@ function randomizeRoles(quiet = false) {
   prophetRise = new Map();
   prophetUsed = new Set();
   possessed = new Map();
+  shunned = new Map();
   lovers = null;
   forged = null;
   stalking = new Map();
@@ -2178,6 +2183,19 @@ function setPhaseServer(p) {
       if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
     }
     const results = abilityResults(outcome, vig);
+    // Relics: a cross burns up when the Demon tries to possess its carrier, and the Demon is shunned
+    // for the rest of this night and all of the next.
+    for (const [dk, r] of roles) {
+      const pick = nightActions.get(dk);
+      if (r !== 'demon' || isDeadKey(dk) || arrestedTonight === dk || pick?.kind !== 'possess' || !pick.target) continue;
+      const t = key(pick.target);
+      if (!hasCross(t) || isDeadKey(t)) continue;
+      const inv = inventory.get(t);
+      inv.cross--;
+      if (!inv.cross) delete inv.cross;
+      shunned.set(dk, nightNumber + 1);
+      addAbilityResult(t, { kind: 'cross', text: '✝️ Your cross burned to ash in the night. A demon tried to possess you, and it drove him off.', tone: 'good' });
+    }
     possessed = possessedNow();
     stalking = new Map([...roles.keys()].map((k) => [k, stalkNow(k)]).filter(([, t]) => t));
     // Give the sunrise animation a moment before the news.
