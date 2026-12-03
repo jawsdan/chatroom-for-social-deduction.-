@@ -1055,21 +1055,27 @@ function pawWish(name, wish, targetName) {
     const when = phase === 'night' ? 'tonight' : 'this coming night';
     (phase === 'night' ? pawGuard : pawShield).add(t);
     if (phase === 'night') protectedNames.add(t);
-    if (t !== k) text = `You wished for protection. ${tName} is safe from the killers ${when}.`;
-    else {
-      const doctor = [...roles.entries()].some(([d, r]) => r === 'doctor' && !isDeadKey(d) && arrestedTonight !== d && !inPrison(d));
-      if (doctor) {
-        (phase === 'night' ? pawSteal : pawStealNext).add(k);
-        text = `You wished for your own safety. The Doctor's protection is pulled to you ${when}: you are safe, and whoever the Doctor chose is not.`;
-      } else if (Math.random() < 0.5) {
-        prison.set(k, Math.max(prison.get(k) || 0, until(2)));
-        nightActions.delete(k);
-        text = `You wished for your own safety. You are locked inside a prison for your own safety: you are safe ${when}, but you cannot explore, trade or use your night ability for two days.`;
-      } else {
-        noExplore.set(k, Infinity);
-        text = `You wished for your own safety. Paranoia: you are safe ${when}, but you become so afraid of being attacked that you refuse to leave your house. You cannot explore for the remainder of the game.`;
-      }
+    // The price is paid by whoever is protected: you, or the player you chose.
+    const self = t === k;
+    const who = self ? 'You are' : `${tName} is`;
+    const head = self ? 'You wished for your own safety.' : `You wished for ${tName}'s safety.`;
+    let told;
+    const doctor = [...roles.entries()].some(([d, r]) => r === 'doctor' && !isDeadKey(d) && arrestedTonight !== d && !inPrison(d));
+    if (doctor) {
+      (phase === 'night' ? pawSteal : pawStealNext).add(t);
+      text = `${head} The Doctor's protection is pulled to ${self ? 'you' : tName} ${when}: ${self ? 'you are' : 'they are'} safe, and whoever the Doctor chose is not.`;
+      told = `🐒 ${me} used a Monkey's Paw to protect you. The Doctor's protection is pulled to you ${when}: you are safe, and whoever the Doctor chose is not.`;
+    } else if (Math.random() < 0.5) {
+      prison.set(t, Math.max(prison.get(t) || 0, until(2)));
+      nightActions.delete(t);
+      text = `${head} ${who} locked inside a prison for ${self ? 'your' : 'their'} own safety: safe ${when}, but ${self ? 'you' : 'they'} cannot explore, trade or use ${self ? 'your' : 'their'} night ability for two days.`;
+      told = `🐒 ${me} used a Monkey's Paw to protect you. You are locked inside a prison for your own safety: you are safe ${when}, but you cannot explore, trade or use your night ability for two days.`;
+    } else {
+      noExplore.set(t, Infinity);
+      text = `${head} Paranoia: ${self ? "you are" : tName + " is"} safe ${when}, but ${self ? 'you become' : 'they become'} so afraid of being attacked that ${self ? 'you refuse to leave your' : 'they refuse to leave their'} house. ${self ? 'You' : 'They'} cannot explore for the remainder of the game.`;
+      told = `🐒 ${me} used a Monkey's Paw to protect you. Paranoia: you are safe ${when}, but you become so afraid of being attacked that you refuse to leave your house. You cannot explore for the remainder of the game.`;
     }
+    if (!self) sendAbilityResult(t, { kind: 'paw', text: told, tone: 'neutral' });
   } else if (wish === 'force') {
     text = `You wished for ${phase === 'night' ? 'the sun to rise' : 'night to fall'}.`;
   } else if (wish === 'timer') {

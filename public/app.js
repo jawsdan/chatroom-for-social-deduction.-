@@ -5675,7 +5675,7 @@ const PAW_WISHES = {
     icon: '⚡', name: 'Wish for Power', desc: 'Bend life, safety and time.',
     opts: [
       { id: 'revive', name: 'Bring a player back to life', desc: 'A dead player lives again. You are bound to them: if they die, you die.', pick: 'dead' },
-      { id: 'protect', name: 'Protect a player', desc: 'Safe from the killers for one night. Picking yourself has a price: you take the Doctor\'s protection from whoever he chose, or, with no Doctor, end up in prison for two days or too afraid to ever explore again.', pick: 'self' },
+      { id: 'protect', name: 'Protect a player', desc: 'Safe from the killers for one night. You can pick yourself. Whoever is protected pays the price: they take the Doctor\'s protection from whoever he chose, or, with no Doctor, end up in prison for two days or too afraid to ever explore again.', pick: 'self' },
       { id: 'force', name: 'Force night or day', desc: 'The day or night ends right now.' },
       { id: 'timer', name: 'Add a timer', desc: 'The day or night ends in 60 seconds, for everyone.' },
     ],
