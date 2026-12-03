@@ -315,7 +315,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i] })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i] })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -661,7 +661,10 @@ function setNightAction(actorName, targetName) {
   if (!kind) return 'You have no night action.';
   if (phase !== 'night') return 'You can only choose at night.';
   if (mutedNames.has(k)) return 'You are muted and cannot act.';
-  if (arrestedTonight === k) return 'You were arrested today, so you cannot use your ability tonight.';
+  if (gameMode === 'relics' && kind === 'kill' && isWolfRole(roles.get(k)) && targetName) {
+    if (wolfPlan.result === 'explore') return 'The pack went exploring tonight. Nobody is killed.';
+    if (!wolfPlan.result && livingWolves().length > 1) return 'The pack has to vote first: kill or explore.';
+  }
   if (kind === 'heal' && autoProtected.has(k)) {
     protectedNames.delete(autoProtected.get(k));
     autoProtected.delete(k);
@@ -962,6 +965,32 @@ function relicReset() {
   tired = new Set();
   tiredTonight = new Set();
 }
+// Relics: the wolves decide together each night: stay and kill, or go exploring.
+// Every living wolf votes; when all have voted the majority wins (a tie means kill).
+let wolfPlan = { votes: new Map(), result: null };
+function wolfPlanVote(name, choice) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running' || phase !== 'night') return 'You can only vote at night.';
+  if (!isWolfRole(roles.get(k)) || isDeadKey(k)) return 'Only the pack votes on this.';
+  if (wolfPlan.result) return 'The pack has already decided tonight.';
+  if (choice !== 'kill' && choice !== 'explore') return 'Unknown choice.';
+  wolfPlan.votes.set(k, choice);
+  const pack = livingWolves();
+  if (pack.every((w) => wolfPlan.votes.has(w))) {
+    const ex = pack.filter((w) => wolfPlan.votes.get(w) === 'explore').length;
+    wolfPlan.result = ex > pack.length - ex ? 'explore' : 'kill';
+    for (const w of pack) {
+      const sock = [...users.entries()].find(([, u]) => key(u.name) === w && !u.bot)?.[0];
+      if (sock) io.to(sock).emit('notice', wolfPlan.result === 'explore' ? '🧭 The pack goes exploring tonight. Nobody is killed.' : '🗡️ The pack stays to kill tonight.');
+    }
+  }
+  return null;
+}
+function wolfPlanView(k) {
+  if (gameMode !== 'relics' || !isWolfRole(roles.get(k))) return null;
+  const pack = livingWolves();
+  return { my: wolfPlan.votes.get(k) || null, kill: pack.filter((w) => wolfPlan.votes.get(w) === 'kill').length, explore: pack.filter((w) => wolfPlan.votes.get(w) === 'explore').length, total: pack.length, result: wolfPlan.result };
+}
 function relicExplore(name, loc) {
   const k = key(name);
   if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to explore right now.';
@@ -974,6 +1003,7 @@ function relicExplore(name, loc) {
   if (tiredTonight.has(k)) return 'You are exhausted from last night and must stay in the village tonight.';
   if (L.needsKey && !(relicKeys.get(k) > 0)) return `The ${L.name} is locked. You need a key to get in.`;
   if (arrestedTonight === k) return 'You were arrested today and cannot leave the village tonight.';
+  if (isWolfRole(roles.get(k)) && wolfPlan.result !== 'explore') return wolfPlan.result ? 'The pack voted to stay and kill tonight.' : 'The pack has to vote first: kill or explore.';
   // Exploring replaces your ability for the night. You go there, and search, right away.
   if (nightActions.has(k)) setNightAction(name, null);
   if (L.needsKey) relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up getting in
@@ -2096,6 +2126,9 @@ function setPhaseServer(p) {
     protectedNames = new Set();
     merchantLeave();
     explore = new Map();
+    wolfPlan = { votes: new Map(), result: null };
+    // bot wolves always vote to kill
+    if (gameMode === 'relics') for (const bw of bots()) if (isWolfRole(roles.get(key(bw.name))) && !isDeadKey(key(bw.name))) wolfPlanVote(bw.name, 'kill');
     tiredTonight = tired;
     tired = new Set();
     // Relics: bots that are not killers go exploring now and then.
@@ -2723,6 +2756,14 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     const err = relicExplore(u.name, loc ? String(loc) : null);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  socket.on('relic:plan', (choice) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = wolfPlanVote(u.name, String(choice));
     if (err) return socket.emit('notice', err);
     broadcastState();
   });

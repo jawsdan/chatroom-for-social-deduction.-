@@ -336,6 +336,7 @@ socket.on('state', (s) => {
   document.body.classList.toggle('lobby-quiet', s.display?.background !== 'video' || s.mode === 'trials');
   document.body.dataset.channel = channel;
   renderAll(false);
+  relicPlanCheck();
   // Players who picked a character stand by the fire.
   window.setFireCharacters?.(
     s.users.map((u) => ({ name: u.name, character: u.character, mod: u.moderator, dead: u.muted || s.dead?.includes(key(u.name)) })),
@@ -5536,3 +5537,67 @@ function openRelicSheet() {
   });
   $('composer').addEventListener('submit', closePop);
 })();
+
+// ---------- Relics: "Choose an Action" at nightfall ----------
+// Everyone picks: stay in the village (and use your ability) or go exploring.
+// The wolves vote on it together: stay and kill, or all go exploring.
+let planShownNight = null;
+let planTimer = null;
+function relicPlanCheck() {
+  const r = state?.me?.relic;
+  const card = $('modalCard');
+  const open = !$('modal').classList.contains('hidden') && card.classList.contains('plan-box');
+  const ok = relicsMode() && r && r.night && !r.dead && !amMod() && state.gameState === 'running';
+  if (open) {
+    if (!ok) return closeModal();
+    if (r.plan?.result) {
+      // the pack has decided
+      closeModal();
+      if (r.plan.result === 'explore' && !r.explore && !r.exhausted) openRelicBox();
+      return;
+    }
+    return buildPlanBox(card);
+  }
+  if (!ok || planShownNight === state.nightNumber) return;
+  if (r.explore || state.me.arrestedTonight || (r.exhausted && !r.plan) || r.plan?.result) return void (planShownNight = state.nightNumber);
+  clearTimeout(planTimer);
+  // wait until no other pop-up is in the way
+  if (!$('modal').classList.contains('hidden')) return void (planTimer = setTimeout(relicPlanCheck, 800));
+  planShownNight = state.nightNumber;
+  openModal(buildPlanBox);
+}
+function buildPlanBox(card) {
+  const r = state.me.relic;
+  const plan = r.plan;
+  card.className = 'modal-card plan-box';
+  card.innerHTML = '';
+  const x = el('button', 'plan-x', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.onclick = closeModal;
+  const gem = el('div', 'plan-gem');
+  gem.append(el('span', '', '⚔️'));
+  card.append(gem, x, el('h2', '', 'Choose an Action'));
+  card.append(el('p', 'plan-sub', plan ? (plan.total > 1 ? 'The pack votes together: stay and kill, or go exploring?' : 'Stay and kill, or go exploring tonight?') : 'What would you like to do tonight?'));
+  const row = el('div', 'plan-row');
+  const tile = (cls, icon, name, desc, on, count, go) => {
+    const b = el('button', 'plan-tile ' + cls + (on ? ' on' : ''));
+    b.type = 'button';
+    b.append(el('span', 'plan-icon', icon), el('b', '', name), el('small', '', desc));
+    if (count != null) b.append(el('i', 'plan-count', count));
+    b.onclick = go;
+    row.append(b);
+  };
+  if (plan) {
+    const votes = (n) => (plan.total > 1 ? `${n} / ${plan.total}` : null);
+    tile('plan-red', '🗡️', 'Kill', 'Stay in the village and choose a victim.', plan.my === 'kill', votes(plan.kill), () => socket.emit('relic:plan', 'kill'));
+    tile('plan-purple', '🔍', 'Explore', 'The whole pack goes out. Nobody is killed.', plan.my === 'explore', votes(plan.explore), () => socket.emit('relic:plan', 'explore'));
+    card.append(row);
+    if (plan.total > 1) card.append(el('p', 'plan-note', plan.my ? 'Waiting for the rest of the pack. You can change your vote until everyone has voted. A tie means kill.' : 'Most votes win. A tie means kill.'));
+    if (r.exhausted) card.append(el('p', 'plan-note', '😮‍💨 You are exhausted: if the pack explores, you have to stay behind.'));
+  } else {
+    tile('plan-blue', '🏡', 'Stay', state.me.action ? 'Stay in the village and use your ability.' : 'Stay home in the village tonight.', false, null, closeModal);
+    tile('plan-purple', '🔍', 'Explore', 'Search a place for coins and items instead.', false, null, openRelicBox);
+    card.append(row);
+  }
+}
