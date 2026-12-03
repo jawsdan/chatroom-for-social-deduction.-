@@ -2901,3 +2901,12 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 .plan-tile.pic-stay { background-image: url(img/relics/plan-stay.webp); }
 .plan-tile.plan-pic:hover { box-shadow: 0 0 30px rgba(170, 130, 255, 0.85); }
 @media (max-width: 620px) { .plan-row { grid-template-columns: 1fr; gap: 12px; } .plan-tile.plan-red { aspect-ratio: auto; min-height: 120px; } }
+
+/* Relics: giving items away */
+.ri-row .ri-give { margin-left: auto; flex-shrink: 0; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #b79cff; background: linear-gradient(180deg, #6a3fd6, #3a2190); color: #fff; font-weight: 700; font-size: 0.85rem; }
+.ri-row .ri-give:hover { filter: brightness(1.15); }
+.ri-row { align-items: center; }
+.give-btn { flex-shrink: 0; }
+.give-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; }
+.give-row:hover { border-color: var(--accent); }
+.rs-give { display: block; width: 100%; min-height: 46px; margin: 4px 0 2px; border-radius: 14px; border: 1.5px solid #b79cff; background: linear-gradient(180deg, #6a3fd6, #3a2190); color: #fff; font-weight: 700; font-size: 1rem; }

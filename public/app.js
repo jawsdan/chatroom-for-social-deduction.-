@@ -956,7 +956,7 @@ function renderNav() {
   $('relicNav').classList.toggle('hidden', !(rm || (rl && rl.night && !rl.dead)));
   $('relicLabel').textContent = rm ? 'Explorers' : 'Explore';
   $('relicMeta').textContent = rm ? '' : rl?.exhausted ? '😮‍💨' : rl?.explore ? '✓' : '';
-  $('coinNav').classList.toggle('hidden', !rl);
+  $('coinNav').classList.add('hidden'); // coins and items have their own place (top bar and Items)
   if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}` + (rl.keys ? ` · 🗝️ ${rl.keys}` : '');
   $('merchantNav').classList.toggle('hidden', !state.merchant || !(rl || rm));
   refreshMerchantBox();
@@ -2520,31 +2520,59 @@ $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
-// Your pouch: coins, keys and the objects you own.
-$('coinNav').onclick = () => {
+// Your items: everything you carry, and a button to give one away.
+const usesText = (it) => (it.left?.length ? ` · ${it.left.map((n) => `${n} use${n === 1 ? '' : 's'} left`).join(', ')}` : '');
+function buildItemsBox(card) {
   const r = state.me.relic;
-  if (!r) return;
-  closeDrawers();
+  if (!r) return closeModal();
+  card.className = 'modal-card desk-box relic-box items-box';
+  card.innerHTML = '';
+  card.append(el('div', 'note-icon', '🎒'), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
+  const list = el('div', 'db-list');
+  const line = (id, icon, name, n, desc) => {
+    const row = el('div', 'db-row relic-row');
+    const t = el('span', 'db-name');
+    t.append(el('b', '', `${icon} ${name} ×${n}`));
+    if (desc) t.append(el('small', '', desc));
+    row.append(t);
+    if (!r.dead) row.append(btn('btn-ghost give-btn', '🎁 Give', () => openGiveBox(id, name)));
+    list.append(row);
+  };
+  if (r.keys) line('key', '🗝️', 'Manor key', r.keys, 'Opens the Haunted manor once.');
+  for (const it of r.items) line(it.id, it.icon, it.name, it.n, it.desc + usesText(it));
+  if (!list.children.length) list.append(el('p', 'hint', 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
+  card.append(list);
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-primary', 'Close', closeModal));
+  card.append(actions);
+}
+function openGiveBox(id, name) {
   openModal((card) => {
     card.classList.add('desk-box', 'relic-box');
-    card.append(el('div', 'note-icon', '🪙'), el('h2', '', 'Your pouch'), el('p', 'hint', 'Only you and the moderator can see this.'));
+    card.append(el('div', 'note-icon', '🎁'), el('h2', '', `Give away: ${name}`), el('p', 'hint', 'Pick who gets it. They get it exactly as it is: used-up uses do not come back. This cannot be undone.'));
     const list = el('div', 'db-list');
-    const line = (icon, name, right, desc) => {
-      const row = el('div', 'db-row relic-row');
-      const t = el('span', 'db-name');
-      t.append(el('b', '', `${icon} ${name}`));
-      if (desc) t.append(el('small', '', desc));
-      row.append(t, el('span', 'db-state', right));
-      list.append(row);
-    };
-    line('🪙', 'Coins', String(r.coins));
-    if (r.keys) line('🗝️', 'Manor key', '×' + r.keys, 'Opens the Haunted manor once.');
-    for (const it of r.items) line(it.icon, it.name, '×' + it.n, it.desc);
+    const people = state.users.filter((u) => !u.moderator && u.name !== me && !u.muted && !state.dead?.includes(key(u.name)));
+    for (const u of people) {
+      const b = el('button', 'db-row give-row');
+      b.type = 'button';
+      b.append(avatar(u.name, 'sm'), el('b', '', u.name));
+      b.onclick = () => {
+        socket.emit('relic:give', { item: id, to: u.name });
+        closeModal();
+      };
+      list.append(b);
+    }
+    if (!people.length) list.append(el('p', 'hint', 'There is nobody to give it to.'));
     card.append(list);
     const actions = el('div', 'actions');
-    actions.append(btn('btn-primary', 'Close', closeModal));
+    actions.append(btn('btn-ghost', 'Cancel', closeModal));
     card.append(actions);
   });
+}
+$('coinNav').onclick = () => {
+  if (!state.me.relic) return;
+  closeDrawers();
+  openModal(buildItemsBox);
 };
 $('merchantNav').onclick = () => {
   closeDrawers();
@@ -4178,7 +4206,7 @@ function renderPhoneDock() {
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
   if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
-  if (state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
+  if (false && state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
   if (state.merchant && state.me.relic) items.push({ id: 'merchant', icon: '🛒', label: 'Merchant', badge: '!', go: () => $('merchantNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
@@ -5117,10 +5145,10 @@ function renderRelicUI() {
   head.append(el('span', '', 'Items'));
   box.append(head);
   const rows = [];
-  if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`]);
-  for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'cross' : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc, it.icon]);
+  if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`, null, 'key']);
+  for (const it of r?.items || []) rows.push([it.id === 'cross' ? 'cross' : null, it.name, (it.n > 1 ? `×${it.n} · ` : '') + it.desc + usesText(it), it.icon, it.id]);
   if (!rows.length) box.append(el('p', 'ri-empty', amMod() ? 'Open Coins to see what everyone carries.' : r ? 'Nothing yet. Explore at night to find things.' : 'Items show up here during the game.'));
-  for (const [img, name, sub, icon] of rows) {
+  for (const [img, name, sub, icon, id] of rows) {
     const row = el('div', 'ri-row');
     const pic = el('div', 'ri-pic');
     if (img) pic.innerHTML = `<img src="img/relics/${img}.webp" alt="">`;
@@ -5128,6 +5156,11 @@ function renderRelicUI() {
     const t = el('div', 'ri-text');
     t.append(el('b', '', name), el('small', '', sub));
     row.append(pic, t);
+    if (!r.dead) {
+      const g = btn('ri-give', 'Give', () => openGiveBox(id, name));
+      g.title = 'Give this to another player';
+      row.append(g);
+    }
     box.append(row);
   }
 }
@@ -5264,7 +5297,7 @@ function renderRelicSheet() {
   const tiles = [];
   if (amMod()) tiles.push({ id: 'mod', pic: '🪙', name: 'Everyone', sub: 'Coins and items', desc: "See every player's coins, keys and items.", go: openRelicBox });
   if (r?.keys) tiles.push({ id: 'key', pic: 'img/relics/key.webp', name: 'Manor key', sub: '× ' + r.keys, desc: 'Opens the Haunted manor once. It is used up when you go in.' });
-  for (const it of r?.items || []) tiles.push({ id: it.id, pic: it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc });
+  for (const it of r?.items || []) tiles.push({ id: it.id, pic: it.id === 'cross' ? 'img/relics/cross.webp' : it.icon, name: it.name, sub: '× ' + it.n, desc: it.desc, uses: usesText(it) });
   if (!tiles.some((t) => t.id === relicSheetPick)) relicSheetPick = tiles[0]?.id || null;
   const sig = JSON.stringify([tiles.map((t) => [t.id, t.sub]), relicSheetPick]);
   if (sheet && !sheet.classList.contains('out') && sheet.dataset.sig === sig) return;
@@ -5316,7 +5349,8 @@ function renderRelicSheet() {
   row.append(plus);
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
-  sheet.append(el('p', 'rs-desc', cur ? cur.desc : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
+  if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
+  sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
   let sy = null;
   sheet.ontouchstart = (e) => (sy = e.touches[0].clientY);

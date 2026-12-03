@@ -316,7 +316,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i] })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -894,11 +894,45 @@ function hasCross(k) {
 }
 let merchant = null; // { kind: 'sale', items: [id], bought: Map(key -> Set(id)) } | { kind: 'auction', item, bids: Map(key -> amount) }
 let inventory = new Map(); // player key -> { itemId: count }
-function giveItem(k, id) {
+// Items with a limited number of uses (uses: n in RELIC_ITEMS) remember how many are left, per copy.
+// That number travels with the item when it is given away: it never resets.
+let itemUses = new Map(); // player key -> { itemId: [uses left for each copy] }
+function giveItem(k, id, left) {
   if (id === 'key') return relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
   const inv = inventory.get(k) || {};
   inv[id] = (inv[id] || 0) + 1;
   inventory.set(k, inv);
+  if (RELIC_ITEMS[id]?.uses) {
+    const u = itemUses.get(k) || {};
+    (u[id] = u[id] || []).push(left ?? RELIC_ITEMS[id].uses);
+    itemUses.set(k, u);
+  }
+}
+// One player hands one of their items (or a manor key) to another.
+function relicGive(fromName, id, toName) {
+  const k = key(fromName);
+  const t = key(toName || '');
+  if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to give right now.';
+  if (isDeadKey(k)) return 'The dead cannot give anything away.';
+  const to = userByName(t);
+  if (!to || t === k || to.id === moderatorId || !roles.has(t)) return 'Pick another player.';
+  if (isDeadKey(t)) return 'That player is dead.';
+  let left;
+  if (id === 'key') {
+    if (!(relicKeys.get(k) > 0)) return 'You have no key.';
+    relicKeys.set(k, relicKeys.get(k) - 1);
+  } else {
+    const inv = inventory.get(k);
+    if (!RELIC_ITEMS[id] || !(inv?.[id] > 0)) return 'You do not have that item.';
+    inv[id]--;
+    if (!inv[id]) delete inv[id];
+    left = itemUses.get(k)?.[id]?.shift(); // the most used copy goes first
+  }
+  giveItem(t, id, left);
+  const name = RELIC_ITEMS[id].name;
+  const me = userByName(k)?.name || fromName;
+  if (!to.bot) io.to(to.id).emit('notice', `🎁 ${me} gave you: ${name}.`);
+  return null;
 }
 function merchantArrive() {
   const ids = Object.keys(RELIC_ITEMS);
@@ -963,6 +997,7 @@ function merchantPublic() {
 function relicReset() {
   merchant = null;
   inventory = new Map();
+  itemUses = new Map();
   explore = new Map();
   coins = new Map();
   relicKeys = new Map();
@@ -2775,6 +2810,15 @@ io.on('connection', (socket) => {
     if (!u || isMod(socket)) return;
     const err = relicExplore(u.name, loc ? String(loc) : null);
     if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  socket.on('relic:give', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = relicGive(u.name, String(d?.item || ''), String(d?.to || ''));
+    if (err) return socket.emit('notice', err);
+    socket.emit('notice', `🎁 You gave it to ${userByName(key(String(d.to)))?.name || d.to}.`);
     broadcastState();
   });
 
