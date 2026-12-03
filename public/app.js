@@ -3833,7 +3833,7 @@ socket.on('ability:result', (e) => {
       card.append(art);
       card.append(el('div', 'role-kicker', `Night ${e.night} · your ability result`));
       card.append(el('h2', 'ability-text ' + (e.tone || ''), e.text));
-      card.append(el('p', 'hint', 'Saved in the Ability results box on the left.'));
+      card.append(el('p', 'hint', relicsMode() && !isPhone() ? 'Saved under Abilities at the top.' : 'Saved in the Ability results box on the left.'));
       const actions = el('div', 'actions');
       actions.append(btn('btn-primary', 'Close', closeModal));
       card.append(actions);
@@ -4970,6 +4970,12 @@ function renderRelicUI() {
   if (on && $('abilityBox').parentElement === $('profileBox')) document.querySelector('.side-left .nav').after($('abilityBox'));
   else if (!on && document.body.classList.contains('relic-ui-was')) placeAbilityBox();
   document.body.classList.toggle('relic-ui-was', on);
+  // a player's ability results live in the same drop-down; the moderator's list stays on the left
+  const sb = $('sideBox');
+  const inDrop = on && !amMod();
+  if (inDrop && sb.parentElement !== $('abilityBox')) $('abilityBox').append(sb);
+  else if (!inDrop && sb.parentElement !== $('sideLeft')) $('sideLeft').append(sb);
+  $('abilityBox').classList.toggle('has-results', inDrop && !sb.classList.contains('hidden'));
   if (!on) {
     bar?.remove();
     $('relicDay')?.remove();
@@ -4981,7 +4987,7 @@ function renderRelicUI() {
   }
   const r = state.me.relic;
   const players = state.users.filter((u) => !u.moderator).length;
-  const sig = JSON.stringify([state.wipe, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter(), modUnread + wolfUnread, $('wolfNav').classList.contains('hidden'), $('abilityBox').classList.contains('hidden')]);
+  const sig = JSON.stringify([state.wipe, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, !!state.me.action, myCharacter(), modUnread + wolfUnread, $('wolfNav').classList.contains('hidden'), $('abilityBox').classList.contains('hidden'), $('sideBox').classList.contains('hidden')]);
   if (!bar) {
     bar = el('div', 'relic-bar');
     bar.id = 'relicBar';
@@ -5026,7 +5032,7 @@ function renderRelicUI() {
   tab('home', 'Lobby', channel === 'lobby', () => document.querySelector('.nav-item[data-channel="lobby"]').click());
   tab('star', 'Abilities', document.body.classList.contains('relic-abil'), (e) => {
     e.stopPropagation();
-    if ($('abilityBox').classList.contains('hidden')) return toast('You have nothing to use right now.');
+    if ($('abilityBox').classList.contains('hidden') && !$('abilityBox').classList.contains('has-results')) return toast('You have nothing to use right now.');
     document.body.classList.toggle('relic-abil');
     bar.dataset.sig = '';
     renderRelicUI();
