@@ -2891,3 +2891,13 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 .plan-note { margin: 16px 0 0; font-size: 0.88rem; color: #c6bdea; }
 @media (max-width: 520px) { .plan-tile { min-height: 150px; } .plan-tile b { font-size: 1.15rem; } .plan-tile small { font-size: 0.8rem; } .modal-card.plan-box { padding: 42px 16px 18px; } }
 .modal-card.plan-box .plan-sub { margin: 0 0 22px !important; } .modal-card.plan-box .plan-row { margin-top: 22px; }
+
+/* The pop-up tiles are painted pictures (the words are part of the picture) */
+.modal-card.plan-box { width: min(880px, 96vw); }
+.plan-tile { min-height: 0; aspect-ratio: 1000 / 614; }
+.plan-tile.plan-pic { padding: 0; background-size: cover; background-position: center; border-color: #b79cff; box-shadow: 0 0 20px rgba(139, 92, 246, 0.5); }
+.plan-tile.plan-pic > :is(.plan-icon, b, small) { display: none; }
+.plan-tile.pic-explore { background-image: url(img/relics/plan-explore.webp); }
+.plan-tile.pic-stay { background-image: url(img/relics/plan-stay.webp); }
+.plan-tile.plan-pic:hover { box-shadow: 0 0 30px rgba(170, 130, 255, 0.85); }
+@media (max-width: 620px) { .plan-row { grid-template-columns: 1fr; gap: 12px; } .plan-tile.plan-red { aspect-ratio: auto; min-height: 120px; } }

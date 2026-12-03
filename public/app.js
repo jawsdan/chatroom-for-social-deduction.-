@@ -5584,6 +5584,7 @@ function buildPlanBox(card) {
     const b = el('button', 'plan-tile ' + cls + (on ? ' on' : ''));
     b.type = 'button';
     b.append(el('span', 'plan-icon', icon), el('b', '', name), el('small', '', desc));
+    if (/plan-pic/.test(cls)) b.setAttribute('aria-label', name + '. ' + desc);
     if (count != null) b.append(el('i', 'plan-count', count));
     b.onclick = go;
     row.append(b);
@@ -5591,13 +5592,13 @@ function buildPlanBox(card) {
   if (plan) {
     const votes = (n) => (plan.total > 1 ? `${n} / ${plan.total}` : null);
     tile('plan-red', '🗡️', 'Kill', 'Stay in the village and choose a victim.', plan.my === 'kill', votes(plan.kill), () => socket.emit('relic:plan', 'kill'));
-    tile('plan-purple', '🔍', 'Explore', 'The whole pack goes out. Nobody is killed.', plan.my === 'explore', votes(plan.explore), () => socket.emit('relic:plan', 'explore'));
+    tile('plan-purple plan-pic pic-explore', '🔍', 'Explore', 'The whole pack goes out. Nobody is killed.', plan.my === 'explore', votes(plan.explore), () => socket.emit('relic:plan', 'explore'));
     card.append(row);
     if (plan.total > 1) card.append(el('p', 'plan-note', plan.my ? 'Waiting for the rest of the pack. You can change your vote until everyone has voted. A tie means kill.' : 'Most votes win. A tie means kill.'));
     if (r.exhausted) card.append(el('p', 'plan-note', '😮‍💨 You are exhausted: if the pack explores, you have to stay behind.'));
   } else {
-    tile('plan-blue', '🏡', 'Stay', state.me.action ? 'Stay in the village and use your ability.' : 'Stay home in the village tonight.', false, null, closeModal);
-    tile('plan-purple', '🔍', 'Explore', 'Search a place for coins and items instead.', false, null, openRelicBox);
+    tile('plan-blue plan-pic pic-stay', '🏡', 'Stay', state.me.action ? 'Stay in the village and use your ability.' : 'Stay home in the village tonight.', false, null, closeModal);
+    tile('plan-purple plan-pic pic-explore', '🔍', 'Explore', 'Search a place for coins and items instead.', false, null, openRelicBox);
     card.append(row);
   }
 }
