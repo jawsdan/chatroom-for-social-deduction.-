@@ -5764,3 +5764,40 @@ setInterval(() => {
   const sec = Math.max(0, Math.ceil((a.at - (Date.now() + clockOffset)) / 1000));
   pill.textContent = `⏳ ${a.to === 'night' ? 'Night falls' : 'The sun rises'} in ${sec}s`;
 }, 250);
+
+// ---------- The Monkey's Paw shows as its picture everywhere, instead of a monkey emoji ----------
+(() => {
+  const MARK = '🐒';
+  const swap = (node) => {
+    const p = node.parentElement;
+    if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
+    const parts = node.nodeValue.split(MARK);
+    if (parts.length < 2) return;
+    const frag = document.createDocumentFragment();
+    parts.forEach((t, i) => {
+      if (i) {
+        const img = document.createElement('img');
+        img.className = 'paw-ico';
+        img.src = 'img/relics/paw.webp';
+        img.alt = "Monkey's Paw";
+        frag.append(img);
+      }
+      if (t) frag.append(document.createTextNode(t));
+    });
+    node.replaceWith(frag);
+  };
+  const scan = (root) => {
+    if (root.nodeType === 3) return root.nodeValue.includes(MARK) && swap(root);
+    if (root.nodeType !== 1 || !root.textContent.includes(MARK)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const hits = [];
+    while (w.nextNode()) if (w.currentNode.nodeValue.includes(MARK)) hits.push(w.currentNode);
+    hits.forEach(swap);
+  };
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') scan(m.target);
+      else m.addedNodes.forEach(scan);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
