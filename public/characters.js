@@ -128,8 +128,8 @@ window.CHARACTERS = [
     id: 'mishka',
     name: 'Mishka',
     desc: 'A fluffy tuxedo cat who never stops dancing.',
-    img: 'img/characters/mishka.webp',
-    still: 'img/characters/mishka-still.png',
+    img: 'img/characters/mishka.webp?v=2',
+    still: 'img/characters/mishka-still.png?v=2',
     height: 118,
     // Front right, past the Gunslinger.
     spot: { day: { x: 715, y: 512 }, night: { x: 715, y: 520 } },
