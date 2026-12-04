@@ -3509,9 +3509,8 @@ function renderMainMenu() {
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
     page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
-    const charIcon = el('img');
-    charIcon.src = 'img/masks.webp?v=1';
-    charIcon.alt = '';
+    // The masks are painted on the icon box by the stylesheet, so a redraw cannot make them blink.
+    const charIcon = '';
     const charTab = menuTab(charIcon, 'Choose character', trialsMode() ? 'The Trials has no characters' : c ? c.name : 'Random villager', openCharSelect, 'mt-char');
     charTab.disabled = trialsMode();
     page.append(charTab);

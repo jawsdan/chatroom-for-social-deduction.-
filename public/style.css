@@ -3164,3 +3164,6 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 /* The menu logo is a fixed-shape block with the picture painted on it: its space is always there. */
 .mm-logo-pic { background: url(img/logo.webp?v=1) center / contain no-repeat; aspect-ratio: 1065 / 450; height: auto; contain: layout paint; }
 #mainMenu .mm-tagline { min-height: 1.3em; white-space: nowrap; }
+/* Choose character: the masks are a painted background, and one hidden copy keeps the picture ready at all times. */
+#mainMenu .mm-tab.mt-char .mm-tab-icon { background: rgba(18, 13, 36, 0.75) url(img/masks.webp?v=1) center / 84% no-repeat !important; }
+#mainMenu::after { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; background: url(img/masks.webp?v=1) center / contain no-repeat; }
