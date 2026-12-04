@@ -1820,6 +1820,216 @@ function buildRoleSetup(box) {
   box.append(sum);
 }
 
+// ---------- Game setup (menu → Game settings → Game setup): roles, rules, advanced ----------
+let setupTab = 'roles';
+function buildGameSetup(page) {
+  const cfg = state.modView?.roleConfig;
+  if (!cfg) return;
+  page.classList.add('gs');
+  const players = state.users.filter((u) => !u.moderator).length;
+  const set = (patch) => socket.emit('roles:config', { ...cfg, ...patch });
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+  // --- top bar ---
+  const head = el('div', 'gs-head');
+  const backB = el('button', 'gs-back');
+  backB.type = 'button';
+  backB.setAttribute('aria-label', 'Back');
+  backB.innerHTML = svg('<path d="M15 5l-7 7 7 7"/>');
+  backB.onclick = () => menuGo('settings');
+  const title = el('div', 'gs-title');
+  title.append(el('h2', '', 'Game Setup'), el('p', '', 'Customize roles, rules and the flow of the game.'));
+  const pl = el('button', 'gs-pill');
+  pl.type = 'button';
+  pl.innerHTML = svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.700 6 6"/><circle cx="17.500" cy="9" r="2.400"/><path d="M17 14.200c2.400.3 4 2.400 4 5"/>');
+  pl.append(el('span', '', `${players} Player${players === 1 ? '' : 's'}`));
+  pl.onclick = () => menuGo('players');
+  const reset = el('button', 'gs-pill gs-reset');
+  reset.type = 'button';
+  reset.innerHTML = svg('<path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M4 4v5h5"/>');
+  reset.append(el('span', '', 'Reset'));
+  reset.onclick = () => {
+    socket.emit('roles:config', { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true });
+    socket.emit('detective:mode', 'auto');
+    randomizeOnStart = true;
+    toast('Game setup is back to the standard settings.');
+  };
+  head.append(backB, el('span', 'gs-ico'), title, pl, reset);
+
+  // --- left: jump to a part of the page ---
+  const nav = el('div', 'gs-nav');
+  const main = el('div', 'gs-main');
+  const parts = {};
+  for (const [id, name, sub] of [['roles', 'Roles', 'Choose which roles are in the game'], ['rules', 'Rules', 'Difficulty and how results are given'], ['advanced', 'Advanced', 'How the roles are handed out']]) {
+    const b = el('button', 'gs-nav-item gn-' + id + (setupTab === id ? ' on' : ''));
+    b.type = 'button';
+    const t = el('span', 'gs-nav-text');
+    t.append(el('b', '', name), el('small', '', sub));
+    b.append(el('span', 'gs-nav-ico'), t, el('span', 'gs-nav-arrow', '›'));
+    b.onclick = () => {
+      setupTab = id;
+      for (const x of nav.children) x.classList.toggle('on', x === b);
+      parts[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    nav.append(b);
+  }
+
+  // --- roles ---
+  const tile = (parent, icons, label, value, minus, plus, note) => {
+    const t = el('div', 'gs-role' + (value ? '' : ' off'));
+    const ic = el('span', 'gs-role-ico');
+    for (const i of [].concat(icons)) ic.append(roleIcon(i));
+    t.append(ic, el('b', 'gs-role-name', label));
+    if (typeof value === 'object') {
+      t.classList.add('gs-wide');
+      t.classList.remove('off');
+      t.append(value);
+    } else {
+      const st = el('div', 'gs-step' + (!minus && !plus ? ' fixed' : ''));
+      const m = el('button', 'gs-btn', '−');
+      m.type = 'button';
+      m.disabled = !minus;
+      m.setAttribute('aria-label', `Fewer ${label}`);
+      if (minus) m.onclick = minus;
+      const p = el('button', 'gs-btn', '+');
+      p.type = 'button';
+      p.disabled = !plus;
+      p.setAttribute('aria-label', `More ${label}`);
+      if (plus) p.onclick = plus;
+      st.append(m, el('b', 'gs-n', String(value)), p);
+      t.append(st);
+    }
+    if (note) t.append(el('small', 'gs-role-note', note));
+    parent.grid.append(t);
+    if (value && typeof value !== 'object') parent.count++;
+  };
+  const stepper = (parent, icon, label, field, max = 20, note) => tile(parent, icon, label, cfg[field], cfg[field] > 0 ? () => set({ [field]: cfg[field] - 1 }) : null, cfg[field] < max ? () => set({ [field]: cfg[field] + 1 }) : null, note);
+  const teams = el('div', 'gs-teams');
+  const team = (cls, icon, name, sub) => {
+    const box = el('div', 'gs-team ' + cls);
+    const h = el('div', 'gs-team-head');
+    const t = el('div', 'gs-team-text');
+    t.append(el('b', '', name), el('small', '', sub));
+    const n = el('span', 'gs-team-n');
+    h.append(el('span', 'gs-team-ico', icon), t, n);
+    const grid = el('div', 'gs-grid');
+    box.append(h, grid);
+    teams.append(box);
+    const o = { grid, count: 0, done: () => (n.textContent = `${o.count} role${o.count === 1 ? '' : 's'}`) };
+    return o;
+  };
+  let special, good, bad;
+  if (dkMode()) {
+    good = team('good', '🛡️', 'Good Team', 'Gotham and its protectors');
+    stepper(good, 'doctor', 'Thomas Wayne', 'doctor');
+    stepper(good, 'detective', 'The Batman', 'detective');
+    stepper(good, 'officer', 'Commissioner Gordon', 'officer');
+    special = dkSpecial(cfg);
+    tile(good, 'civilian', 'Citizens', Math.max(players - special, 0), null, null, 'everyone else');
+    bad = team('bad', '🃏', 'Bad Team – Villains', 'Bring Gotham down');
+    tile(bad, 'dkjoker', 'The Joker', 1, null, null, 'always one');
+    for (const r of ['harley', 'ivy', 'clayface']) {
+      const on = cfg[r] ? 1 : 0;
+      tile(bad, r, ROLE[r].label, on, on ? () => set({ [r]: false }) : null, on ? null : () => set({ [r]: true }));
+    }
+  } else if (trialsMode()) {
+    special = specialCount(cfg, false);
+    good = team('good', '🛡️', 'Good Team', 'The village');
+    stepper(good, 'doctor', 'Priests', 'doctor');
+    tile(good, 'civilian', 'Villagers', Math.max(players - special, 0), null, null, 'everyone else');
+    bad = team('bad', '🧙', 'Bad Team – Evil', 'Bring the village down');
+    stepper(bad, 'werewolf', 'Witches', 'werewolf');
+    stepper(bad, 'demon', 'Demons', 'demon');
+  } else {
+    const fam = familyOn(cfg, players);
+    special = specialCount(cfg, fam);
+    good = team('good', '🛡️', 'Good Team', 'Village and other allies');
+    stepper(good, 'doctor', 'Doctors', 'doctor');
+    stepper(good, 'detective', 'Detectives', 'detective');
+    stepper(good, 'officer', 'Officers', 'officer');
+    stepper(good, 'prostitute', 'Prostitutes', 'prostitute');
+    stepper(good, 'prophet', 'Prophets', 'prophet');
+    stepper(good, 'cupid', 'Cupids', 'cupid');
+    const sel = el('select', 'gs-select');
+    sel.setAttribute('aria-label', 'Family');
+    for (const [v, t] of [['auto', 'Auto 20+'], ['on', 'On'], ['off', 'Off']]) {
+      const o = el('option', '', t);
+      o.value = v;
+      o.selected = cfg.family === v;
+      sel.append(o);
+    }
+    sel.onchange = () => set({ family: sel.value });
+    tile(good, ['mother', 'father', 'son'], 'Family', sel, null, null, fam ? 'in this game' : 'not in this game');
+    tile(good, 'civilian', 'Civilians', Math.max(players - special, 0), null, null, 'everyone else');
+    bad = team('bad', '🐺', 'Bad Team – Killers', 'Eliminate the village');
+    stepper(bad, cfg.werewolf === 1 ? 'serialkiller' : 'werewolf', cfg.werewolf === 1 ? 'Serial Killer' : 'Werewolves', 'werewolf', 20, cfg.werewolf === 1 ? 'a lone wolf plays as this' : '');
+    stepper(bad, 'demon', 'Demons', 'demon');
+    stepper(bad, 'crookedcop', 'Crooked Cops', 'crookedcop');
+    stepper(bad, 'stalker', 'Stalkers', 'stalker');
+    stepper(bad, 'alien', 'Alien', 'alien');
+  }
+  good.done();
+  bad.done();
+  parts.roles = teams;
+  const warn = special > players;
+  const sum = el('div', 'gs-sum' + (warn ? ' warn' : ''));
+  sum.append(el('span', 'gs-sum-i', warn ? '!' : '✓'), el('b', '', warn ? `${special} special roles, but only ${players} player${players === 1 ? '' : 's'}.` : `${special} special role${special === 1 ? '' : 's'} for ${players} player${players === 1 ? '' : 's'}.`), el('span', '', warn ? 'Remove some roles or add more players to avoid issues.' : 'Everyone else is a civilian.'));
+
+  // --- rules and advanced ---
+  const panel = (id, cls, name, sub) => {
+    const box = el('div', 'gs-panel ' + cls);
+    const h = el('div', 'gs-panel-head');
+    const t = el('div', 'gs-team-text');
+    t.append(el('b', '', name), el('small', '', sub));
+    h.append(el('span', 'gs-panel-ico'), t);
+    const grid = el('div', 'gs-rules');
+    box.append(h, grid);
+    parts[id] = box;
+    return { box, grid };
+  };
+  const rule = (parent, icon, name, note, control) => {
+    const r = el('div', 'gs-rule');
+    const t = el('div', 'gs-rule-text');
+    t.append(el('b', '', name));
+    if (note) t.append(el('small', '', note));
+    r.append(el('span', 'gs-rule-ico', icon), t, control);
+    parent.grid.append(r);
+  };
+  const segOf = (opts, cur, pick) => {
+    const sg = el('div', 'gs-seg');
+    for (const [v, t] of opts) {
+      const b = el('button', cur === v ? 'on' : '', t);
+      b.type = 'button';
+      b.onclick = () => pick(v);
+      sg.append(b);
+    }
+    return sg;
+  };
+  const rules = panel('rules', 'gp-rules', 'Game Rules', 'Core settings that control how the game works.');
+  rule(rules, '📊', 'Difficulty', cfg.difficulty === 'hard' ? 'Nothing about roles is shown on death' : 'Deaths and role changes are announced', segOf([['normal', 'Normal'], ['hard', 'Hard']], cfg.difficulty, (v) => set({ difficulty: v })));
+  if (!dkMode() && !trialsMode()) {
+    const sw = el('button', 'gs-switch' + (cfg.interrogate ? ' on' : ''));
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(!!cfg.interrogate));
+    sw.setAttribute('aria-label', 'Batman can interrogate');
+    sw.onclick = () => set({ interrogate: !cfg.interrogate });
+    rule(rules, '🦇', 'Batman can interrogate', 'Only with 4+ wolves', sw);
+    const mode = state.modView.detectiveMode;
+    rule(rules, '🔍', 'Detective results', mode === 'auto' ? 'Shown at sunrise' : 'You answer by hand', segOf([['auto', 'Automatic'], ['manual', 'Manual']], mode, (m) => socket.emit('detective:mode', m)));
+  }
+  const adv = panel('advanced', 'gp-adv', 'Advanced', 'Special options for how the game starts.');
+  rule(adv, '🎲', 'Handing out roles', randomizeOnStart ? 'Random roles when the game starts' : 'You give each player a role yourself', segOf([[true, 'Random'], [false, 'By hand']], randomizeOnStart, (v) => {
+    randomizeOnStart = v;
+    renderMainMenu();
+  }));
+
+  main.append(teams, sum, rules.box, adv.box);
+  const body = el('div', 'gs-body');
+  body.append(nav, main);
+  page.append(head, body);
+}
+
 function renderPanel() {
   renderPhaseDisplay();
   renderActionCard();
@@ -3653,6 +3863,7 @@ function renderMainMenu() {
   menu.dataset.sig = sig;
   const card = $('mmCard');
   card.classList.toggle('mm-home', menuPage === 'home');
+  card.classList.toggle('mm-setup', menuPage === 'roles');
 
   // Title. The logo block is built once and never taken off the page while the menu is redrawn,
   // so it cannot blink away and make everything under it jump.
@@ -3876,20 +4087,7 @@ function renderMainMenu() {
       page.append(row, el('p', 'mm-note', 'Bots are fake players for testing. They get roles and vote.'));
     }
   } else if (menuPage === 'roles') {
-    back('Game setup');
-    const lab = el('label', 'start-check');
-    const cb = el('input');
-    cb.type = 'checkbox';
-    cb.checked = randomizeOnStart;
-    cb.onchange = () => {
-      randomizeOnStart = cb.checked;
-      renderMainMenu();
-    };
-    lab.append(cb, document.createTextNode(' Hand out random roles when the game starts (untick to give them yourself)'));
-    page.append(lab);
-    const box = el('div', 'mm-roles');
-    buildRoleSetup(box);
-    page.append(box);
+    buildGameSetup(page);
   } else if (menuPage === 'mod') {
     back('Moderator');
     page.append(el('p', 'mm-note', '⭐ You run the game. You can also change this during the game from the side panel.'));
