@@ -3446,3 +3446,11 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
   #mainMenu .gs-rule > :last-child { justify-self: start; }
 }
 .paw-ico.paw-ico-sq { border-radius: 24%; }
+
+/* ---- The merchant's special offer (Book of the Dead, for one player) ---- */
+.shop-row.shop-special { border-color: #ffb36b; background: linear-gradient(180deg, rgba(120, 50, 26, 0.85), rgba(70, 24, 20, 0.9)); box-shadow: 0 0 0.9em rgba(255, 140, 60, 0.45); }
+.shop-row.shop-special .shop-text small { color: #ffd9b0; }
+.au-special { position: absolute; left: 24%; right: 24%; top: 82%; height: 5.6%; display: flex; align-items: center; justify-content: center; gap: 0.4em; border-radius: 0.8em; font: inherit; font-size: 1.15em; font-weight: 800; color: #fff3e0; cursor: pointer; background: linear-gradient(180deg, #b8431f, #6e1d12); border: 0.1em solid #ffb36b; white-space: nowrap; }
+.au-special .shop-coin { width: 1.2em; height: 1.2em; }
+.au-special:disabled { cursor: not-allowed; filter: saturate(0.5) brightness(0.8); }
+@media (max-width: 760px) { .au-special { position: static; height: auto; min-height: 44px; margin-top: 8px; font-size: 0.95em; white-space: normal; } }

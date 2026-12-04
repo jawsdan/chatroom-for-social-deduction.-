@@ -318,7 +318,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode() } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0 } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -875,11 +875,11 @@ function alienSunrise() {
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, book: 0.08, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, grimoire: 0.08, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
   manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
-  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, desc: "Old stones by the river. The only place the Monkey's Paw can be found. Exhausting." },
+  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, grimoire: 0.1, desc: "Old stones by the river. The only place the Monkey's Paw and the Grimoire can be found. Exhausting." },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -889,16 +889,16 @@ let tiredTonight = new Set(); // ...so they cannot explore tonight
 // ---- The merchant: every third day he sells 4-5 objects, or auctions one rare object ----
 // The real objects come later; until then he carries manor keys and a few curios that do nothing yet.
 const RELIC_ITEMS = {
-  key: { name: 'Manor key', icon: '🗝️', price: 250, desc: 'Opens the Haunted manor once.' },
-  cross: { name: 'Cross', icon: '✝️', price: 300, desc: 'Protects you from the Demon once: it burns up when he tries to possess you, and he is shunned for two nights.' },
+  key: { name: 'Manor key', icon: '🗝️', price: 250, noShop: true, desc: 'Opens the Haunted manor once.' },
+  cross: { name: 'Cross', icon: '✝️', price: 4000, rare: true, desc: 'Protects you from the Demon once: it burns up when he tries to possess you, and he is shunned for two nights.' },
   lantern: { name: 'Old lantern', icon: '🏮', price: 150, desc: 'Its use is not known yet.' },
   charm: { name: 'Silver charm', icon: '🧿', price: 200, desc: 'Its use is not known yet.' },
   dagger: { name: 'Rusty dagger', icon: '🗡️', price: 300, desc: 'Its use is not known yet.' },
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
   paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
-  book: { name: 'Book of the Dead', icon: '📕', price: 400, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. On hard difficulty it can show a dead player\'s role instead. It burns up when used.' },
-  grimoire: { name: 'Grimoire', icon: '📓', price: 350, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
+  book: { name: 'Book of the Dead', icon: '📕', price: 4500, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. On hard difficulty it can show a dead player\'s role instead. It burns up when used.' },
+  grimoire: { name: 'Grimoire', icon: '📓', price: 350, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -1184,7 +1184,27 @@ function pawWish(name, wish, targetName) {
   if (wish === 'force') setPhaseServer(phase === 'night' ? 'day' : 'night');
   return null;
 }
+// The Book of the Dead is never on the counter. The first player to buy 6 objects gets a chance,
+// each time the merchant comes, that he offers it to them alone. Once offered, the offer stays
+// on every visit until they buy it.
+let shopCount = new Map(); // player key -> objects bought from the merchant
+let bookOffer = { to: null, offered: false, sold: false };
+const BOOK_OFFER_AFTER = 6;
+function bookOfferRoll() {
+  if (bookOffer.sold) return;
+  if (bookOffer.to && (isDeadKey(bookOffer.to) || !roles.has(bookOffer.to))) bookOffer = { to: null, offered: false, sold: false };
+  if (!bookOffer.to) {
+    const ready = [...shopCount].filter(([k, n]) => n >= BOOK_OFFER_AFTER && roles.has(k) && !isDeadKey(k) && !userByName(k)?.bot).map(([k]) => k);
+    if (!ready.length) return;
+    bookOffer.to = ready[Math.floor(Math.random() * ready.length)];
+  }
+  if (!bookOffer.offered && Math.random() < 0.5) bookOffer.offered = true;
+  const u = userByName(bookOffer.to);
+  if (bookOffer.offered && u) io.to(u.id).emit('notice', `📕 The merchant has a special offer for you alone: the Book of the Dead, for ${RELIC_ITEMS.book.price} coins.`);
+}
+const bookOfferFor = (k) => (merchant && bookOffer.offered && !bookOffer.sold && bookOffer.to === k ? RELIC_ITEMS.book.price : 0);
 function merchantArrive() {
+  bookOfferRoll();
   const ids = Object.keys(RELIC_ITEMS).filter((i) => !RELIC_ITEMS[i].noShop);
   if (Math.random() < 0.5) {
     const rare = ids.filter((i) => RELIC_ITEMS[i].rare);
@@ -1206,6 +1226,7 @@ function merchantLeave() {
     if (win) {
       coins.set(win[0], (coins.get(win[0]) || 0) - win[1]);
       giveItem(win[0], merchant.item);
+      shopCount.set(win[0], (shopCount.get(win[0]) || 0) + 1);
       sendAbilityResult(win[0], { kind: 'merchant', text: `You won the auction: ${it.icon} ${it.name} for ${win[1]} coins.`, tone: 'good' });
       systemLobby(`🛒 The auction is over. The ${it.name} went to the highest bidder for ${win[1]} coins. The merchant has left.`);
     } else systemLobby('🛒 Nobody bid at the auction. The merchant has left.');
@@ -1213,6 +1234,18 @@ function merchantLeave() {
   merchant = null;
 }
 function merchantBuy(k, id) {
+  if (id === 'book') {
+    // the special offer: on sale days and auction days alike
+    if (!merchant || phase !== 'day' || !bookOfferFor(k)) return 'He does not have that.';
+    if (isDeadKey(k)) return 'The dead cannot trade.';
+    if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
+    const price = RELIC_ITEMS.book.price;
+    if ((coins.get(k) || 0) < price) return `You need ${price} coins for that.`;
+    coins.set(k, coins.get(k) - price);
+    bookOffer.sold = true;
+    giveItem(k, 'book');
+    return null;
+  }
   if (!merchant || merchant.kind !== 'sale' || phase !== 'day') return 'The merchant is not selling right now.';
   if (isDeadKey(k)) return 'The dead cannot trade.';
   if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
@@ -1224,6 +1257,7 @@ function merchantBuy(k, id) {
   coins.set(k, coins.get(k) - it.price);
   mine.add(id);
   merchant.bought.set(k, mine);
+  shopCount.set(k, (shopCount.get(k) || 0) + 1);
   giveItem(k, id);
   return null;
 }
@@ -1258,6 +1292,8 @@ function relicReset() {
   pawSpawned = false;
   bookAsks = new Map();
   grimoire = new Map();
+  shopCount = new Map();
+  bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
   prison = new Map();
   clearAutoPhase();
@@ -1331,11 +1367,6 @@ function relicExplore(name, loc) {
     giveItem(k, 'cross');
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
-  }
-  if (L.book && !(inventory.get(k)?.book > 0) && !userByName(k)?.bot && Math.random() < L.book) {
-    giveItem(k, 'book');
-    text += ' You also found a Book of the Dead! 📕 It lets you ask a dead player one question.';
-    finds.push({ type: 'book' });
   }
   if (L.grimoire && !(inventory.get(k)?.grimoire > 0) && !userByName(k)?.bot && Math.random() < L.grimoire) {
     giveItem(k, 'grimoire');

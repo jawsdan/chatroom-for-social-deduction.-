@@ -2990,6 +2990,18 @@ function buildMerchantBox(card) {
   const panel = el('div', 'shop-panel');
   if (m.kind === 'sale') {
     say.append(el('b', '', 'The merchant is selling'), el('span', '', 'Everyone can buy each object once. He leaves at nightfall.' + (r ? ` You have ${r.coins} coins.` : '')));
+    if (!mod && r?.bookOffer) {
+      // the special offer, for this player alone
+      const row = itemRow({ id: 'book', name: 'Book of the Dead', desc: 'Special offer, only for you. Ask a dead player one question.' });
+      row.classList.add('shop-special');
+      const b = el('button', 'shop-buy');
+      b.type = 'button';
+      b.append(coin(), el('span', '', String(r.bookOffer)));
+      b.onclick = () => socket.emit('merchant:buy', 'book');
+      b.disabled = !can || r.coins < r.bookOffer;
+      row.append(b);
+      panel.append(row);
+    }
     for (const it of m.items) {
       const row = itemRow(it);
       const got = r?.bought.includes(it.id);
@@ -3053,6 +3065,14 @@ function buildMerchantBox(card) {
       go.disabled = inp.disabled = !can || r.coins < m.min;
       bidRow.append(inp, go);
       card.append(bidRow);
+      if (r.bookOffer) {
+        const sp = el('button', 'au-special');
+        sp.type = 'button';
+        sp.append(el('span', '', '📕 Special offer for you: Book of the Dead ·'), coin(), el('span', '', String(r.bookOffer)));
+        sp.onclick = () => socket.emit('merchant:buy', 'book');
+        sp.disabled = !can || r.coins < r.bookOffer;
+        card.append(sp);
+      }
     }
     return;
   }
