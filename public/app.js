@@ -2639,7 +2639,7 @@ let merchantAt = 'gone'; // 'gone' | 'in' | 'here' | 'out'
 let merchantSeen = false; // false until the first look: someone who joins late sees him already standing
 let merchantMove = null;
 let merchantStep = 0;
-// His spot: just outside the plaza, lower right, the same size as the villagers. Without the pixel village
+// His spot: the middle of the plaza, behind the fire, the same size as the villagers. Without the pixel village
 // (video backgrounds) he stands at the bottom right, above the message box.
 function merchantPlace() {
   const lane = $('merchantLane');
@@ -2655,8 +2655,11 @@ function merchantPlace() {
   const floor = (comp.height ? comp.top : chat.bottom) - chat.top - 6;
   if (ps?.active && ps.plaza?.rx) {
     const { cx, cy, rx, ry } = ps.plaza;
-    left = cx + rx * 0.5;
-    feet = Math.min(floor, cy + ry + h * 0.62);
+    // The plaza is measured from the village picture, which can be wider than the chat column.
+    const sc = $('scene').getBoundingClientRect();
+    // In the middle of the plaza: centred, just behind the fire, clear of the players on the ring.
+    left = sc.left - chat.left + cx - w / 2;
+    feet = Math.min(floor, sc.top - chat.top + cy - ry * 0.3);
   } else {
     left = chat.width * 0.9 - w;
     feet = floor;
