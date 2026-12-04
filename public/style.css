@@ -3220,3 +3220,72 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 .merchant-guy.walking { cursor: default; }
 .merchant-guy:not(.walking):hover img { filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.9)); }
 body.menu-open .merchant-lane { display: none; }
+
+/* =========================================================
+   Relics: the merchant's shop, drawn as his market stall
+   ========================================================= */
+.modal-card.shop-stall {
+  --sw: min(940px, 96vw, calc((100dvh - 32px) * 1.3333));
+  position: relative; width: var(--sw); max-width: none; height: calc(var(--sw) * 0.75); max-height: none; padding: 0; overflow: visible; border-radius: 0;
+  background: url(img/relics/shop-stall.webp?v=1) center / 100% 100% no-repeat; box-shadow: none; color: #f6efff; text-align: left;
+  font-size: calc(var(--sw) / 66);
+}
+.shop-sign {
+  position: absolute; left: 50%; top: 2.5%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+  padding: 0.5em 2.2em 0.55em; border-radius: 0.9em; background: linear-gradient(180deg, #7a4423, #4f2a15); border: 0.22em solid #c98a4a;
+  box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.55), inset 0 0 0 0.14em #3a1e0f, inset 0 0.25em 0.4em rgba(255, 220, 160, 0.18);
+}
+.shop-sign-cart { position: absolute; top: -1.5em; font-size: 1.5em; background: linear-gradient(180deg, #7a4423, #5a3018); border: 0.14em solid #c98a4a; border-bottom: none; border-radius: 1.2em 1.2em 0 0; padding: 0.15em 0.7em 0; line-height: 1.2; }
+.modal-card.shop-stall .shop-sign h2 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 2.5em; font-weight: 700; color: #f6d79a; letter-spacing: 0.01em; text-shadow: 0 0.08em 0 #3a1e0f, 0 0.14em 0.3em rgba(0, 0, 0, 0.6); }
+.shop-x { position: absolute; right: 2.5%; top: 9.5%; width: 3em; height: 3em; min-height: 0; padding: 0; border-radius: 0.8em; border: 0.14em solid #d9c6ff; background: #2a1e4a; color: #fff; font-size: 1.15em; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
+.shop-x:hover { background: #4a2f96; }
+.shop-guy { position: absolute; left: 27%; bottom: 63.6%; width: 15%; height: auto; filter: drop-shadow(0 0.4em 0.5em rgba(0, 0, 0, 0.5)); pointer-events: none; }
+.shop-say {
+  position: absolute; left: 45.5%; right: 22%; bottom: 65%; padding: 0.7em 1.1em; border-radius: 1.2em; display: flex; flex-direction: column; gap: 0.25em;
+  background: rgba(34, 24, 62, 0.95); border: 0.12em solid #8a76c4; box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.45);
+}
+.shop-say::before { content: ''; position: absolute; left: -0.95em; top: 1.4em; border: 0.55em solid transparent; border-right: 0.95em solid #8a76c4; border-left: 0; }
+.shop-say b { font-size: 1.4em; line-height: 1.15; }
+.shop-say span { font-size: 0.95em; line-height: 1.3; color: #ddd3f5; }
+.shop-panel {
+  position: absolute; left: 20.5%; right: 20.5%; top: 36.4%; bottom: 19.6%; padding: 0.55em; border-radius: 1.2em; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 0.38em; background: rgba(26, 18, 46, 0.93); border: 0.12em solid #6a59a0; box-shadow: inset 0 0.1em 0 rgba(255, 255, 255, 0.06);
+}
+.shop-row { display: flex; align-items: center; gap: 1em; padding: 0.3em 0.6em; border-radius: 0.9em; background: linear-gradient(180deg, rgba(58, 45, 96, 0.8), rgba(36, 27, 64, 0.85)); border: 0.08em solid #54467c; flex-shrink: 0; }
+.shop-tile { flex-shrink: 0; width: 3.3em; height: 2.7em; border-radius: 0.7em; display: grid; place-items: center; font-size: 1.15em; background: rgba(16, 11, 32, 0.8); border: 0.08em solid #6a59a0; overflow: hidden; }
+.shop-tile img { width: 82%; height: 82%; object-fit: contain; }
+.shop-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1em; }
+.shop-text b { font-size: 1.25em; line-height: 1.2; }
+.shop-text small { font-size: 0.92em; line-height: 1.25; color: #d5cbee; }
+.shop-buy {
+  flex-shrink: 0; min-width: 6.4em; min-height: 0; padding: 0.45em 1em; border-radius: 0.8em; font: inherit; font-size: 1.3em; font-weight: 800; color: #fff; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45em;
+  background: linear-gradient(180deg, #8a55ea, #5a2fb4); border: 0.1em solid #c4a5ff; box-shadow: 0 0 0.6em rgba(139, 92, 246, 0.55), inset 0 0.06em 0 rgba(255, 255, 255, 0.25);
+}
+.shop-buy:not(:disabled):not(.shop-state):hover { box-shadow: 0 0 1em rgba(167, 139, 250, 0.9); }
+.shop-buy:disabled { cursor: not-allowed; filter: saturate(0.45) brightness(0.75); box-shadow: none; }
+.shop-buy.got { background: #2f6b4f; border-color: #7fd6a8; filter: none; font-size: 1.05em; }
+.shop-buy.shop-state { cursor: default; font-size: 1.05em; }
+.shop-coin { width: 1.3em; height: 1.3em; object-fit: contain; }
+.shop-note { margin: 0.2em 0.4em; font-size: 1.05em; color: #ddd3f5; }
+.shop-bid { display: flex; gap: 0.6em; padding: 0 0.2em; }
+.shop-bid input { flex: 1; min-width: 0; min-height: 0; padding: 0.5em 0.8em; border-radius: 0.8em; border: 0.1em solid #a78bfa; background: rgba(44, 34, 74, 0.9); color: #fff; font: inherit; font-size: 1.2em; }
+.shop-close { position: absolute; left: 50%; bottom: 12.6%; transform: translateX(-50%); min-width: 14em; min-height: 0; padding: 0.6em 1.5em; border-radius: 1em; font: inherit; font-size: 1.3em; font-weight: 800; color: #fff; cursor: pointer; background: linear-gradient(180deg, #4a2f96, #2e1c66); border: 0.12em solid #b79cff; box-shadow: 0 0.3em 0.8em rgba(0, 0, 0, 0.5); }
+.shop-close:hover { background: linear-gradient(180deg, #6a48d0, #3b2380); }
+/* Phones: the stall is too small to hold the list, so the awning becomes a header and the list sits under it */
+@media (max-width: 760px) {
+  .modal-card.shop-stall {
+    --sw: min(96vw, 520px); height: auto; max-height: calc(100dvh - 24px); font-size: 13px; display: flex; flex-direction: column; gap: 10px;
+    padding: calc(var(--sw) * 0.47) 12px 14px; border-radius: 18px; overflow: hidden;
+    background: #1b1230 url(img/relics/shop-stall.webp?v=1) center top / 118% auto no-repeat; border: 2px solid #5a4a80;
+  }
+  .shop-sign { top: 1.5%; } .modal-card.shop-stall .shop-sign h2 { font-size: 1.9em; }
+  .shop-x { right: 8px; top: 8px; }
+  .shop-guy { left: 24%; bottom: auto; top: calc(var(--sw) * 0.235); width: 20%; transform: translateY(-100%); margin-top: calc(var(--sw) * 0.2); }
+  .shop-say, .shop-panel, .shop-close { position: static; transform: none; }
+  .shop-say { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
+  .shop-say::before { display: none; }
+  .shop-panel { flex: 1; min-height: 0; }
+  .shop-close { align-self: center; }
+  .shop-buy { min-width: 5.4em; font-size: 1.15em; }
+}

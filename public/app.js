@@ -2739,53 +2739,87 @@ function buildMerchantBox(card) {
   const r = state.me.relic;
   const mod = amMod();
   if (!m) return closeModal();
-  card.classList.add('desk-box', 'relic-box', 'merchant-box');
-  card.append(el('div', 'note-icon', '🛒'), el('h2', '', m.kind === 'sale' ? 'The merchant is selling' : "The merchant's auction"));
+  card.classList.add('merchant-box', 'shop-stall');
   const can = !mod && r && !r.dead && state.phase === 'day';
-  const list = el('div', 'db-list');
+  const coin = () => {
+    const c = el('img', 'shop-coin');
+    c.src = 'img/relics/coins-few.webp';
+    c.alt = 'coins';
+    return c;
+  };
+  // One object on the counter: picture, name, what it does.
+  const itemRow = (it) => {
+    const row = el('div', 'shop-row');
+    const tile = el('span', 'shop-tile');
+    const pic = ['cross', 'paw', 'key'].includes(it.id) ? it.id : null;
+    if (pic) {
+      const im = el('img');
+      im.src = `img/relics/${pic}.webp`;
+      im.alt = '';
+      tile.append(im);
+    } else tile.textContent = it.icon;
+    const t = el('span', 'shop-text');
+    t.append(el('b', '', it.name), el('small', '', it.desc));
+    row.append(tile, t);
+    return row;
+  };
+  const x = el('button', 'shop-x', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.onclick = closeModal;
+  const sign = el('div', 'shop-sign');
+  sign.append(el('span', 'shop-sign-cart', '🛒'), el('h2', '', "Merchant's Shop"));
+  const guy = el('img', 'shop-guy');
+  guy.src = 'img/relics/shop-merchant.webp?v=1';
+  guy.alt = '';
+  guy.draggable = false;
+  const say = el('div', 'shop-say');
+  const panel = el('div', 'shop-panel');
   if (m.kind === 'sale') {
-    card.append(el('p', 'hint', `Everyone can buy each object once. He leaves at nightfall.${r ? ' You have ' + r.coins + ' coins.' : ''}`));
+    say.append(el('b', '', 'The merchant is selling'), el('span', '', 'Everyone can buy each object once. He leaves at nightfall.' + (r ? ` You have ${r.coins} coins.` : '')));
     for (const it of m.items) {
-      const row = el('div', 'db-row relic-row');
-      const t = el('span', 'db-name');
-      t.append(el('b', '', `${it.icon} ${it.name}`), el('small', '', it.desc));
-      row.append(t);
+      const row = itemRow(it);
       const got = r?.bought.includes(it.id);
-      const b = btn('btn-primary tc-btn', got ? '✓ Bought' : `🪙 ${it.price}`, () => socket.emit('merchant:buy', it.id));
+      const b = el('button', 'shop-buy' + (got ? ' got' : ''));
+      b.type = 'button';
+      if (got) b.textContent = '✓ Bought';
+      else b.append(coin(), el('span', '', String(it.price)));
+      b.onclick = () => socket.emit('merchant:buy', it.id);
       b.disabled = !can || got || r.coins < it.price;
       row.append(b);
-      list.append(row);
+      panel.append(row);
     }
-    card.append(list);
   } else {
     const it = m.item;
-    card.append(el('p', 'hint', 'One rare object. The highest bid at nightfall wins it, and only the winner pays.'));
-    const row = el('div', 'db-row relic-row');
-    const t = el('span', 'db-name');
-    t.append(el('b', '', `${it.icon} ${it.name}`), el('small', '', it.desc));
-    row.append(t, el('span', 'db-state', m.top ? `Top bid: 🪙 ${m.top}` : `Starts at 🪙 ${m.min}`));
-    list.append(row);
-    card.append(list);
+    say.append(el('b', '', "The merchant's auction"), el('span', '', 'One rare object. The highest bid at nightfall wins, and only the winner pays.'));
+    const row = itemRow(it);
+    const st = el('span', 'shop-buy shop-state');
+    st.append(coin(), el('span', '', m.top ? `Top bid ${m.top}` : `From ${m.min}`));
+    row.append(st);
+    panel.append(row);
     if (mod) {
       const bids = Object.entries(state.modView?.relic?.bids || {});
-      card.append(el('p', 'hint', bids.length ? 'Bids: ' + bids.map(([n, a]) => `${n} ${a}`).join(', ') : 'No bids yet.'));
+      panel.append(el('p', 'shop-note', bids.length ? 'Bids: ' + bids.map(([n, a]) => `${n} ${a}`).join(', ') : 'No bids yet.'));
     } else if (r) {
-      card.append(el('p', 'hint', r.leading ? `✓ You are the highest bidder with ${r.myBid} coins.` : r.myBid ? `You bid ${r.myBid} and have been outbid.` : `You have ${r.coins} coins.`));
-      const bidRow = el('div', 'bid-row');
-      const inp = el('input', 'forge-text');
+      panel.append(el('p', 'shop-note', r.leading ? `✓ You are the highest bidder with ${r.myBid} coins.` : r.myBid ? `You bid ${r.myBid} and have been outbid.` : `You have ${r.coins} coins.`));
+      const bidRow = el('div', 'shop-bid');
+      const inp = el('input');
       inp.type = 'number';
       inp.min = m.min;
       inp.max = r.coins;
       inp.value = Math.min(Math.max(m.min, 0), Math.max(r.coins, m.min));
-      const go = btn('btn-primary', 'Bid', () => socket.emit('merchant:bid', Number(inp.value)));
+      const go = el('button', 'shop-buy', 'Bid');
+      go.type = 'button';
+      go.onclick = () => socket.emit('merchant:bid', Number(inp.value));
       go.disabled = inp.disabled = !can || r.coins < m.min;
       bidRow.append(inp, go);
-      card.append(bidRow);
+      panel.append(bidRow);
     }
   }
-  const actions = el('div', 'actions');
-  actions.append(btn('btn-ghost', 'Close', closeModal));
-  card.append(actions);
+  const close = el('button', 'shop-close', 'Close');
+  close.type = 'button';
+  close.onclick = closeModal;
+  card.append(sign, x, guy, say, panel, close);
 }
 socket.on('merchant:here', ({ kind }) => toast(kind === 'sale' ? '🛒 The merchant is in the village, selling.' : '🛒 The merchant is in the village with an auction.'));
 // Relics: choose where to spend the night. The Village means staying and using your ability as normal.
