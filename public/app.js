@@ -3470,7 +3470,7 @@ function renderMainMenu() {
   const back = (title) => {
     const row = el('div', 'mm-pagehead');
     // Pages inside the moderator's Game settings go back there.
-    const up = amMod() && ['roles', 'mode', 'mod', 'filters'].includes(menuPage) ? 'settings' : 'home';
+    const up = amMod() && ['roles', 'mod', 'filters'].includes(menuPage) ? 'settings' : 'home';
     row.append(btn('btn-ghost mm-back', '← Back', () => menuGo(up)), el('h2', '', title));
     page.append(row);
   };
@@ -3498,7 +3498,7 @@ function renderMainMenu() {
     const modeIcon = el('img');
     modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
-    if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', `${modeName()} · roles · filters · background · moderator`, () => menuGo('settings'), 'mt-settings'));
+    if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Roles · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
     page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
@@ -3526,7 +3526,10 @@ function renderMainMenu() {
     gHead.onclick = () => menuGo('mode');
     const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
     const gImg = el('img');
-    gImg.src = ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
+    // Original has a wide painting; the others still use their round emblem.
+    const gWide = { classic: 'img/mode-classic.webp?v=1' }[MENU_MODES[cur][0]];
+    if (gWide) gArtBox.classList.add('gm-wide');
+    gImg.src = gWide || ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
     gImg.alt = '';
     gImg.draggable = false;
     gArtBox.append(gImg);
@@ -3583,11 +3586,7 @@ function renderMainMenu() {
     }, 'mt-sfx'));
   } else if (menuPage === 'settings') {
     back('Game settings');
-    const modeIcon = el('img');
-    modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
-    modeIcon.alt = '';
     page.append(menuTab('🎭', 'Roles', randomizeOnStart ? 'Random roles when the game starts' : 'You hand out the roles', () => menuGo('roles'), 'mt-roles'));
-    page.append(menuTab(modeIcon, 'Game mode', modeName(), () => menuGo('mode'), 'mt-mode'));
     const modOff = state.display?.filters === false;
     page.append(menuTab('✨', 'Filters', `Role filters ${modOff ? 'off' : 'on'} · Batman filter ${state.display?.batman === false ? 'off' : 'on'}`, () => menuGo('filters'), 'mt-filters-all'));
     const pix = state.display?.background !== 'video';
