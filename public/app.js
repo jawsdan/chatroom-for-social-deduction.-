@@ -960,6 +960,7 @@ function renderNav() {
   if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}` + (rl.keys ? ` · 🗝️ ${rl.keys}` : '');
   $('merchantNav').classList.toggle('hidden', !state.merchant || !(rl || rm));
   refreshMerchantBox();
+  checkBookAsks();
   renderMerchantWalk();
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
@@ -2522,7 +2523,8 @@ $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const RELIC_PICS = ['cross', 'paw'];
+const RELIC_PICS = ['cross', 'paw', 'book'];
+const useRelicItem = (id) => (id === 'book' ? openBookBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
 const pawPic = (left) => (left == null || left >= 4 ? 'paw' : 'paw-' + Math.max(0, left));
 const relicPicOf = (it) => (it.id === 'paw' ? pawPic(it.left?.[0]) : RELIC_PICS.includes(it.id) ? it.id : null);
@@ -2541,7 +2543,7 @@ function buildItemsBox(card) {
     t.append(el('b', '', `${icon} ${name} ×${n}`));
     if (desc) t.append(el('small', '', desc));
     row.append(t);
-    if (usable && !r.dead) row.append(btn('btn-primary give-btn', 'Use', () => openPawBox()));
+    if (usable && !r.dead) row.append(btn('btn-primary give-btn', 'Use', () => useRelicItem(id)));
     if (!r.dead) row.append(btn('btn-ghost give-btn', '🎁 Give', () => openGiveBox(id, name)));
     list.append(row);
   };
@@ -2751,7 +2753,7 @@ function buildMerchantBox(card) {
   const itemRow = (it) => {
     const row = el('div', 'shop-row');
     const tile = el('span', 'shop-tile');
-    const pic = ['cross', 'paw', 'key'].includes(it.id) ? it.id : null;
+    const pic = ['cross', 'paw', 'key', 'book'].includes(it.id) ? it.id : null;
     if (pic) {
       const im = el('img');
       im.src = `img/relics/${pic}.webp`;
@@ -2797,7 +2799,7 @@ function buildMerchantBox(card) {
     const intro = el('p', 'au-intro', 'One rare object. The highest bid at nightfall wins it, and only the winner pays.');
     const show = el('div', 'au-show');
     const big = el('div', 'au-pic');
-    const picId = ['cross', 'paw', 'key'].includes(it.id) ? it.id : null;
+    const picId = ['cross', 'paw', 'key', 'book'].includes(it.id) ? it.id : null;
     if (picId) {
       const im = el('img');
       im.src = `img/relics/${picId}.webp`;
@@ -2931,7 +2933,7 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw' };
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book' };
       const ic = el('span', 'give-ico');
       if (pics[it.id]) ic.innerHTML = `<img src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
@@ -4145,7 +4147,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { paw: '🐒', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { paw: '🐒', book: '📕', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -5217,6 +5219,8 @@ function exploreScene(x) {
         ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
         : f.type === 'paw'
           ? { img: 'paw', title: "A Monkey's Paw", sub: 'It grants 4 wishes. Use it from Items.' }
+          : f.type === 'book'
+          ? { img: 'book', title: 'A Book of the Dead', sub: 'Ask a dead player one question. Use it from Items.' }
           : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
   );
   for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
@@ -5469,7 +5473,7 @@ function renderRelicUI() {
     const t = el('div', 'ri-text');
     t.append(el('b', '', name), el('small', '', sub));
     row.append(pic, t);
-    if (usable && !r.dead) row.append(btn('ri-give ri-use', 'Use', () => openPawBox()));
+    if (usable && !r.dead) row.append(btn('ri-give ri-use', 'Use', () => useRelicItem(id)));
     if (!r.dead) {
       const g = btn('ri-give', 'Give', () => openGiveBox(id, name));
       g.title = 'Give this to another player';
@@ -5665,7 +5669,7 @@ function renderRelicSheet() {
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
   for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
-  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', '✨ Make a wish', () => openPawBox()));
+  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'book' ? '📕 Open the book' : '✨ Make a wish', () => useRelicItem(cur.id)));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
@@ -6039,6 +6043,95 @@ function openPawBox(cat, opt) {
     card.append(list, back(up));
   });
 }
+// ---------- The Book of the Dead: ask a dead player one question ----------
+function bookShell(card, title, meta) {
+  card.className = 'modal-card paw-box book-box';
+  const x = el('button', 'plan-x', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.onclick = closeModal;
+  const pic = el('img', 'paw-pic');
+  pic.src = 'img/relics/book.webp';
+  pic.alt = '';
+  card.append(x, pic, el('h2', '', title), el('p', 'paw-meta', meta));
+}
+function bookField(placeholder) {
+  const ta = el('textarea', 'book-text');
+  ta.maxLength = 200;
+  ta.rows = 3;
+  ta.placeholder = placeholder;
+  return ta;
+}
+function openBookBox(target) {
+  if (!state.me.relic?.items.find((i) => i.id === 'book')) return closeModal();
+  openModal((card) => {
+    bookShell(card, 'Book of the Dead', 'Rare · Active, one use · Tradeable');
+    if (!target) {
+      card.append(el('p', 'paw-sub', 'Whom do you call upon?'), el('p', 'hint', 'Ask a dead player one question. Only you receive their answer.'));
+      const list = el('div', 'paw-list');
+      const dead = state.users.filter((u) => !u.moderator && u.name !== state.me.name && (u.muted || state.dead?.includes(key(u.name))));
+      for (const u of dead) {
+        const b = el('button', 'paw-row');
+        b.type = 'button';
+        b.append(avatar(u.name, 'sm'), el('b', '', u.name));
+        b.onclick = () => openBookBox(u.name);
+        list.append(b);
+      }
+      if (!dead.length) list.append(el('p', 'hint', 'Nobody is dead yet. Keep the book for later.'));
+      card.append(list);
+      return;
+    }
+    card.append(el('p', 'paw-sub', `Your question to ${target}`));
+    const ta = bookField('Write one question…');
+    const row = el('div', 'actions');
+    const ask = btn('btn-primary', '📕 Ask', () => {
+      if (ta.value.trim().length < 3) return toast('Write your question first.');
+      socket.emit('book:ask', { to: target, q: ta.value });
+      closeModal();
+    });
+    row.append(btn('btn-ghost', '← Back', () => openBookBox()), ask);
+    card.append(ta, el('p', 'hint', 'This uses the book up and cannot be undone.'), row);
+    setTimeout(() => ta.focus(), 50);
+  });
+}
+// The dead player: a question has come through the book.
+let bookSeen = new Set();
+function openBookAnswer(a) {
+  openModal((card) => {
+    bookShell(card, 'A question from the living', 'Book of the Dead');
+    card.append(el('p', 'paw-sub', `${a.from} asks you:`), el('p', 'book-q', `“${a.q}”`));
+    const ta = bookField('Write your answer…');
+    const row = el('div', 'actions');
+    row.append(
+      btn('btn-ghost', 'Later', closeModal),
+      btn('btn-primary', '📕 Answer', () => {
+        if (!ta.value.trim()) return toast('Write your answer first.');
+        socket.emit('book:answer', { id: a.id, a: ta.value });
+        closeModal();
+      })
+    );
+    card.append(ta, el('p', 'hint', `Only ${a.from} will see your answer.`), row);
+    setTimeout(() => ta.focus(), 50);
+  });
+}
+function checkBookAsks() {
+  const asks = state?.me?.relic?.bookAsks || [];
+  const pill = $('bookAskPill');
+  if (!asks.length) return void pill?.remove();
+  // a small button stays until the question is answered, so "Later" loses nothing
+  if (!pill) {
+    const b = el('button', 'book-pill', '📕 Answer the Book of the Dead');
+    b.id = 'bookAskPill';
+    b.type = 'button';
+    b.onclick = () => state.me.relic?.bookAsks?.[0] && openBookAnswer(state.me.relic.bookAsks[0]);
+    document.body.append(b);
+  }
+  const fresh = asks.find((a) => !bookSeen.has(a.id));
+  if (fresh && $('modal').classList.contains('hidden')) {
+    bookSeen.add(fresh.id);
+    openBookAnswer(fresh);
+  }
+}
 // The 60 second countdown a wish can start: everyone sees it.
 setInterval(() => {
   const a = state?.autoPhase;
@@ -6056,7 +6149,7 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const PICS = { '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
   const RE = /🐒|🪙|🗝️?|✝️?/g;
   const has = (t) => t.includes('🐒') || (window.RELICS && /🪙|🗝|✝/.test(t));
   const swap = (node) => {

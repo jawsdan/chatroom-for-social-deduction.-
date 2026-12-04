@@ -317,7 +317,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -868,7 +868,7 @@ function alienSunrise() {
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, book: 0.08, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
   hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
   manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
@@ -890,6 +890,7 @@ const RELIC_ITEMS = {
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
   paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
+  book: { name: 'Book of the Dead', icon: '📕', price: 400, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. One use.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -939,6 +940,45 @@ function relicGive(fromName, id, toName) {
   if (!to.bot) io.to(to.id).emit('notice', `🎁 ${me} gave you: ${name}.`);
   return null;
 }
+// ---- The Book of the Dead: ask a dead player one question; only the asker gets the answer ----
+let bookAsks = new Map(); // id -> { id, from, to, q }
+let nextBookId = 1;
+const cleanLine = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+function bookAsk(name, targetName, question) {
+  const k = key(name);
+  const t = key(targetName || '');
+  if (gameMode !== 'relics' || gameState !== 'running') return 'The book stays shut right now.';
+  if (isDeadKey(k)) return 'The dead cannot use the book.';
+  const inv = inventory.get(k);
+  if (!(inv?.book > 0)) return 'You do not have a Book of the Dead.';
+  const to = userByName(t);
+  if (!to || t === k || !roles.has(t) || !isDeadKey(t)) return 'Pick a dead player.';
+  const q = cleanLine(question);
+  if (q.length < 3) return 'Write your question first.';
+  inv.book--;
+  if (!inv.book) delete inv.book;
+  const me = userByName(k)?.name || name;
+  if (to.bot) {
+    sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The pages stay empty. ${to.name} does not answer. The book crumbles to dust.`, tone: 'neutral' });
+    return null;
+  }
+  const id = nextBookId++;
+  bookAsks.set(id, { id, from: k, to: t, q });
+  sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The book crumbles to dust. Their answer will come to you here.`, tone: 'neutral' });
+  io.to(to.id).emit('notice', `📕 ${me} asks you a question through the Book of the Dead.`);
+  return null;
+}
+function bookAnswer(name, id, answer) {
+  const a = bookAsks.get(Number(id));
+  if (!a || a.to !== key(name)) return 'That question is gone.';
+  const text = cleanLine(answer);
+  if (!text) return 'Write your answer first.';
+  bookAsks.delete(a.id);
+  const who = userByName(a.to)?.name || name;
+  sendAbilityResult(a.from, { kind: 'book', text: `📕 ${who} answers from beyond the grave. You asked: "${a.q}" They say: "${text}"`, tone: 'good' });
+  return null;
+}
+const bookAsksFor = (k) => [...bookAsks.values()].filter((a) => a.to === k).map((a) => ({ id: a.id, from: userByName(a.from)?.name || a.from, q: a.q }));
 // ---- The Monkey's Paw: 4 wishes ----
 // wealth: 2000 coins. knowledge: learn a player's role. death: kill a player.
 // power: revive a player, protect a player (like the Doctor; yourself too), force day/night now,
@@ -1172,6 +1212,7 @@ function relicReset() {
   pawStealNext = new Set();
   pawBond = new Map();
   pawSpawned = false;
+  bookAsks = new Map();
   noExplore = new Map();
   prison = new Map();
   clearAutoPhase();
@@ -1245,6 +1286,11 @@ function relicExplore(name, loc) {
     giveItem(k, 'cross');
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
+  }
+  if (L.book && !(inventory.get(k)?.book > 0) && !userByName(k)?.bot && Math.random() < L.book) {
+    giveItem(k, 'book');
+    text += ' You also found a Book of the Dead! 📕 It lets you ask a dead player one question.';
+    finds.push({ type: 'book' });
   }
   if (L.paw && !pawSpawned && !userByName(k)?.bot && Math.random() < L.paw) {
     pawSpawned = true; // only one per match
@@ -3023,6 +3069,22 @@ io.on('connection', (socket) => {
       if (to && !to.bot) io.to(to.id).emit('notice', `🎁 The moderator gave you: ${RELIC_ITEMS[id].name}.`);
       socket.emit('notice', `Gave ${who}: ${RELIC_ITEMS[id].name}.`);
     }
+    broadcastState();
+  });
+
+  socket.on('book:ask', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = bookAsk(u.name, String(d?.to || ''), d?.q);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+  socket.on('book:answer', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = bookAnswer(u.name, d?.id, d?.a);
+    if (err) return socket.emit('notice', err);
+    socket.emit('notice', '📕 Your answer was carried back to the living.');
     broadcastState();
   });
 
