@@ -3445,3 +3445,4 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
   #mainMenu .gs-nav-ico { display: none; } #mainMenu .gs-nav-item { justify-content: center; text-align: center; padding: 8px 6px; }
   #mainMenu .gs-rule > :last-child { justify-self: start; }
 }
+.paw-ico.paw-ico-sq { border-radius: 24%; }
