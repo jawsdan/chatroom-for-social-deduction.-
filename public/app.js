@@ -3502,12 +3502,9 @@ function renderMainMenu() {
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
     page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
-    let charIcon = mmIcon('mask');
-    if (c) {
-      charIcon = el('img');
-      charIcon.src = c.still || c.img;
-      charIcon.alt = '';
-    }
+    const charIcon = el('img');
+    charIcon.src = 'img/masks.webp?v=1';
+    charIcon.alt = '';
     if (!trialsMode()) page.append(menuTab(charIcon, 'Choose character', c ? c.name : 'Random villager', openCharSelect, 'mt-char'));
     if (!amMod() && state.moderator) {
       const m = el('p', 'mm-note', `🛡️ ${state.moderator} is the moderator.`);

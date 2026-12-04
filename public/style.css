@@ -3069,3 +3069,4 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
   .mm-gm-art { height: 140px; } .mm-gm-art img { height: 124px; width: 124px; }
   .mm-gm-desc { min-height: 0; font-size: 0.92rem; }
 }
+#mainMenu .mm-tab.mt-char .mm-tab-icon img { padding: 4px; object-fit: contain; image-rendering: auto; }
