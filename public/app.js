@@ -3689,12 +3689,12 @@ function renderMainMenu() {
     const c = (window.CHARACTERS || []).find((x) => x.id === mineChar);
     // 1. Start game (or what's needed first). During a game: back to the game.
     if (!waiting) {
-      page.append(menuTab(mmIcon('play'), 'Back to the game', state.gameState === 'running' ? `Day ${(state.nightNumber || 0) + (state.phase === 'night' ? 0 : 1)} · ${state.phase === 'night' ? 'night' : 'day'}` : 'Roles are being handed out', closeMainMenu, 'mm-main'));
+      page.append(menuTab(mmIcon('play'), 'Back to the game', state.gameState === 'running' ? `Day ${(state.nightNumber || 0) + (state.phase === 'night' ? 0 : 1)} · ${state.phase === 'night' ? 'night' : 'day'}` : 'Roles are being handed out', closeMainMenu, 'mm-main mt-play'));
     } else if (!state.moderator) {
-      page.append(menuTab(mmIcon('shield'), 'Become moderator', 'Someone has to run the game before it can start', () => socket.emit('mod:claim'), 'mm-main'));
+      page.append(menuTab(mmIcon('shield'), 'Become moderator', 'Someone has to run the game before it can start', () => socket.emit('mod:claim'), 'mm-main mt-claim'));
     } else if (amMod()) {
       const problem = menuStartProblem(players, cfg);
-      const start = menuTab(mmIcon('play'), 'Start game', problem || `${players.length} player${players.length === 1 ? '' : 's'} · ${randomizeOnStart ? 'random roles' : 'you hand out the roles'}`, () => !problem && socket.emit('game:start', { randomize: randomizeOnStart }), 'mm-main');
+      const start = menuTab(mmIcon('play'), 'Start game', problem || `${players.length} player${players.length === 1 ? '' : 's'} · ${randomizeOnStart ? 'random roles' : 'you hand out the roles'}`, () => !problem && socket.emit('game:start', { randomize: randomizeOnStart }), 'mm-main mt-play');
       start.disabled = !!problem;
       page.append(start);
     } else {
