@@ -3333,3 +3333,8 @@ body.menu-open .merchant-lane { display: none; }
 /* ---- The Players button on the left shows and hides the player list on the right ---- */
 body.relic-ui.rl-noplayers #playersCard { display: none; }
 body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
+
+/* Role overview: the painted scroll and magnifying glass, as a background so it never blinks. */
+#mainMenu .mm-tab.mt-overview .mm-tab-icon { background: #2a1646 url(img/role-overview.webp?v=1) center / 114% no-repeat !important; }
+#mainMenu .mm-tab.mt-overview .mm-tab-icon > * { display: none; }
+#mainMenu::before { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; background: url(img/role-overview.webp?v=1) center / contain no-repeat; }
