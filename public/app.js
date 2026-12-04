@@ -3447,31 +3447,30 @@ function renderMainMenu() {
   if (menu.dataset.sig === sig) return;
   menu.dataset.sig = sig;
   const card = $('mmCard');
-  card.innerHTML = '';
   card.classList.toggle('mm-home', menuPage === 'home');
 
-  // Title
-  const head = el('div', 'mm-head');
-  const logo = el('div', 'mm-logo');
-  logo.innerHTML = dkMode() ? ART.dkbatman : ART.night;
-  // The first page keeps the same title in every mode, so switching mode does not move anything.
-  if (dkMode() && menuPage !== 'home') head.append(logo, el('h1', '', 'The Dark Knight'), el('div', 'mm-tagline', 'Gotham needs a hero tonight'));
-  else {
-    // The game's logo, with the tagline under it.
-    head.classList.add('mm-head-logo');
-    // The same picture element is kept between redraws, so it never blinks away and makes the menu jump.
-    let img = renderMainMenu._logo;
-    if (!img) {
-      img = renderMainMenu._logo = el('img', 'game-logo');
-      img.src = 'img/logo.webp?v=1';
-      img.alt = 'Calling Card';
-      img.draggable = false;
-      img.width = 1065;
-      img.height = 450;
-    }
-    head.append(img, el('div', 'mm-tagline', dkMode() ? 'Gotham needs a hero tonight' : trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire'));
+  // Title. The logo block is built once and never taken off the page while the menu is redrawn,
+  // so it cannot blink away and make everything under it jump.
+  const dkHead = dkMode() && menuPage !== 'home';
+  let keep = renderMainMenu._head;
+  if (!keep) {
+    keep = renderMainMenu._head = el('div', 'mm-head mm-head-logo');
+    const lg = el('div', 'game-logo mm-logo-pic');
+    lg.setAttribute('role', 'img');
+    lg.setAttribute('aria-label', 'Calling Card');
+    keep.append(lg, el('div', 'mm-tagline'));
   }
-  card.append(head);
+  for (const ch of [...card.children]) if (ch !== keep || dkHead) ch.remove();
+  if (dkHead) {
+    const head = el('div', 'mm-head');
+    const logo = el('div', 'mm-logo');
+    logo.innerHTML = ART.dkbatman;
+    head.append(logo, el('h1', '', 'The Dark Knight'), el('div', 'mm-tagline', 'Gotham needs a hero tonight'));
+    card.append(head);
+  } else {
+    keep.lastChild.textContent = dkMode() ? 'Gotham needs a hero tonight' : trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire';
+    if (keep.parentNode !== card) card.prepend(keep);
+  }
 
   const page = el('div', 'mm-page');
   card.append(page);

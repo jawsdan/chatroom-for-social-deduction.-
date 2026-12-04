@@ -3161,3 +3161,6 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 #mainMenu .mm-tab-text span { overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 861px) { #mainMenu .mm-rows .mm-tab-text span { white-space: nowrap; } }
 .game-logo { aspect-ratio: 1065 / 450; }
+/* The menu logo is a fixed-shape block with the picture painted on it: its space is always there. */
+.mm-logo-pic { background: url(img/logo.webp?v=1) center / contain no-repeat; aspect-ratio: 1065 / 450; height: auto; contain: layout paint; }
+#mainMenu .mm-tagline { min-height: 1.3em; white-space: nowrap; }
