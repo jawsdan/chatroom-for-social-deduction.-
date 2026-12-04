@@ -3329,3 +3329,7 @@ body.menu-open .merchant-lane { display: none; }
   .au-note { font-size: 1em; }
   .au-bid { height: 50px; } .au-bid input, .au-go { font-size: 1.2em; }
 }
+
+/* ---- The Players button on the left shows and hides the player list on the right ---- */
+body.relic-ui.rl-noplayers #playersCard { display: none; }
+body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }

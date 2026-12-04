@@ -5428,12 +5428,16 @@ function renderRelicUI() {
     }
     $('headerActions').before(ct);
   }
-  const pb = el('button', 'rn-item');
+  // Players: shows and hides the player list on the right
+  const pb = el('button', 'rn-item' + (document.body.classList.contains('rl-noplayers') ? ' rn-off' : ''));
   pb.type = 'button';
   pb.innerHTML = `<span class="nav-icon">${relicIcon('users')}</span><span class="nav-label">Players</span>`;
+  pb.setAttribute('aria-pressed', String(!document.body.classList.contains('rl-noplayers')));
   pb.onclick = () => {
-    openMainMenu();
-    menuGo('players');
+    const off = document.body.classList.toggle('rl-noplayers');
+    pb.classList.toggle('rn-off', off);
+    pb.setAttribute('aria-pressed', String(!off));
+    try { localStorage.setItem('ccNoPlayers', off ? '1' : ''); } catch {}
   };
   nav.append(pb);
   const w = state.wipe;
@@ -5574,6 +5578,7 @@ function renderRelicPhone() {
   tab('users', 'Players', relicTab === 'players', go('players'));
 }
 // The pages behind the tabs. They slide in over the village; Lobby closes them.
+try { if (localStorage.getItem('ccNoPlayers')) document.body.classList.add('rl-noplayers'); } catch {}
 let relicTab = 'lobby';
 const RELIC_ABOUT = {
   claim: 'Nobody runs the game yet. Step up.',
