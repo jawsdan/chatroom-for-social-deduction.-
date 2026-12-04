@@ -3289,3 +3289,43 @@ body.menu-open .merchant-lane { display: none; }
   .shop-close { align-self: center; }
   .shop-buy { min-width: 5.4em; font-size: 1.15em; }
 }
+
+/* ---- The merchant's auction: its own stage ---- */
+.modal-card.shop-stall.shop-auction { background-image: url(img/relics/shop-auction.webp?v=1); }
+.shop-auction .shop-x { right: 3%; top: 11%; }
+.modal-card.shop-stall .au-title { position: absolute; left: 25.5%; right: 25.5%; top: 9.2%; height: 9.6%; margin: 0; display: grid; place-items: center; text-align: center; white-space: nowrap; font-family: Georgia, 'Times New Roman', serif; font-size: 2.6em; font-weight: 700; color: #f6d79a; text-shadow: 0 0.08em 0 #3a1e0f, 0 0.14em 0.3em rgba(0, 0, 0, 0.6); }
+.au-intro { position: absolute; left: 27%; right: 27%; top: 22.5%; margin: 0; text-align: center; font-size: 1.2em; line-height: 1.35; color: #cdb8ff; }
+.au-show { position: absolute; left: 24%; right: 24%; top: 32%; height: 21.5%; display: flex; align-items: center; gap: 1.6em; padding: 0 1.8em; border-radius: 1.4em; background: radial-gradient(ellipse at 22% 50%, rgba(139, 92, 246, 0.35), transparent 55%), rgba(30, 20, 54, 0.92); border: 0.12em solid #8a76c4; box-shadow: 0 0 1.2em rgba(139, 92, 246, 0.25); }
+.au-pic { flex-shrink: 0; width: 6em; height: 6em; display: grid; place-items: center; font-size: 1.5em; line-height: 1; }
+.au-pic:not(:has(img)) { font-size: 5.5em; width: 1.7em; height: 1.4em; filter: drop-shadow(0 0.08em 0.15em rgba(0, 0, 0, 0.6)); }
+.au-pic img { width: 100%; height: 100%; object-fit: contain; }
+.au-info { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
+.au-info b { font-family: Georgia, 'Times New Roman', serif; font-size: 2em; line-height: 1.1; }
+.au-info span { font-size: 1.15em; line-height: 1.3; color: #d5cbee; }
+.au-rare { font-style: normal; font-weight: 700; font-size: 1.05em; padding: 0.25em 0.9em; border-radius: 99em; border: 0.1em solid #8a76c4; color: #e6d6ff; background: rgba(86, 60, 150, 0.4); }
+.au-bar { position: absolute; left: 24%; right: 24%; top: 55.2%; height: 9%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; border-radius: 1.1em; background: rgba(24, 16, 44, 0.9); border: 0.1em solid #54467c; }
+.au-cell { display: flex; align-items: center; justify-content: center; gap: 0.8em; min-width: 0; }
+.au-cell + .au-cell { border-left: 0.08em solid #54467c; }
+.au-cell-ic { font-size: 1.9em; line-height: 1; display: grid; place-items: center; }
+.au-cell-ic .shop-coin { width: 1.2em; height: 1.2em; }
+.au-cell-t { display: flex; flex-direction: column; }
+.au-cell-t small { font-size: 1.05em; color: #cdb8ff; }
+.au-cell-t b { font-size: 1.4em; line-height: 1.2; white-space: nowrap; }
+.au-note { position: absolute; left: 24%; right: 24%; top: 66.2%; margin: 0; text-align: center; font-size: 1.2em; font-weight: 700; color: #cdb8ff; }
+.au-bid { position: absolute; left: 30%; right: 30%; top: 72.5%; height: 8%; display: flex; gap: 0.7em; }
+.au-bid input { flex: 0 0 34%; min-width: 0; min-height: 0; height: 100%; padding: 0 0.7em; border-radius: 0.8em; border: 0.1em solid #a78bfa; background: rgba(44, 34, 74, 0.95); color: #fff; font: inherit; font-size: 1.5em; font-weight: 700; text-align: center; }
+.au-go { flex: 1; min-height: 0; height: 100%; border-radius: 0.8em; font: inherit; font-size: 1.5em; font-weight: 800; color: #fff; cursor: pointer; background: linear-gradient(180deg, #8a55ea, #5a2fb4); border: 0.1em solid #d9c6ff; box-shadow: 0 0 1em rgba(139, 92, 246, 0.7), inset 0 0.06em 0 rgba(255, 255, 255, 0.25); white-space: nowrap; }
+.au-go:not(:disabled):hover { box-shadow: 0 0 1.5em rgba(167, 139, 250, 0.95); }
+.au-go:disabled { cursor: not-allowed; filter: saturate(0.45) brightness(0.75); box-shadow: none; }
+@media (max-width: 760px) {
+  .modal-card.shop-stall.shop-auction { background: #1b1230 url(img/relics/shop-auction.webp?v=1) center top / 135% auto no-repeat; padding-top: calc(var(--sw) * 0.215); }
+  .shop-auction .shop-x { right: 8px; top: 8px; }
+  .modal-card.shop-stall .au-title { left: 0; right: 0; top: calc(var(--sw) * 0.087); height: calc(var(--sw) * 0.1); font-size: 1.45em; }
+  .au-intro, .au-show, .au-bar, .au-note, .au-bid { position: static; height: auto; }
+  .au-intro { font-size: 1em; padding: 0 6px; }
+  .au-show { padding: 12px; gap: 12px; } .au-pic:not(:has(img)) { font-size: 3.6em; } .au-pic { width: 4.4em; height: 4.4em; }
+  .au-info b { font-size: 1.5em; } .au-info span { font-size: 1em; }
+  .au-bar { padding: 8px 0; } .au-cell-ic { font-size: 1.5em; } .au-cell-t b { font-size: 1.15em; } .au-cell-t small { font-size: 0.9em; }
+  .au-note { font-size: 1em; }
+  .au-bid { height: 50px; } .au-bid input, .au-go { font-size: 1.2em; }
+}

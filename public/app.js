@@ -2790,31 +2790,58 @@ function buildMerchantBox(card) {
       panel.append(row);
     }
   } else {
+    // The auction has its own stage: the title on the plate, the object on show, the bid underneath.
     const it = m.item;
-    say.append(el('b', '', "The merchant's auction"), el('span', '', 'One rare object. The highest bid at nightfall wins, and only the winner pays.'));
-    const row = itemRow(it);
-    const st = el('span', 'shop-buy shop-state');
-    st.append(coin(), el('span', '', m.top ? `Top bid ${m.top}` : `From ${m.min}`));
-    row.append(st);
-    panel.append(row);
+    card.classList.add('shop-auction');
+    const title = el('h2', 'au-title', "The Merchant's Auction");
+    const intro = el('p', 'au-intro', 'One rare object. The highest bid at nightfall wins it, and only the winner pays.');
+    const show = el('div', 'au-show');
+    const big = el('div', 'au-pic');
+    const picId = ['cross', 'paw', 'key'].includes(it.id) ? it.id : null;
+    if (picId) {
+      const im = el('img');
+      im.src = `img/relics/${picId}.webp`;
+      im.alt = '';
+      big.append(im);
+    } else big.textContent = it.icon;
+    const info = el('div', 'au-info');
+    info.append(el('b', '', it.name), el('span', '', it.desc), el('i', 'au-rare', '✦ Rare'));
+    show.append(big, info);
+    const bar = el('div', 'au-bar');
+    const cell = (icon, label, value) => {
+      const c = el('div', 'au-cell');
+      const ic = el('span', 'au-cell-ic');
+      ic.append(icon);
+      const t = el('span', 'au-cell-t');
+      t.append(el('small', '', label), el('b', '', value));
+      c.append(ic, t);
+      return c;
+    };
+    bar.append(cell(coin(), m.top ? 'Top bid' : 'Starting bid', String(m.top || m.min)), cell('⏳', 'Time left', 'Until nightfall 🌙'));
+    let noteText;
     if (mod) {
       const bids = Object.entries(state.modView?.relic?.bids || {});
-      panel.append(el('p', 'shop-note', bids.length ? 'Bids: ' + bids.map(([n, a]) => `${n} ${a}`).join(', ') : 'No bids yet.'));
-    } else if (r) {
-      panel.append(el('p', 'shop-note', r.leading ? `✓ You are the highest bidder with ${r.myBid} coins.` : r.myBid ? `You bid ${r.myBid} and have been outbid.` : `You have ${r.coins} coins.`));
-      const bidRow = el('div', 'shop-bid');
+      noteText = bids.length ? 'Bids: ' + bids.map(([n, a]) => `${n} ${a}`).join(', ') : 'No bids yet.';
+    } else if (r) noteText = r.leading ? `✓ You are the highest bidder with ${r.myBid} coins.` : r.myBid ? `You bid ${r.myBid} and have been outbid. You have ${r.coins} coins.` : `${m.top ? '' : 'No bids yet. '}You have ${r.coins} coins.`;
+    else noteText = m.top ? '' : 'No bids yet.';
+    const note = el('p', 'au-note', noteText);
+    card.append(x, title, intro, show, bar, note);
+    if (!mod && r) {
+      const bidRow = el('div', 'au-bid');
       const inp = el('input');
       inp.type = 'number';
       inp.min = m.min;
       inp.max = r.coins;
       inp.value = Math.min(Math.max(m.min, 0), Math.max(r.coins, m.min));
-      const go = el('button', 'shop-buy', 'Bid');
+      inp.setAttribute('aria-label', 'Your bid in coins');
+      const go = el('button', 'au-go', '🔨 Place a bid');
       go.type = 'button';
       go.onclick = () => socket.emit('merchant:bid', Number(inp.value));
       go.disabled = inp.disabled = !can || r.coins < m.min;
       bidRow.append(inp, go);
-      panel.append(bidRow);
+      card.append(bidRow);
     }
+    return;
   }
   const close = el('button', 'shop-close', 'Close');
   close.type = 'button';
