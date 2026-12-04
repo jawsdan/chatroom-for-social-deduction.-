@@ -2523,8 +2523,8 @@ $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const RELIC_PICS = ['cross', 'paw', 'book'];
-const useRelicItem = (id) => (id === 'book' ? openBookBox() : openPawBox());
+const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire'];
+const useRelicItem = (id) => (id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
 const pawPic = (left) => (left == null || left >= 4 ? 'paw' : 'paw-' + Math.max(0, left));
 const relicPicOf = (it) => (it.id === 'paw' ? pawPic(it.left?.[0]) : RELIC_PICS.includes(it.id) ? it.id : null);
@@ -2753,7 +2753,7 @@ function buildMerchantBox(card) {
   const itemRow = (it) => {
     const row = el('div', 'shop-row');
     const tile = el('span', 'shop-tile');
-    const pic = ['cross', 'paw', 'key', 'book'].includes(it.id) ? it.id : null;
+    const pic = ['cross', 'paw', 'key', 'book', 'grimoire'].includes(it.id) ? it.id : null;
     if (pic) {
       const im = el('img');
       im.src = `img/relics/${pic}.webp`;
@@ -2799,7 +2799,7 @@ function buildMerchantBox(card) {
     const intro = el('p', 'au-intro', 'One rare object. The highest bid at nightfall wins it, and only the winner pays.');
     const show = el('div', 'au-show');
     const big = el('div', 'au-pic');
-    const picId = ['cross', 'paw', 'key', 'book'].includes(it.id) ? it.id : null;
+    const picId = ['cross', 'paw', 'key', 'book', 'grimoire'].includes(it.id) ? it.id : null;
     if (picId) {
       const im = el('img');
       im.src = `img/relics/${picId}.webp`;
@@ -2933,7 +2933,7 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book' };
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire' };
       const ic = el('span', 'give-ico');
       if (pics[it.id]) ic.innerHTML = `<img src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
@@ -4147,7 +4147,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { paw: '🐒', book: '📕', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -5219,6 +5219,8 @@ function exploreScene(x) {
         ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
         : f.type === 'paw'
           ? { img: 'paw', title: "A Monkey's Paw", sub: 'It grants 4 wishes. Use it from Items.' }
+          : f.type === 'grimoire'
+          ? { img: 'grimoire', title: 'A Grimoire', sub: 'Make a player look good or evil to a Detective. Use it from Items.' }
           : f.type === 'book'
           ? { img: 'book', title: 'A Book of the Dead', sub: 'Ask a dead player one question. Use it from Items.' }
           : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
@@ -5669,7 +5671,7 @@ function renderRelicSheet() {
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
   for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
-  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'book' ? '📕 Open the book' : '✨ Make a wish', () => useRelicItem(cur.id)));
+  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
@@ -6044,14 +6046,14 @@ function openPawBox(cat, opt) {
   });
 }
 // ---------- The Book of the Dead: ask a dead player one question ----------
-function bookShell(card, title, meta) {
+function bookShell(card, title, meta, picName = 'book') {
   card.className = 'modal-card paw-box book-box';
   const x = el('button', 'plan-x', '✕');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
   x.onclick = closeModal;
   const pic = el('img', 'paw-pic');
-  pic.src = 'img/relics/book.webp';
+  pic.src = `img/relics/${picName}.webp`;
   pic.alt = '';
   card.append(x, pic, el('h2', '', title), el('p', 'paw-meta', meta));
 }
@@ -6062,12 +6064,13 @@ function bookField(placeholder) {
   ta.placeholder = placeholder;
   return ta;
 }
-function openBookBox(target) {
+function openBookBox(target, mode) {
   if (!state.me.relic?.items.find((i) => i.id === 'book')) return closeModal();
   openModal((card) => {
     bookShell(card, 'Book of the Dead', 'Rare · Active, one use · Tradeable');
     if (!target) {
-      card.append(el('p', 'paw-sub', 'Whom do you call upon?'), el('p', 'hint', 'Ask a dead player one question. Only you receive their answer.'));
+      const hard = !!state.me.relic.hard;
+      card.append(el('p', 'paw-sub', 'Whom do you call upon?'), el('p', 'hint', hard ? 'Ask a dead player one question, or see their role. You can only do one of the two: the book burns up.' : 'Ask a dead player one question. Only you receive their answer.'));
       const list = el('div', 'paw-list');
       const dead = state.users.filter((u) => !u.moderator && u.name !== state.me.name && (u.muted || state.dead?.includes(key(u.name))));
       for (const u of dead) {
@@ -6081,6 +6084,37 @@ function openBookBox(target) {
       card.append(list);
       return;
     }
+    // Hard difficulty: ask, or see their role. Never both.
+    if (state.me.relic.hard && !mode) {
+      card.append(el('p', 'paw-sub', `${target}: what do you want from the dead?`));
+      const list = el('div', 'paw-list');
+      for (const [m, icon, name, desc] of [['ask', '💬', 'Ask one question', 'They answer you privately.'], ['role', '🔮', 'See their role', 'The book shows you what they were.']]) {
+        const b = el('button', 'paw-row');
+        b.type = 'button';
+        const t = el('span', 'paw-text');
+        t.append(el('b', '', name), el('small', '', desc));
+        b.append(el('span', 'paw-icon', icon), t);
+        b.onclick = () => openBookBox(target, m);
+        list.append(b);
+      }
+      const row = el('div', 'actions');
+      row.append(btn('btn-ghost', '← Back', () => openBookBox()));
+      card.append(list, el('p', 'hint', 'You can only choose one. The book burns up when it is used.'), row);
+      return;
+    }
+    const up = () => (state.me.relic.hard ? openBookBox(target) : openBookBox());
+    if (mode === 'role') {
+      const row = el('div', 'actions');
+      row.append(
+        btn('btn-ghost', '← Back', up),
+        btn('btn-primary', '🔮 See their role', () => {
+          socket.emit('book:reveal', { to: target });
+          closeModal();
+        })
+      );
+      card.append(el('p', 'paw-sub', `See what ${target} was`), el('p', 'hint', 'Only you will see it. This burns the book up and cannot be undone.'), row);
+      return;
+    }
     card.append(el('p', 'paw-sub', `Your question to ${target}`));
     const ta = bookField('Write one question…');
     const row = el('div', 'actions');
@@ -6089,9 +6123,47 @@ function openBookBox(target) {
       socket.emit('book:ask', { to: target, q: ta.value });
       closeModal();
     });
-    row.append(btn('btn-ghost', '← Back', () => openBookBox()), ask);
-    card.append(ta, el('p', 'hint', 'This uses the book up and cannot be undone.'), row);
+    row.append(btn('btn-ghost', '← Back', up), ask);
+    card.append(ta, el('p', 'hint', 'This burns the book up and cannot be undone.'), row);
     setTimeout(() => ta.focus(), 50);
+  });
+}
+// ---------- The Grimoire: a player looks good or evil to the next Detective who investigates them ----------
+function openGrimBox(target) {
+  if (!state.me.relic?.items.find((i) => i.id === 'grimoire')) return closeModal();
+  openModal((card) => {
+    bookShell(card, 'Grimoire', 'Rare · Active, one use · Tradeable', 'grimoire');
+    const list = el('div', 'paw-list');
+    if (!target) {
+      card.append(el('p', 'paw-sub', 'Whom do you cast it on?'), el('p', 'hint', 'They will look good or evil the next time a Detective investigates them. You can pick yourself.'));
+      const alive = state.users.filter((u) => !u.moderator && !u.muted && !state.dead?.includes(key(u.name)));
+      for (const u of alive) {
+        const b = el('button', 'paw-row');
+        b.type = 'button';
+        b.append(avatar(u.name, 'sm'), el('b', '', u.name + (u.name === state.me.name ? ' (you)' : '')));
+        b.onclick = () => openGrimBox(u.name);
+        list.append(b);
+      }
+      card.append(list);
+      return;
+    }
+    const who = target === state.me.name ? 'you' : target;
+    card.append(el('p', 'paw-sub', `How should ${who} look?`));
+    for (const [look, icon, name, desc] of [['good', '😇', 'Look good', 'A Detective will see a Civilian.'], ['bad', '😈', 'Look evil', 'A Detective will see a killer.']]) {
+      const b = el('button', 'paw-row');
+      b.type = 'button';
+      const t = el('span', 'paw-text');
+      t.append(el('b', '', name), el('small', '', desc));
+      b.append(el('span', 'paw-icon', icon), t);
+      b.onclick = () => {
+        socket.emit('grimoire:use', { to: target, look });
+        closeModal();
+      };
+      list.append(b);
+    }
+    const row = el('div', 'actions');
+    row.append(btn('btn-ghost', '← Back', () => openGrimBox()));
+    card.append(list, el('p', 'hint', 'This uses the grimoire up and cannot be undone.'), row);
   });
 }
 // The dead player: a question has come through the book.
@@ -6149,7 +6221,7 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const PICS = { '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
   const RE = /🐒|🪙|🗝️?|✝️?/g;
   const has = (t) => t.includes('🐒') || (window.RELICS && /🪙|🗝|✝/.test(t));
   const swap = (node) => {

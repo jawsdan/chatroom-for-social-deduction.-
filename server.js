@@ -317,7 +317,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode() } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -870,7 +870,7 @@ const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
   graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, book: 0.08, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, grimoire: 0.08, desc: 'Good loot, and the best chance of a key. Exhausting.' },
   manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
   ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, desc: "Old stones by the river. The only place the Monkey's Paw can be found. Exhausting." },
 };
@@ -890,7 +890,8 @@ const RELIC_ITEMS = {
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
   paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
-  book: { name: 'Book of the Dead', icon: '📕', price: 400, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. One use.' },
+  book: { name: 'Book of the Dead', icon: '📕', price: 400, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. On hard difficulty it can show a dead player\'s role instead. It burns up when used.' },
+  grimoire: { name: 'Grimoire', icon: '📓', price: 350, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -959,13 +960,30 @@ function bookAsk(name, targetName, question) {
   if (!inv.book) delete inv.book;
   const me = userByName(k)?.name || name;
   if (to.bot) {
-    sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The pages stay empty. ${to.name} does not answer. The book crumbles to dust.`, tone: 'neutral' });
+    sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The pages stay empty. ${to.name} does not answer. The book burns up.`, tone: 'neutral' });
     return null;
   }
   const id = nextBookId++;
   bookAsks.set(id, { id, from: k, to: t, q });
-  sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The book crumbles to dust. Their answer will come to you here.`, tone: 'neutral' });
+  sendAbilityResult(k, { kind: 'book', text: `📕 You asked ${to.name}: "${q}" The book burns up. Their answer will come to you here.`, tone: 'neutral' });
   io.to(to.id).emit('notice', `📕 ${me} asks you a question through the Book of the Dead.`);
+  return null;
+}
+// Hard difficulty: instead of asking, the book can show the role of one dead player.
+function bookReveal(name, targetName) {
+  const k = key(name);
+  const t = key(targetName || '');
+  if (gameMode !== 'relics' || gameState !== 'running') return 'The book stays shut right now.';
+  if (!hardMode()) return 'The book only shows roles on hard difficulty.';
+  if (isDeadKey(k)) return 'The dead cannot use the book.';
+  const inv = inventory.get(k);
+  if (!(inv?.book > 0)) return 'You do not have a Book of the Dead.';
+  const to = userByName(t);
+  if (!to || t === k || !roles.has(t) || !isDeadKey(t)) return 'Pick a dead player.';
+  inv.book--;
+  if (!inv.book) delete inv.book;
+  const r = displayRole(to.name);
+  sendAbilityResult(k, { kind: 'book', text: `📕 The book shows you the dead: ${to.name} was: ${ai.ROLE_LABEL[r] || r}. The book burns up.`, tone: 'neutral' });
   return null;
 }
 function bookAnswer(name, id, answer) {
@@ -979,6 +997,25 @@ function bookAnswer(name, id, answer) {
   return null;
 }
 const bookAsksFor = (k) => [...bookAsks.values()].filter((a) => a.to === k).map((a) => ({ id: a.id, from: userByName(a.from)?.name || a.from, q: a.q }));
+// ---- The Grimoire: a player looks good or evil the next time a Detective investigates them ----
+let grimoire = new Map(); // player key -> 'good' | 'bad'
+function grimoireUse(name, targetName, look) {
+  const k = key(name);
+  const t = key(targetName || '');
+  if (gameMode !== 'relics' || gameState !== 'running') return 'The grimoire stays shut right now.';
+  if (isDeadKey(k)) return 'The dead cannot use the grimoire.';
+  const inv = inventory.get(k);
+  if (!(inv?.grimoire > 0)) return 'You do not have a Grimoire.';
+  const to = userByName(t);
+  if (!to || to.id === moderatorId || !roles.has(t) || isDeadKey(t)) return 'Pick a living player.';
+  if (look !== 'good' && look !== 'bad') return 'Choose how they should look.';
+  inv.grimoire--;
+  if (!inv.grimoire) delete inv.grimoire;
+  grimoire.set(t, look);
+  const who = t === k ? 'You' : to.name;
+  sendAbilityResult(k, { kind: 'grimoire', text: `📓 The spell is cast. ${who} will look ${look === 'good' ? 'good' : 'evil'} the next time a Detective investigates ${t === k ? 'you' : 'them'}. The grimoire crumbles to dust.`, tone: 'neutral' });
+  return null;
+}
 // ---- The Monkey's Paw: 4 wishes ----
 // wealth: 2000 coins. knowledge: learn a player's role. death: kill a player.
 // power: revive a player, protect a player (like the Doctor; yourself too), force day/night now,
@@ -1213,6 +1250,7 @@ function relicReset() {
   pawBond = new Map();
   pawSpawned = false;
   bookAsks = new Map();
+  grimoire = new Map();
   noExplore = new Map();
   prison = new Map();
   clearAutoPhase();
@@ -1291,6 +1329,11 @@ function relicExplore(name, loc) {
     giveItem(k, 'book');
     text += ' You also found a Book of the Dead! 📕 It lets you ask a dead player one question.';
     finds.push({ type: 'book' });
+  }
+  if (L.grimoire && !(inventory.get(k)?.grimoire > 0) && !userByName(k)?.bot && Math.random() < L.grimoire) {
+    giveItem(k, 'grimoire');
+    text += ' You also found a Grimoire! 📓 It changes how a player looks to a Detective.';
+    finds.push({ type: 'grimoire' });
   }
   if (L.paw && !pawSpawned && !userByName(k)?.bot && Math.random() < L.paw) {
     pawSpawned = true; // only one per match
@@ -1535,7 +1578,10 @@ function abilityResults(outcome, vig = []) {
       } else if (detectiveMode === 'manual') out.push([k, { kind: 'investigate', text: `You investigated ${pick}. The moderator will tell you what they found.`, tone: 'neutral', target: pick, pending: true }]);
       else {
         const tr = displayRole(pick);
-        const bad = looksEvil(pick);
+        // Relics: a Grimoire's spell decides this one investigation, then it is spent.
+        const spell = gameMode === 'relics' ? grimoire.get(key(pick)) : null;
+        if (spell) grimoire.delete(key(pick));
+        const bad = spell ? spell === 'bad' : looksEvil(pick);
         // Anyone evil reads like the killers in this game: "the Killer" with a lone killer, else "a Wolf".
         const label = bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
         const text = `${pick} is ${label === 'Killer' ? 'the Killer' : 'a ' + label}.`;
@@ -3079,12 +3125,27 @@ io.on('connection', (socket) => {
     if (err) return socket.emit('notice', err);
     broadcastState();
   });
+  socket.on('book:reveal', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = bookReveal(u.name, String(d?.to || ''));
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
   socket.on('book:answer', (d) => {
     const u = me();
     if (!u || isMod(socket)) return;
     const err = bookAnswer(u.name, d?.id, d?.a);
     if (err) return socket.emit('notice', err);
     socket.emit('notice', '📕 Your answer was carried back to the living.');
+    broadcastState();
+  });
+
+  socket.on('grimoire:use', (d) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = grimoireUse(u.name, String(d?.to || ''), String(d?.look || ''));
+    if (err) return socket.emit('notice', err);
     broadcastState();
   });
 
