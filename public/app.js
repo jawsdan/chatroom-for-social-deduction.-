@@ -2674,7 +2674,12 @@ function renderMerchantWalk() {
   const lane = $('merchantLane');
   const guy = $('merchantGuy');
   const img = guy.firstChild;
-  const here = !!state.merchant && relicsMode() && state.gameState === 'running';
+  // During a trial (and the hanging after it) he steps out of the way, and comes back when it is over.
+  const hanging = !!window.PixelScene?.exec;
+  const trialOn = !!state.trial || hanging;
+  clearTimeout(renderMerchantWalk._again);
+  if (hanging && state.merchant) renderMerchantWalk._again = setTimeout(renderMerchantWalk, 1500);
+  const here = !!state.merchant && relicsMode() && state.gameState === 'running' && !trialOn;
   const first = !merchantSeen;
   merchantSeen = true;
   const stopSteps = () => {
