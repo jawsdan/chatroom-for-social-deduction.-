@@ -3372,6 +3372,7 @@ const MM_ICONS = {
   chat: '<path d="M4 5.500h16v10.500H10l-4.500 3.500V16H4z"/><path d="M8.500 10.800h.01M12 10.800h.01M15.500 10.800h.01" stroke-width="2.600"/>',
   shield: '<path d="M12 3l7.500 2.800v5.700c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V5.800z"/>',
   wait: '<path d="M7 3.500h10M7 20.500h10M8 3.500c0 5 8 5.500 8 8.500s-8 3.500-8 8.500M16 3.500c0 5-8 5.500-8 8.500s8 3.500 8 8.500"/>',
+  home: '<path d="M4 11.5 12 4.5l8 7V20h-5.5v-5h-5v5H4z" fill="currentColor"/>',
   pad: '<path d="M7 8h10a4.500 4.500 0 0 1 4.400 5.400l-.700 3.400a2.300 2.300 0 0 1-4 1L15 16H9l-1.700 1.800a2.300 2.300 0 0 1-4-1l-.700-3.400A4.500 4.500 0 0 1 7 8z"/><path d="M7.500 11v3M6 12.500h3M15.500 11.500h.01M17.500 13.500h.01" stroke-width="2"/>',
 };
 function mmIcon(name) {
@@ -3453,7 +3454,8 @@ function renderMainMenu() {
   const head = el('div', 'mm-head');
   const logo = el('div', 'mm-logo');
   logo.innerHTML = dkMode() ? ART.dkbatman : ART.night;
-  if (dkMode()) head.append(logo, el('h1', '', 'The Dark Knight'), el('div', 'mm-tagline', 'Gotham needs a hero tonight'));
+  // The first page keeps the same title in every mode, so switching mode does not move anything.
+  if (dkMode() && menuPage !== 'home') head.append(logo, el('h1', '', 'The Dark Knight'), el('div', 'mm-tagline', 'Gotham needs a hero tonight'));
   else {
     // The game's logo, with the tagline under it.
     head.classList.add('mm-head-logo');
@@ -3461,7 +3463,7 @@ function renderMainMenu() {
     img.src = 'img/logo.webp?v=1';
     img.alt = 'Calling Card';
     img.draggable = false;
-    head.append(img, el('div', 'mm-tagline', trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire'));
+    head.append(img, el('div', 'mm-tagline', dkMode() ? 'Gotham needs a hero tonight' : trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire'));
   }
   card.append(head);
 
@@ -3505,7 +3507,9 @@ function renderMainMenu() {
     const charIcon = el('img');
     charIcon.src = 'img/masks.webp?v=1';
     charIcon.alt = '';
-    if (!trialsMode()) page.append(menuTab(charIcon, 'Choose character', c ? c.name : 'Random villager', openCharSelect, 'mt-char'));
+    const charTab = menuTab(charIcon, 'Choose character', trialsMode() ? 'The Trials has no characters' : c ? c.name : 'Random villager', openCharSelect, 'mt-char');
+    charTab.disabled = trialsMode();
+    page.append(charTab);
     if (!amMod() && state.moderator) {
       const m = el('p', 'mm-note', `🛡️ ${state.moderator} is the moderator.`);
       page.append(m);
@@ -3533,6 +3537,12 @@ function renderMainMenu() {
     gImg.alt = '';
     gImg.draggable = false;
     gArtBox.append(gImg);
+    // Only the picture and text fade when the mode changes; nothing else moves.
+    if (renderMainMenu._gm !== undefined && renderMainMenu._gm !== cur) gm.classList.add('gm-swap');
+    renderMainMenu._gm = cur;
+    if (!renderMainMenu._pre) {
+      renderMainMenu._pre = ['classic', 'dk-wide', 'relics-wide', 'trials-wide'].map((n) => Object.assign(new Image(), { src: `img/mode-${n}.webp?v=1` }));
+    }
     const gFoot = el('div', 'mm-gm-foot');
     const step = (d, label, sym) => {
       const b = el('button', 'mm-gm-arrow', sym);
@@ -4179,7 +4189,13 @@ function renderCharGrid() {
     // Two groups: your own characters, then the villagers (Random gives you a villager too).
     const group = o.villager || !o.id ? 'Villagers' : 'Characters';
     const prevGroup = i > 0 && (opts[i - 1].villager || !opts[i - 1].id ? 'Villagers' : 'Characters');
-    if (group !== prevGroup) grid.append(el('div', 'char-cat', group));
+    if (group !== prevGroup) {
+      const cat = el('div', 'char-cat');
+      const pill = el('span', 'char-cat-pill');
+      pill.append(mmIcon(group === 'Villagers' ? 'home' : 'people'), el('span', '', group));
+      cat.append(pill);
+      grid.append(cat);
+    }
     const holder = o.id && takenBy.get(o.id);
     const b = el('button', 'char-tile' + (mine === o.id ? ' on' : '') + (holder ? ' taken' : '') + (i === charIdx ? ' shown' : ''));
     b.type = 'button';
@@ -4196,6 +4212,7 @@ function renderCharGrid() {
     grid.append(b);
   });
   const done = $('charDone');
+  $('charBack').onclick = closeCharSelect;
   if (phone) {
     const go = (d) => {
       charBrowsed = true;
@@ -4236,7 +4253,7 @@ function renderCharGrid() {
   } else {
     grid.ontouchstart = grid.ontouchend = null;
     done.disabled = false;
-    done.textContent = mine ? 'Play as this character →' : 'Play as a random villager →';
+    done.textContent = mine ? 'Confirm Selection →' : 'Play as a random villager →';
     done.onclick = closeCharSelect;
   }
 }

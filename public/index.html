@@ -51,12 +51,20 @@
 
   <div id="charSelect" class="char-select hidden">
     <div class="join-bg"></div>
-    <div class="char-card">
-      <h1>Choose your character</h1>
-      <p class="char-sub">Your character stands by the campfire for everyone to see. Each one can only be picked by one player.</p>
-      <div id="charGrid" class="char-grid"></div>
-      <div id="charError" class="error" role="alert"></div>
-      <button type="button" id="charDone" class="btn btn-primary btn-lg btn-block">Continue →</button>
+    <div class="char-wrap">
+      <div class="char-top">
+        <div class="char-crest"><img src="img/masks.webp?v=1" alt="" draggable="false"></div>
+        <h1>Choose Your Character</h1>
+        <p class="char-sub">Your character stands by the campfire for everyone to see. Each one can only be picked by one player.</p>
+      </div>
+      <div class="char-card">
+        <div id="charGrid" class="char-grid"></div>
+        <div id="charError" class="error" role="alert"></div>
+        <div class="char-foot">
+          <button type="button" id="charBack" class="char-back">← Back</button>
+          <button type="button" id="charDone" class="char-go">Confirm Selection →</button>
+        </div>
+      </div>
     </div>
   </div>
 
