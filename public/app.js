@@ -3526,8 +3526,8 @@ function renderMainMenu() {
     gHead.onclick = () => menuGo('mode');
     const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
     const gImg = el('img');
-    // Wide paintings; The Dark Knight still uses its round emblem.
-    const gWide = { classic: 'img/mode-classic.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
+    // Every mode has a wide painting.
+    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
     if (gWide) gArtBox.classList.add('gm-wide');
     gImg.src = gWide || ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
     gImg.alt = '';
