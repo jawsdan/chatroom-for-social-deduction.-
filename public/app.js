@@ -3459,10 +3459,16 @@ function renderMainMenu() {
   else {
     // The game's logo, with the tagline under it.
     head.classList.add('mm-head-logo');
-    const img = el('img', 'game-logo');
-    img.src = 'img/logo.webp?v=1';
-    img.alt = 'Calling Card';
-    img.draggable = false;
+    // The same picture element is kept between redraws, so it never blinks away and makes the menu jump.
+    let img = renderMainMenu._logo;
+    if (!img) {
+      img = renderMainMenu._logo = el('img', 'game-logo');
+      img.src = 'img/logo.webp?v=1';
+      img.alt = 'Calling Card';
+      img.draggable = false;
+      img.width = 1065;
+      img.height = 450;
+    }
     head.append(img, el('div', 'mm-tagline', dkMode() ? 'Gotham needs a hero tonight' : trialsMode() ? 'The Trials · trust no one at the table' : 'Trust no one around the fire'));
   }
   card.append(head);

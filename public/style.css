@@ -3160,3 +3160,4 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
 #mainMenu .mm-tab.mt-char:disabled .mm-tab-arrow { visibility: hidden; }
 #mainMenu .mm-tab-text span { overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 861px) { #mainMenu .mm-rows .mm-tab-text span { white-space: nowrap; } }
+.game-logo { aspect-ratio: 1065 / 450; }
