@@ -124,6 +124,20 @@ window.CHARACTERS = [
     spotDk: { day: { x: 455, y: 700 }, night: { x: 680, y: 695 } },
     heightDk: 175,
   },
+  {
+    id: 'mishka',
+    name: 'Mishka',
+    desc: 'A fluffy tuxedo cat who never stops dancing.',
+    img: 'img/characters/mishka.webp',
+    still: 'img/characters/mishka-still.png',
+    height: 118,
+    // Front right, past the Gunslinger.
+    spot: { day: { x: 715, y: 512 }, night: { x: 715, y: 520 } },
+    spotHd: { day: { x: 1010, y: 655 }, night: { x: 1010, y: 662 } },
+    heightHd: 130,
+    spotDk: { day: { x: 960, y: 702 }, night: { x: 455, y: 692 } },
+    heightDk: 150,
+  },
 ];
 
 // ---------- Villagers ----------
