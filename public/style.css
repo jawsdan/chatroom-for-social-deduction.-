@@ -2959,8 +2959,8 @@ body.relic-ui .ability-box .side-box { margin: 4px 0 0 !important; max-height: n
   --text: #f3efff; --text-2: #cfc6ea; --muted: #a79bc9; --accent: #8b5cf6; --accent-2: #a78bfa; --accent-soft: #3a2a6e;
   color: var(--text);
 }
-#mainMenu .join-bg { background: #120d2a url(img/menu-bg.svg) center bottom / cover no-repeat; filter: none; }
-#mainMenu .join-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(6, 4, 20, 0.55)); }
+#mainMenu .join-bg { background: #120d2a url(img/menu-bg.webp?v=1) center / cover no-repeat; filter: none; }
+#mainMenu .join-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(6, 4, 20, 0.4)); }
 #mainMenu #mmCard {
   background: linear-gradient(180deg, rgba(38, 29, 66, 0.94), rgba(24, 18, 44, 0.96)) !important;
   border: 2px solid #5a4a80 !important; border-radius: 22px;
