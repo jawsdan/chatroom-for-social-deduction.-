@@ -2585,18 +2585,86 @@ $('merchantNav').onclick = () => {
   closeDrawers();
   openModal(buildMerchantBox);
 };
-// ---- The merchant in the chat: he walks in, stands there, and walks off when he leaves ----
-const MERCHANT_WALK = 'img/relics/merchant-walk.webp?v=1';
-const MERCHANT_STILL = 'img/relics/merchant.webp?v=1';
-[MERCHANT_WALK, MERCHANT_STILL].forEach((u) => (new Image().src = u));
+// ---- The merchant in the village: he walks in, stands there, and walks off when he leaves ----
+// Drawn in the same blocky style and size as the villagers. kind: 'stand' | 'a' | 'b' (the two steps).
+function drawMerchant(kind, scale = 6) {
+  const c = document.createElement('canvas');
+  c.width = 44 * scale;
+  c.height = 26 * scale;
+  const x = c.getContext('2d');
+  const R = (px, py, w, h, col) => {
+    x.fillStyle = col;
+    x.fillRect(px * scale, py * scale, w * scale, h * scale);
+  };
+  const O = '#1b1b22', P = '#8a2fb0', PD = '#5f1f7c', G = '#f0a81e', Y = '#ffd84d', W = '#7a4a26', WD = '#5a3418', WL = '#a06a38', K = '#0c0812', B = '#8a4a28';
+  const cx = 17, by = 14, stand = kind === 'stand';
+  // handle
+  R(11, by + 2, cx - 10, 3, O); R(12, by + 3, cx - 12, 1, WL);
+  // cart box
+  R(cx, by, 20, 8, O); R(cx + 1, by + 1, 18, 6, W); R(cx + 1, by + 1, 18, 1, WL); R(cx + 1, by + 4, 18, 1, WD);
+  R(cx + 5, by + 1, 1, 6, WD); R(cx + 12, by + 1, 1, 6, WD);
+  // banner
+  R(cx + 6, by, 6, 7, O); R(cx + 7, by + 1, 4, 4, P); R(cx + 8, by + 5, 2, 1, P); R(cx + 8, by + 2, 2, 2, G);
+  // goods: sack, potions, chest, crystal
+  R(cx + 1, by - 6, 6, 6, O); R(cx + 2, by - 5, 4, 5, '#c9a36a'); R(cx + 3, by - 6, 2, 1, O); R(cx + 3, by - 5, 2, 1, '#8a6a3a');
+  R(cx + 7, by - 4, 3, 4, O); R(cx + 8, by - 2, 1, 2, '#d8433a'); R(cx + 8, by - 3, 1, 1, '#e8e8f0');
+  R(cx + 10, by - 4, 3, 4, O); R(cx + 11, by - 2, 1, 2, '#3f8fe0'); R(cx + 11, by - 3, 1, 1, '#e8e8f0');
+  R(cx + 12, by - 6, 6, 6, O); R(cx + 13, by - 5, 4, 5, PD); R(cx + 13, by - 3, 4, 1, G); R(cx + 14, by - 2, 2, 1, G);
+  R(cx + 17, by - 5, 3, 5, O); R(cx + 18, by - 4, 1, 4, '#b06cf0'); R(cx + 18, by - 4, 1, 1, '#e2c4ff');
+  // lantern on a pole
+  R(cx + 19, by - 11, 1, 11, O); R(cx + 19, by - 12, 4, 1, O); R(cx + 21, by - 11, 3, 5, O); R(cx + 22, by - 10, 1, 3, Y);
+  // wheel
+  const wx = cx + 10, wy = by + 4;
+  R(wx + 1, wy, 6, 1, O); R(wx, wy + 1, 8, 6, O); R(wx + 1, wy + 7, 6, 1, O); R(wx + 1, wy + 1, 6, 6, WL); R(wx + 2, wy + 2, 4, 4, '#2a2030');
+  if (kind !== 'b') { R(wx + 3, wy + 1, 2, 6, W); R(wx + 1, wy + 3, 6, 2, W); }
+  else for (let i = 0; i < 6; i++) { R(wx + 1 + i, wy + 1 + i, 1, 1, W); R(wx + 6 - i, wy + 1 + i, 1, 1, W); }
+  R(wx + 3, wy + 3, 2, 2, WD);
+  if (stand) R(cx + 2, by + 8, 2, 4, O); // the cart rests on a prop leg
+  // the merchant himself
+  const M = (px, py, w, h, col) => R(px, py + 6, w, h, col);
+  M(2, 1, 8, 7, O); M(3, 0, 6, 1, O); M(4, -1, 5, 1, O); M(7, -2, 3, 1, O); M(9, -3, 2, 1, O);
+  M(3, 1, 6, 6, P); M(4, 0, 4, 1, P); M(7, -1, 2, 1, P); M(3, 1, 1, 6, PD);
+  M(4, 2, 5, 5, G); M(5, 3, 4, 4, K); M(5, 4, 1, 1, Y); M(8, 4, 1, 1, Y); M(6, 6, 2, 1, Y);
+  M(1, 8, 10, 10, O); M(2, 9, 8, 8, P); M(2, 9, 1, 8, PD); M(2, 8, 8, 1, G); M(2, 16, 8, 1, G);
+  M(2, 12, 8, 1, WD); M(6, 12, 1, 1, G); M(5, 13, 2, 3, PD); M(5, 13, 2, 1, G);
+  M(0, 9, 2, 5, O); M(0, 10, 1, 3, P); M(0, 13, 1, 1, G);
+  M(10, 9, 2, 3, O); M(10, 10, 1, 2, P); M(11, 11, 2, 2, O); M(12, 12, 1, 1, G);
+  if (stand) { M(2, 18, 4, 2, O); M(6, 18, 4, 2, O); M(3, 18, 2, 1, B); M(7, 18, 2, 1, B); }
+  else if (kind === 'a') { M(1, 18, 4, 2, O); M(7, 18, 4, 2, O); M(2, 18, 2, 1, B); M(8, 18, 2, 1, B); }
+  else { M(3, 18, 6, 2, O); M(4, 18, 4, 1, B); }
+  return c.toDataURL();
+}
+const MERCHANT_PICS = { stand: drawMerchant('stand'), a: drawMerchant('a'), b: drawMerchant('b') };
 let merchantAt = 'gone'; // 'gone' | 'in' | 'here' | 'out'
 let merchantSeen = false; // false until the first look: someone who joins late sees him already standing
 let merchantMove = null;
+let merchantStep = 0;
+// His spot: just outside the plaza, lower right, the same size as the villagers. Without the pixel village
+// (video backgrounds) he stands at the bottom right, above the message box.
 function merchantPlace() {
   const lane = $('merchantLane');
-  const chat = lane.parentElement.getBoundingClientRect();
+  const guy = $('merchantGuy');
+  const chat = lane.getBoundingClientRect();
+  const ps = window.PixelScene;
+  const fig = document.querySelector('#scene .firekeeper.ring.plain .fk-img');
+  let h = Math.max(40, Math.min(104, fig?.clientHeight || (isPhone() ? 56 : 84)));
+  const px = h / 22;
+  const w = 44 * px;
+  let left, feet;
   const comp = $('composer').getBoundingClientRect();
-  lane.style.bottom = Math.max(0, Math.round(chat.bottom - (comp.height ? comp.top : chat.bottom))) + 'px';
+  const floor = (comp.height ? comp.top : chat.bottom) - chat.top - 6;
+  if (ps?.active && ps.plaza?.rx) {
+    const { cx, cy, rx, ry } = ps.plaza;
+    left = cx + rx * 0.5;
+    feet = Math.min(floor, cy + ry + h * 0.62);
+  } else {
+    left = chat.width * 0.9 - w;
+    feet = floor;
+  }
+  left = Math.max(4, Math.min(chat.width - w - 4, left));
+  guy.style.left = Math.round(left) + 'px';
+  guy.style.top = Math.round(feet - 26 * px) + 'px';
+  guy.firstChild.style.height = Math.round(26 * px) + 'px';
 }
 addEventListener('resize', () => merchantAt !== 'gone' && merchantPlace());
 function renderMerchantWalk() {
@@ -2606,19 +2674,27 @@ function renderMerchantWalk() {
   const here = !!state.merchant && relicsMode() && state.gameState === 'running';
   const first = !merchantSeen;
   merchantSeen = true;
+  const stopSteps = () => {
+    clearInterval(merchantStep);
+    merchantStep = 0;
+  };
   const stand = () => {
     merchantMove?.cancel();
     merchantMove = null;
+    stopSteps();
     merchantAt = 'here';
     guy.classList.remove('walking');
-    img.src = MERCHANT_STILL;
+    img.src = MERCHANT_PICS.stand;
   };
   const walk = (from, to, then) => {
     merchantMove?.cancel();
+    stopSteps();
     guy.classList.add('walking');
-    img.src = MERCHANT_WALK;
+    let f = 0;
+    img.src = MERCHANT_PICS.a;
+    merchantStep = setInterval(() => (img.src = MERCHANT_PICS[++f % 2 ? 'b' : 'a']), 210);
     const dist = Math.abs(to - from);
-    merchantMove = guy.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: Math.max(1800, (dist / 85) * 1000), easing: 'linear', fill: 'forwards' });
+    merchantMove = guy.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: Math.max(1800, (dist / 70) * 1000), easing: 'linear', fill: 'forwards' });
     const mine = merchantMove;
     mine.finished.then(() => mine === merchantMove && then()).catch(() => {});
   };
@@ -2628,7 +2704,6 @@ function renderMerchantWalk() {
     if (first) return stand();
     // In from the right edge to his spot.
     merchantAt = 'in';
-    img.src = MERCHANT_WALK;
     walk(lane.clientWidth - guy.offsetLeft + 10, 0, stand);
   } else if (!here && (merchantAt === 'here' || merchantAt === 'in')) {
     // He keeps walking the way he faces, out of the left side.
@@ -2637,6 +2712,7 @@ function renderMerchantWalk() {
       merchantAt = 'gone';
       merchantMove?.cancel();
       merchantMove = null;
+      stopSteps();
       lane.classList.add('hidden');
     });
   } else if (merchantAt !== 'gone') merchantPlace();
