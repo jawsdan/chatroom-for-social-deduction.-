@@ -3334,7 +3334,12 @@ body.menu-open .merchant-lane { display: none; }
 body.relic-ui.rl-noplayers #playersCard { display: none; }
 body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 
-/* Role overview: the painted scroll and magnifying glass, as a background so it never blinks. */
-#mainMenu .mm-tab.mt-overview .mm-tab-icon { background: #2a1646 url(img/role-overview.webp?v=1) center / 114% no-repeat !important; }
-#mainMenu .mm-tab.mt-overview .mm-tab-icon > * { display: none; }
-#mainMenu::before { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; background: url(img/role-overview.webp?v=1) center / contain no-repeat; }
+/* Painted menu icons (role overview, players, game settings, settings, go to chat), as backgrounds so they never blink. */
+#mainMenu .mm-tab:is(.mt-overview, .mt-players, .mt-settings, .mt-prefs, .mt-chat) .mm-tab-icon { background: #2a1646 center / 114% no-repeat !important; }
+#mainMenu .mm-tab.mt-overview .mm-tab-icon { background-image: url(img/role-overview.webp?v=1) !important; }
+#mainMenu .mm-tab.mt-players .mm-tab-icon { background-image: url(img/icon-players.webp?v=1) !important; }
+#mainMenu .mm-tab.mt-settings .mm-tab-icon { background-image: url(img/icon-settings.webp?v=1) !important; }
+#mainMenu .mm-tab.mt-prefs .mm-tab-icon { background-image: url(img/icon-prefs.webp?v=1) !important; }
+#mainMenu .mm-tab.mt-chat .mm-tab-icon { background-image: url(img/icon-chat.webp?v=1) !important; }
+#mainMenu .mm-tab:is(.mt-overview, .mt-players, .mt-settings, .mt-prefs, .mt-chat) .mm-tab-icon > * { display: none; }
+#mainMenu::before { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; background: url(img/role-overview.webp?v=1), url(img/icon-players.webp?v=1), url(img/icon-settings.webp?v=1), url(img/icon-chat.webp?v=1), url(img/icon-prefs.webp?v=1); }
