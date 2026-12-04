@@ -960,6 +960,7 @@ function renderNav() {
   if (rl) $('coinLabel').textContent = `${rl.coins} coin${rl.coins === 1 ? '' : 's'}` + (rl.keys ? ` · 🗝️ ${rl.keys}` : '');
   $('merchantNav').classList.toggle('hidden', !state.merchant || !(rl || rm));
   refreshMerchantBox();
+  renderMerchantWalk();
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
   if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
@@ -2584,6 +2585,63 @@ $('merchantNav').onclick = () => {
   closeDrawers();
   openModal(buildMerchantBox);
 };
+// ---- The merchant in the chat: he walks in, stands there, and walks off when he leaves ----
+const MERCHANT_WALK = 'img/relics/merchant-walk.webp?v=1';
+const MERCHANT_STILL = 'img/relics/merchant.webp?v=1';
+[MERCHANT_WALK, MERCHANT_STILL].forEach((u) => (new Image().src = u));
+let merchantAt = 'gone'; // 'gone' | 'in' | 'here' | 'out'
+let merchantSeen = false; // false until the first look: someone who joins late sees him already standing
+let merchantMove = null;
+function merchantPlace() {
+  const lane = $('merchantLane');
+  const chat = lane.parentElement.getBoundingClientRect();
+  const comp = $('composer').getBoundingClientRect();
+  lane.style.bottom = Math.max(0, Math.round(chat.bottom - (comp.height ? comp.top : chat.bottom))) + 'px';
+}
+addEventListener('resize', () => merchantAt !== 'gone' && merchantPlace());
+function renderMerchantWalk() {
+  const lane = $('merchantLane');
+  const guy = $('merchantGuy');
+  const img = guy.firstChild;
+  const here = !!state.merchant && relicsMode() && state.gameState === 'running';
+  const first = !merchantSeen;
+  merchantSeen = true;
+  const stand = () => {
+    merchantMove?.cancel();
+    merchantMove = null;
+    merchantAt = 'here';
+    guy.classList.remove('walking');
+    img.src = MERCHANT_STILL;
+  };
+  const walk = (from, to, then) => {
+    merchantMove?.cancel();
+    guy.classList.add('walking');
+    img.src = MERCHANT_WALK;
+    const dist = Math.abs(to - from);
+    merchantMove = guy.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: Math.max(1800, (dist / 85) * 1000), easing: 'linear', fill: 'forwards' });
+    const mine = merchantMove;
+    mine.finished.then(() => mine === merchantMove && then()).catch(() => {});
+  };
+  if (here && (merchantAt === 'gone' || merchantAt === 'out')) {
+    lane.classList.remove('hidden');
+    merchantPlace();
+    if (first) return stand();
+    // In from the right edge to his spot.
+    merchantAt = 'in';
+    img.src = MERCHANT_WALK;
+    walk(lane.clientWidth - guy.offsetLeft + 10, 0, stand);
+  } else if (!here && (merchantAt === 'here' || merchantAt === 'in')) {
+    // He keeps walking the way he faces, out of the left side.
+    merchantAt = 'out';
+    walk(0, -(guy.offsetLeft + guy.offsetWidth + 30), () => {
+      merchantAt = 'gone';
+      merchantMove?.cancel();
+      merchantMove = null;
+      lane.classList.add('hidden');
+    });
+  } else if (merchantAt !== 'gone') merchantPlace();
+}
+$('merchantGuy').onclick = () => state.merchant && merchantAt === 'here' && $('merchantNav').onclick();
 function refreshMerchantBox() {
   const card = $('modalCard');
   if ($('modal').classList.contains('hidden') || !card.classList.contains('merchant-box')) return;
