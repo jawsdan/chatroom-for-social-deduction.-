@@ -180,6 +180,7 @@ function knownRole(name) {
   if (state.me.wolfmates?.some((n) => key(n) === k)) return state.me.packRoles?.[k] || 'werewolf';
   const fam = state.me.family?.find((f) => key(f.name) === k);
   if (fam) return fam.role;
+  if (state.deadRoles?.[k]) return state.deadRoles[k]; // easy difficulty: the dead show their role
   return null;
 }
 // Small round role picture to use next to text.
@@ -1404,7 +1405,7 @@ function renderRolesCard() {
     const dr = el('div', 'stepper-row');
     dr.append(el('span', 'stepper-label', '🎚️ Difficulty'));
     const dsg = el('div', 'mini-seg');
-    for (const [v, t] of [['normal', 'Normal'], ['hard', 'Hard']]) {
+    for (const [v, t] of [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]) {
       const b = el('button', cfg.difficulty === v ? 'on' : '', t);
       b.type = 'button';
       b.title = v === 'hard' ? 'Hard: nobody is told when a villain is sent to Arkham' : 'Normal: everyone is told when a villain is sent to Arkham';
@@ -1474,7 +1475,7 @@ function renderRolesCard() {
     r.append(sg);
     box.append(r);
   };
-  toggleRow('🎚️ Difficulty', 'difficulty', [['normal', 'Normal'], ['hard', 'Hard']], (v) =>
+  toggleRow('🎚️ Difficulty', 'difficulty', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], (v) =>
     v === 'hard' ? 'Hard: nothing about roles is shown on death (no family announcements, no werewolf death animation)' : 'Normal: family changes are announced and werewolf deaths show their own animation'
   );
   toggleRow('🦇 Interrogate', 'interrogate', [[true, 'On'], [false, 'Off']], (v) =>
@@ -1803,7 +1804,7 @@ function buildRoleSetup(box) {
     stepper(bad, 'alien', 'Alien', 'alien');
   }
   const setSec = section('settings', '⚙️ Settings');
-  row(setSec, [], '🎚️ Difficulty', seg('difficulty', [['normal', 'Normal'], ['hard', 'Hard']], (v) => (v === 'hard' ? 'Hard: nothing about roles is shown on death' : 'Normal: deaths and role changes are announced')));
+  row(setSec, [], '🎚️ Difficulty', seg('difficulty', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], (v) => (v === 'hard' ? 'Hard: nothing about roles is shown on death' : v === 'easy' ? 'Easy: every role is revealed on death' : 'Normal: deaths and role changes are announced')));
   if (!dkMode() && !trialsMode()) {
     row(setSec, [], '🦇 Batman can interrogate', seg('interrogate', [[true, 'On'], [false, 'Off']]), null, null, 'only with 4+ wolves');
     const mode = state.modView.detectiveMode;
@@ -2006,7 +2007,7 @@ function buildGameSetup(page) {
     return sg;
   };
   const rules = panel('rules', 'gp-rules', 'Game Rules', 'Core settings that control how the game works.');
-  rule(rules, '📊', 'Difficulty', cfg.difficulty === 'hard' ? 'Nothing about roles is shown on death' : 'Deaths and role changes are announced', segOf([['normal', 'Normal'], ['hard', 'Hard']], cfg.difficulty, (v) => set({ difficulty: v })));
+  rule(rules, '📊', 'Difficulty', cfg.difficulty === 'hard' ? 'Nothing about roles is shown on death' : cfg.difficulty === 'easy' ? 'Every role is revealed on death' : 'Only a killer\'s death gives itself away', segOf([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], cfg.difficulty, (v) => set({ difficulty: v })));
   if (!dkMode() && !trialsMode()) {
     const sw = el('button', 'gs-switch' + (cfg.interrogate ? ' on' : ''));
     sw.type = 'button';

@@ -283,6 +283,7 @@ function broadcastState() {
     wipe: { votes: wipeVotes.size, needed: wipeVoters().length, voters: [...wipeVotes].map((id) => users.get(id)?.name).filter(Boolean), eligible: wipeVoters().map((u) => u.name) },
     clues,
     dead: [...killedNames],
+    deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k)).map((k) => [k, displayRole(k) || 'civilian'])) : null,
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
     merchant: merchantPublic(),
@@ -629,6 +630,12 @@ function canInterrogate(k) {
   return roles.get(k) === 'batman' && roleConfig.interrogate && startWolves >= 4 && !familyFlags.interrogateLost && !isDeadKey(k);
 }
 const hardMode = () => roleConfig.difficulty === 'hard';
+// Easy: every dead player's role is shown to everyone.
+const easyMode = () => roleConfig.difficulty === 'easy' && gameMode !== 'trials';
+const deadRoleLabel = (name) => {
+  const r = displayRole(name) || 'civilian';
+  return (dk() && DK_LABEL[r]) || ai.ROLE_LABEL[r] || r;
+};
 // Players this actor may pick tonight.
 // Players this Detective already investigated (result known or waiting on the moderator).
 // lowercase name -> 'Wolf' | 'Killer' | 'Civilian' | null (still waiting)
@@ -1624,6 +1631,7 @@ function pairLine(host, guest) {
 function revealDeath({ victim, card, announce = true, together }) {
   // The death story is shown in the morning pop-up; the chat only gets a short line.
   if (announce) systemLobby(toArkham(victim) ? `🏚️ ${victim} was sent to Arkham Asylum.` : together ? `☠️ ${victim} and ${together} were found dead together.` : `☠️ ${victim} was found dead.`);
+  if (easyMode() && roles.has(key(victim))) systemLobby(`🪦 ${victim} was: ${deadRoleLabel(victim)}.`);
   if (card) addClue('card', victim, card);
   // The Crooked Cop's forgery replaces the victim's real manifesto.
   const fake = forged && forged.target === key(victim) && forged.text ? forged.text : null;
@@ -2766,7 +2774,7 @@ io.on('connection', (socket) => {
       if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = n;
     }
     if (['auto', 'on', 'off'].includes(cfg.family)) roleConfig.family = cfg.family;
-    if (['normal', 'hard'].includes(cfg.difficulty)) roleConfig.difficulty = cfg.difficulty;
+    if (['easy', 'normal', 'hard'].includes(cfg.difficulty)) roleConfig.difficulty = cfg.difficulty;
     if (typeof cfg.interrogate === 'boolean') roleConfig.interrogate = cfg.interrogate;
     for (const r of ['harley', 'ivy', 'clayface']) if (typeof cfg[r] === 'boolean') roleConfig[r] = cfg[r];
     broadcastState();
