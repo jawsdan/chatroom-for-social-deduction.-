@@ -3710,7 +3710,7 @@ function renderMainMenu() {
     const modeIcon = el('img');
     modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
-    if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Roles · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
+    if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Game setup · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
     page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
@@ -3805,7 +3805,7 @@ function renderMainMenu() {
     }, 'mt-sfx'));
   } else if (menuPage === 'settings') {
     back('Game settings');
-    page.append(menuTab('🎭', 'Roles', randomizeOnStart ? 'Random roles when the game starts' : 'You hand out the roles', () => menuGo('roles'), 'mt-roles'));
+    page.append(menuTab('🎭', 'Game setup', randomizeOnStart ? 'Roles and difficulty · random roles at start' : 'Roles and difficulty · you hand out the roles', () => menuGo('roles'), 'mt-roles'));
     const modOff = state.display?.filters === false;
     page.append(menuTab('✨', 'Filters', `Role filters ${modOff ? 'off' : 'on'} · Batman filter ${state.display?.batman === false ? 'off' : 'on'}`, () => menuGo('filters'), 'mt-filters-all'));
     const pix = state.display?.background !== 'video';
@@ -3876,7 +3876,7 @@ function renderMainMenu() {
       page.append(row, el('p', 'mm-note', 'Bots are fake players for testing. They get roles and vote.'));
     }
   } else if (menuPage === 'roles') {
-    back('Roles');
+    back('Game setup');
     const lab = el('label', 'start-check');
     const cb = el('input');
     cb.type = 'checkbox';
