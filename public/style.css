@@ -3506,3 +3506,6 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .coffee-box .cf-text { margin: 0 0 16px; font-size: 0.92rem; line-height: 1.4; opacity: 0.85; }
 .coffee-box .cf-actions { display: flex; gap: 10px; justify-content: center; }
 .coffee-box .cf-actions button { flex: 1; }
+
+/* The Kill badge has a lot of detail, so it is drawn bigger than the other small pictures. */
+.paw-ico.kill-ico { width: 1.9em; height: 1.9em; vertical-align: -0.55em; margin: -0.3em -0.1em; }

@@ -6569,7 +6569,7 @@ setInterval(() => {
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
-      img.className = m[0] === '🧭' ? 'paw-ico paw-ico-sq' : 'paw-ico';
+      img.className = m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
       img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
       frag.append(img);
