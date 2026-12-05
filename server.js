@@ -1718,6 +1718,14 @@ function abilityResults(outcome, vig = []) {
         const text = `${pick} is ${label}.`;
         const clue = { id: nextClueId++, kind: 'check', about: pick, result: bad ? 'wolf' : 'civilian', label, text, ts: now(), private: true };
         out.push([k, { kind: 'investigate', text, tone: bad ? 'bad' : 'good', target: pick, clue }]);
+      } else if (r === 'mossad') {
+        // Mossad learns the player's actual role (spells and possession do not fool him).
+        const shown = displayRole(pick) || 'civilian';
+        const label = ai.ROLE_LABEL[shown] || shown;
+        const bad = isWolfRole(roles.get(key(pick)));
+        const text = `${pick} is ${/^the /i.test(label) ? label : (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label}.`;
+        const clue = { id: nextClueId++, kind: 'check', about: pick, result: bad ? 'wolf' : 'civilian', label, text, ts: now(), private: true };
+        out.push([k, { kind: 'investigate', text, tone: bad ? 'bad' : 'good', target: pick, clue }]);
       } else if (detectiveMode === 'manual') out.push([k, { kind: 'investigate', text: `You investigated ${pick}. The moderator will tell you what they found.`, tone: 'neutral', target: pick, pending: true }]);
       else {
         const tr = displayRole(pick);
