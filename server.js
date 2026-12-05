@@ -48,6 +48,7 @@ let moderatorId = null;
 let lobby = [];
 let modThreads = new Map(); // lowercase name -> [messages]  (private player <-> moderator)
 let wolfChat = []; // night-only chat for werewolves
+let mafiaChat = []; // night-only chat for the Mafia team (Relics)
 let roles = new Map(); // lowercase name -> role (one of ROLES)
 let protectedNames = new Set(); // lowercase names the moderator marked as protected
 let mutedNames = new Set(); // lowercase names muted until the chat is wiped
@@ -333,7 +334,8 @@ function broadcastState() {
       privateClues: privateClues.get(key(u.name)) || [],
       abilityLog: abilityLog.get(key(u.name)) || [],
       role: id === moderatorId ? null : myRole,
-      wolfAccess: hasWolfAccess(id),
+      wolfAccess: hasWolfAccess(id) || hasMafiaAccess(id),
+      den: hasMafiaAccess(id) ? 'mafia' : null,
       // The family (Mother, Father, Son) know each other. On Hard they only see the family roles, not what anyone turned into.
       family: familyFor(u.name, id),
       // Civilians who are alive can vote for a mayor until one is elected (secret: only the counts are shown).
@@ -464,15 +466,36 @@ function pushModThread(memberName, m) {
 }
 
 // ---- Wolf den ----
+// The Mafia team has its own private chat. It uses the same chat tab as the wolf den, but the two
+// teams never see each other's messages. The moderator reads both in one place (Mafia marked 🎩).
+function hasMafiaAccess(socketId) {
+  if (socketId === moderatorId || !mafiaOn() || gameState === 'assigning') return false;
+  const u = users.get(socketId);
+  if (!u || !isMafiaRole(roles.get(key(u.name)))) return false;
+  let n = 0;
+  for (const r of roles.values()) if (isMafiaRole(r)) n++;
+  return n >= 2;
+}
+const forMod = (m) => ({ ...m, text: '🎩 Mafia · ' + m.text });
+function denHistory(id) {
+  if (id === moderatorId) return mafiaChat.length ? [...wolfChat, ...mafiaChat.map(forMod)].sort((a, b) => a.ts - b.ts || a.id - b.id) : wolfChat;
+  if (hasMafiaAccess(id)) return mafiaChat;
+  return hasWolfAccess(id) ? wolfChat : null;
+}
 function sendWolfHistoryToAll() {
   for (const [sid, sock] of io.sockets.sockets) {
     if (!users.has(sid)) continue;
-    sock.emit('wolf:history', hasWolfAccess(seatId(sid)) ? wolfChat : null);
+    sock.emit('wolf:history', denHistory(seatId(sid)));
   }
 }
 function pushWolf(m) {
   push(wolfChat, m);
-  for (const id of users.keys()) if (hasWolfAccess(id)) io.to(id).emit('wolf:message', m);
+  for (const id of users.keys()) if (hasWolfAccess(id) && !hasMafiaAccess(id)) io.to(id).emit('wolf:message', m);
+}
+function pushMafia(m) {
+  push(mafiaChat, m);
+  for (const id of users.keys()) if (hasMafiaAccess(id)) io.to(id).emit('wolf:message', m);
+  if (moderatorId && seatId(moderatorId) === moderatorId) io.to(moderatorId).emit('wolf:message', forMod(m));
 }
 
 // ---- Votes ----
@@ -496,6 +519,7 @@ function wipeEverything(reason) {
   lobby = [];
   modThreads = new Map();
   wolfChat = [];
+  mafiaChat = [];
   roles = new Map();
   protectedNames = new Set();
   mutedNames = new Set();
@@ -2866,7 +2890,7 @@ io.on('connection', (socket) => {
     sendOwnThread(socket);
     sendSeen(socket);
     socket.emit('ai:history', aiThread(name));
-    socket.emit('wolf:history', hasWolfAccess(socket.id) ? wolfChat : null);
+    socket.emit('wolf:history', denHistory(socket.id));
     socket.emit('phase:changed', { phase, silent: true });
     systemLobby(`${name} joined the lobby.`);
     broadcastState();
@@ -3334,12 +3358,14 @@ io.on('connection', (socket) => {
   socket.on('wolf:send', (text) => {
     const u = me();
     const t = cleanText(text);
-    if (!u || !t || !hasWolfAccess(seatId(socket.id))) return;
+    const mob = hasMafiaAccess(seatId(socket.id));
+    if (!u || !t || (!mob && !hasWolfAccess(seatId(socket.id)))) return;
     if (!isMod(socket)) {
-      if (phase !== 'night') return socket.emit('notice', dk() ? 'Amusement Mile only opens at night.' : 'The wolf den only opens at night.');
+      if (phase !== 'night') return socket.emit('notice', mob ? 'The Mafia only meets at night.' : dk() ? 'Amusement Mile only opens at night.' : 'The wolf den only opens at night.');
       if (mutedNames.has(key(u.name))) return socket.emit('notice', 'You are muted. You can only talk to the moderator.');
     }
-    pushWolf(msg(u.name, t, { moderator: isMod(socket) }));
+    if (mob) pushMafia(msg(u.name, t));
+    else pushWolf(msg(u.name, t, { moderator: isMod(socket) }));
   });
 
   // ---- Phase ----

@@ -20,6 +20,8 @@ const unreadThreads = new Set();
 let modUnread = 0;
 let lobbyUnread = 0;
 let wolfUnread = 0;
+// A Mafia member's team chat uses the wolf den's tab, with its own name and messages.
+const mafiaDen = () => state?.me?.den === 'mafia';
 let currentPhase = 'day';
 let trialPopupShownFor = null;
 let lastRendered = null; // { from, ts } of the last message drawn, for grouping
@@ -529,7 +531,7 @@ socket.on('mod:update', ({ thread, message }) => {
 
 socket.on('phase:changed', ({ phase, silent }) => {
   setPhase(phase, !silent);
-  if (!silent && phase === 'night' && state?.me?.wolfAccess && !amMod()) setTimeout(() => toast(dkMode() ? '🎡 Amusement Mile is open. Time to scheme!' : '🐺 The wolf den is open. Plan your target!'), 1800);
+  if (!silent && phase === 'night' && state?.me?.wolfAccess && !amMod()) setTimeout(() => toast(mafiaDen() ? '🎩 The Mafia is meeting. Plan your night!' : dkMode() ? '🎡 Amusement Mile is open. Time to scheme!' : '🐺 The wolf den is open. Plan your target!'), 1800);
   if (state) renderAll(false);
 });
 
@@ -960,8 +962,8 @@ function renderNav() {
   $('wolfNav').title = state.phase === 'night' ? 'Open now' : 'Opens at night';
   $('disguiseNav').classList.toggle('hidden', !state.me.disguise);
   if (state.me.disguise) $('disguiseMeta').textContent = '';
-  document.querySelector('#wolfNav .nav-label').textContent = dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
-  document.querySelector('#wolfNav .ri').src = (ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
+  document.querySelector('#wolfNav .nav-label').textContent = mafiaDen() ? 'Mafia chat' : dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
+  document.querySelector('#wolfNav .ri').src = (ROLE_IMG[mafiaDen() ? 'godfather' : dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
   const rl = state.me.relic;
   const rm = amMod() && state.modView?.relic;
@@ -1025,8 +1027,12 @@ function renderHeader() {
     }
   } else if (channel === 'wolf') {
     const wolves = (amMod() ? Object.entries(state.modView?.roles || {}).filter(([, r]) => r === 'werewolf' || r === 'joker' || DK_VILLAINS.includes(r)).map(([k]) => displayName(k)) : state.me.wolfmates);
-    title.textContent = dkMode() ? '🎡 Amusement Mile' : '🐺 Wolf den';
-    sub.textContent = dkMode()
+    title.textContent = mafiaDen() ? '🎩 Mafia chat' : dkMode() ? '🎡 Amusement Mile' : amMod() && state.mafia ? '🐺 Wolf den · 🎩 Mafia' : '🐺 Wolf den';
+    sub.textContent = mafiaDen()
+      ? (state.phase === 'night' ? 'Open now' : 'Closed until night') + ` · secret chat for the Mafia team${wolves.length ? ': ' + wolves.join(', ') : ''}`
+      : amMod() && state.mafia
+      ? 'You read both teams here. Mafia messages are marked 🎩. What you write goes to the wolves only.'
+      : dkMode()
       ? (state.phase === 'night' ? 'Open' : 'Closed until night') + " · where Gotham's villains meet to scheme"
       : (state.phase === 'night' ? 'Open now' : 'Closed until night') + ` · secret chat for the werewolves${wolves.length ? ': ' + wolves.join(', ') : ''}`;
   }
@@ -1345,11 +1351,11 @@ function renderComposer() {
     if (amMod()) ph = dkMode() ? 'Message the villains (as moderator)…' : 'Message the wolves (as moderator)…';
     else if (state.phase !== 'night') {
       disabled = true;
-      ph = dkMode() ? '🌙 Amusement Mile opens at night.' : '🌙 The wolf den opens at night.';
+      ph = mafiaDen() ? '🌙 The Mafia meets at night.' : dkMode() ? '🌙 Amusement Mile opens at night.' : '🌙 The wolf den opens at night.';
     } else if (amMuted()) {
       disabled = true;
       ph = state.me.dead && state.dead?.includes(key(me)) ? '💀 You are dead. You can only talk to the moderator.' : '🔇 You are muted. You can only talk to the moderator.';
-    } else ph = dkMode() ? 'Scheme with the villains…' : 'Plan your target with the pack…';
+    } else ph = mafiaDen() ? 'Plan the night with the Mafia…' : dkMode() ? 'Scheme with the villains…' : 'Plan your target with the pack…';
   }
   input.disabled = disabled;
   send.disabled = disabled;
@@ -2430,7 +2436,7 @@ function appendMessage(m, live = true) {
       txt.append(el('div', 'check-kicker', '🔍 Investigation result'));
       const line = el('div', 'check-line');
       const lbl = m.check.label || (wolf ? 'Wolf' : 'Civilian');
-      line.append(el('b', '', m.check.target), document.createTextNode(' is '), el('b', 'check-verdict ' + (wolf ? 'wolf' : 'civ'), lbl === 'Killer' ? 'the Killer' : 'a ' + lbl));
+      line.append(el('b', '', m.check.target), document.createTextNode(' is '), el('b', 'check-verdict ' + (wolf ? 'wolf' : 'civ'), lbl === 'Killer' ? 'the Killer' : lbl === 'Mafia' ? 'in the Mafia' : /^the /i.test(lbl) ? lbl : (/^[aeiou]/i.test(lbl) ? 'an ' : 'a ') + lbl));
       txt.append(line);
       r.append(art, txt);
       bubble.append(r);
@@ -4964,7 +4970,7 @@ function renderPhoneDock() {
   if (!state.moderator && !amMuted()) items.push({ id: 'claim', icon: '🛡️', label: 'Be mod', badge: '!', go: () => socket.emit('mod:claim') });
   items.push({ id: 'lobby', icon: '#', label: 'Lobby', on: channel === 'lobby', badge: pill(lobbyUnread), go: () => switchChannel('lobby') });
   items.push({ id: 'mod', icon: '🛡️', label: amMod() ? 'Inbox' : 'Mod', on: channel === 'mod', badge: pill(modUnread), go: () => switchChannel('mod') });
-  if (state.me.wolfAccess) items.push({ id: 'wolf', img: dkMode() ? 'dkjoker' : 'werewolf', label: dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
+  if (state.me.wolfAccess) items.push({ id: 'wolf', img: mafiaDen() ? 'godfather' : dkMode() ? 'dkjoker' : 'werewolf', label: mafiaDen() ? 'Mafia' : dkMode() ? 'Mile' : trialsMode() ? 'Coven' : 'Wolves', on: channel === 'wolf', badge: pill(wolfUnread), lock: state.phase !== 'night', go: () => switchChannel('wolf') });
   if (false && state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
   if (state.merchant && state.me.relic) items.push({ id: 'merchant', icon: '🛒', label: 'Merchant', badge: '!', go: () => $('merchantNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
