@@ -29,7 +29,7 @@ const ROLE = {
   godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
   mossad: { label: 'Mossad', icon: '🕶️', color: '#1e3a8a', desc: 'You work for the Mafia. Each night, Investigate one player and learn whether they are a killer. On Easy difficulty you can also cover up three Mafia kills, so nobody is told what the victim was.' },
   bagman: { label: 'Banker', icon: '💰', color: '#7f1d1d', desc: 'You collect for the Mafia. Each night, pick up to three players: you take 10 coins from each, or 100 from anyone holding more than 1000.' },
-  dajjal: { label: 'Dajjal', icon: '👁️', color: '#7f1d1d', desc: 'The false prophet, on the Mafia\'s side. If you die you rise again on the third day, and the village is told you are the Prophet. A Detective still sees you as evil.' },
+  dajjal: { label: 'Dajjal', icon: '👁️', color: '#7f1d1d', desc: 'The false prophet, on the Mafia\'s side. If you die you rise again on the third day, just like the Prophet. Nobody is told who you are: talk your way into being believed. A Detective still sees you as evil.' },
   civilian: { label: 'Civilian', icon: '🧑‍🌾', color: 'var(--success)', desc: 'You have no special power, but your voice and your vote matter. Watch closely, find the killers and vote them out before it is too late.' },
   werewolf: { label: 'Werewolf', icon: '🐺', color: 'var(--danger)', desc: 'You hunt with your pack. Each night, plan in the wolf den and pick your victim with Kill. The whole pack must choose the same player. By day, blend in with the village.' },
   serialkiller: { label: 'Serial Killer', icon: '🔪', color: 'var(--danger)', desc: 'You work alone. Each night, choose your next victim with Kill, or let them live one more night. Leave your calling card behind, and never get caught.' },
@@ -549,7 +549,7 @@ function roleCard(card, role, preview = false) {
   }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
-  const article = { joker: 'the ', vigilante: 'the ', batman: '' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
+  const article = { joker: 'the ', vigilante: 'the ', dajjal: 'the ', batman: '' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
   // Names like "The Batman" or "Harley Quinn" need no "a" in front.
   const named = DK_VILLAINS.includes(role) || (dkMode() && DK_SKIN[role] && role !== 'civilian');
   card.append(el('h2', '', `You are ${named ? '' : article}${r.label}`));

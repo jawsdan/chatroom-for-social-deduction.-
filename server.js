@@ -307,7 +307,7 @@ function broadcastState() {
     clues,
     dead: [...killedNames],
     mafia: mafiaOn(),
-    deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k) && !coveredDead.has(k)).map((k) => [k, publicDeadRole(k)])) : null,
+    deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k) && !coveredDead.has(k) && !hiddenDead(k)).map((k) => [k, publicDeadRole(k)])) : null,
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
     merchant: merchantPublic(),
@@ -672,8 +672,9 @@ function canInterrogate(k) {
 const hardMode = () => roleConfig.difficulty === 'hard';
 // Easy: every dead player's role is shown to everyone.
 const easyMode = () => roleConfig.difficulty === 'easy' && gameMode !== 'trials';
-// What everyone is told a dead player was. The Dajjal passes for the Prophet while he waits to rise.
-const publicDeadRole = (k) => (roles.get(k) === 'dajjal' && prophetRise.has(k) ? 'prophet' : displayRole(k) || 'civilian');
+// What everyone is told a dead player was. A Dajjal waiting to rise is not shown at all, so he can claim what he likes.
+const hiddenDead = (k) => roles.get(k) === 'dajjal' && prophetRise.has(k);
+const publicDeadRole = (k) => displayRole(k) || 'civilian';
 const deadRoleLabel = (name) => {
   const r = publicDeadRole(key(name));
   return (dk() && DK_LABEL[r]) || ai.ROLE_LABEL[r] || r;
@@ -1587,9 +1588,10 @@ function raiseProphets() {
     mutedNames.delete(k);
     deathAt.delete(k);
     const name = userByName(k)?.name || k;
-    systemLobby(`✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
+    // With the Mafia in play the Dajjal can rise too, so the village is never told which one it was.
+    systemLobby(mafiaOn() ? `✝️ On the third day after their death, ${name} has risen from the dead, and walks among the living again.` : `✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
     io.emit('prophet:risen', { name });
-    sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead, and the village was told you are the Prophet. Use it. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
+    sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead. Nobody was told what you are: let them believe you are the Prophet. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
   }
 }
 
@@ -1766,7 +1768,7 @@ function pairLine(host, guest) {
 function revealDeath({ victim, card, announce = true, together }) {
   // The death story is shown in the morning pop-up; the chat only gets a short line.
   if (announce) systemLobby(toArkham(victim) ? `🏚️ ${victim} was sent to Arkham Asylum.` : together ? `☠️ ${victim} and ${together} were found dead together.` : `☠️ ${victim} was found dead.`);
-  if (easyMode() && roles.has(key(victim)) && !coveredDead.has(key(victim))) systemLobby(`🪦 ${victim} was: ${deadRoleLabel(victim)}.`);
+  if (easyMode() && roles.has(key(victim)) && !coveredDead.has(key(victim)) && !hiddenDead(key(victim))) systemLobby(`🪦 ${victim} was: ${deadRoleLabel(victim)}.`);
   if (card) addClue('card', victim, card);
   // The Crooked Cop's forgery replaces the victim's real manifesto.
   const fake = forged && forged.target === key(victim) && forged.text ? forged.text : null;

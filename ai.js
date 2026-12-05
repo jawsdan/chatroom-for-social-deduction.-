@@ -12,7 +12,7 @@ const ROLE_LABEL = {
   godfather: 'Godfather',
   mossad: 'Mossad',
   bagman: 'Banker',
-  dajjal: 'Dajjal',
+  dajjal: 'The Dajjal',
   civilian: 'Civilian',
   prostitute: 'Prostitute',
   prophet: 'Prophet',
