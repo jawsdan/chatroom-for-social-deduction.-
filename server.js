@@ -306,6 +306,7 @@ function broadcastState() {
     wipe: { votes: wipeVotes.size, needed: wipeVoters().length, voters: [...wipeVotes].map((id) => users.get(id)?.name).filter(Boolean), eligible: wipeVoters().map((u) => u.name) },
     clues,
     dead: [...killedNames],
+    mafia: mafiaOn(),
     deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k) && !coveredDead.has(k)).map((k) => [k, publicDeadRole(k)])) : null,
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),

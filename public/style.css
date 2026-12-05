@@ -3544,3 +3544,7 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 #mainMenu .gs-team.mob.mob-off .gs-grid { display: none; }
 #mainMenu .gs-team.mob.mob-off .gs-team-n { display: none; }
 #bagNav #bagMeta, #coverNav #coverMeta { position: static !important; margin-left: auto; padding-left: 8px; white-space: nowrap; }
+
+/* Role overview: the Mafia, a third team */
+.ro-team.mob { border-color: color-mix(in srgb, #e0a23c 55%, var(--border)); background: color-mix(in srgb, #e0a23c 9%, transparent); }
+.ro-team.mob .ro-title { color: #e0a23c; }

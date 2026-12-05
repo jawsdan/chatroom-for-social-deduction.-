@@ -563,9 +563,12 @@ function roleCard(card, role, preview = false) {
 function roleTeams() {
   if (dkMode()) return [['good', '🦇 Good team · Gotham', ['civilian', 'doctor', 'detective', 'officer']], ['bad', '🃏 Bad team · Villains', DK_VILLAINS]];
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
+  // The Mafia shows up as a third team while the moderator has it switched on (the Crooked Cop is theirs then).
+  const mob = relicsMode() && !!state?.mafia;
   return [
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
-    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'alien']],
+    ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', ...(mob ? [] : ['crookedcop']), 'stalker', 'alien']],
+    ...(mob ? [['mob', '🎩 Third team · Mafia', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
