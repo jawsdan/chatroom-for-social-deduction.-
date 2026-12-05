@@ -25,6 +25,7 @@ const display = { background: 'pixel', filters: true, batman: false };
 const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : { joker: 'Maniac', batman: 'Private Investigator' })[r];
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
+const roleList = () => (dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
 const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
@@ -126,7 +127,23 @@ function systemLobby(text) {
   push(lobby, m);
   io.emit('lobby:message', m);
 }
-const isMod = (socket) => socket.id === moderatorId;
+// ---- The moderator's test seat ----
+// A player called Tester that the moderator can look through: they pick a role for it and their own
+// screen switches to that player's view, so everything can be tried without a second device.
+const TEST_ID = 'test:seat';
+let modPlays = false; // true while the moderator's screen shows the test seat
+let testRole = null; // the role the moderator wants the test seat to have
+const seatId = (sid) => (sid === moderatorId && modPlays && users.has(TEST_ID) ? TEST_ID : sid);
+const isMod = (socket) => socket.id === moderatorId && seatId(socket.id) === socket.id;
+function removeTestSeat() {
+  const t = users.get(TEST_ID);
+  modPlays = false;
+  testRole = null;
+  if (!t) return;
+  users.delete(TEST_ID);
+  roles.delete(key(t.name));
+  protectedNames.delete(key(t.name));
+}
 function userByName(name) {
   for (const u of users.values()) if (key(u.name) === key(name)) return u;
   return null;
@@ -289,15 +306,17 @@ function broadcastState() {
     merchant: merchantPublic(),
     relics: gameMode === 'relics' ? Object.entries(RELIC_LOCS).map(([id, L]) => ({ id, name: L.name, icon: L.icon, desc: L.desc, tiring: L.tiring, needsKey: !!L.needsKey })) : null,
   };
-  for (const [id, sock] of io.sockets.sockets) {
+  for (const [sid, sock] of io.sockets.sockets) {
+    if (!users.has(sid)) continue;
+    const id = seatId(sid); // the moderator may be looking through the test seat
     const u = users.get(id);
-    if (!u) continue;
     const s = { ...base };
     // Roles stay secret from players until the game starts.
     const myRole = gameState === 'assigning' && id !== moderatorId ? null : displayRole(u.name);
     s.me = {
       name: u.name,
       moderator: id === moderatorId,
+      testing: id !== sid,
       muted: mutedNames.has(key(u.name)),
       wiped: wipeVotes.has(id),
       dead: killedNames.has(key(u.name)) || mutedNames.has(key(u.name)),
@@ -351,6 +370,7 @@ function broadcastState() {
     }
     if (id === moderatorId) {
       s.modView = {
+        testSeat: users.has(TEST_ID) ? { name: users.get(TEST_ID).name, role: roles.get(key(users.get(TEST_ID).name)) || testRole || null } : null,
         roles: Object.fromEntries(displayRoleMap()),
         protected: [...protectedNames],
         roleConfig,
@@ -377,10 +397,10 @@ function broadcastState() {
 let seenLobby = new Map(); // name -> id of the newest lobby message they have seen
 let seenMod = new Map(); // thread key -> Map(name -> id)
 function sendSeen(socket) {
-  const u = users.get(socket.id);
+  const u = users.get(seatId(socket.id));
   if (!u) return;
   const mod = {};
-  for (const [k, m] of seenMod) if (socket.id === moderatorId || k === key(u.name)) mod[k] = Object.fromEntries(m);
+  for (const [k, m] of seenMod) if (isMod(socket) || k === key(u.name)) mod[k] = Object.fromEntries(m);
   socket.emit('seen:all', { lobby: Object.fromEntries(seenLobby), mod });
 }
 
@@ -395,7 +415,7 @@ function sendModThreads() {
   }
 }
 function sendOwnThread(socket) {
-  const u = users.get(socket.id);
+  const u = users.get(seatId(socket.id));
   if (u) socket.emit('mod:thread', modThreads.get(key(u.name)) || []);
 }
 // Change a message already in a private thread (same id) and tell both sides.
@@ -426,9 +446,9 @@ function pushModThread(memberName, m) {
 
 // ---- Wolf den ----
 function sendWolfHistoryToAll() {
-  for (const [id, sock] of io.sockets.sockets) {
-    if (!users.has(id)) continue;
-    sock.emit('wolf:history', hasWolfAccess(id) ? wolfChat : null);
+  for (const [sid, sock] of io.sockets.sockets) {
+    if (!users.has(sid)) continue;
+    sock.emit('wolf:history', hasWolfAccess(seatId(sid)) ? wolfChat : null);
   }
 }
 function pushWolf(m) {
@@ -439,7 +459,7 @@ function pushWolf(m) {
 // ---- Votes ----
 // Real players vote. Bots and the moderator don't need to.
 function wipeVoters() {
-  return humans().filter((u) => u.id !== moderatorId);
+  return humans().filter((u) => u.id !== moderatorId && u.id !== TEST_ID);
 }
 function checkWipe() {
   const voters = new Set(wipeVoters().map((u) => u.id));
@@ -1743,8 +1763,9 @@ function checkFamily() {
     // The Batman reveal video: everyone on Normal, only Batman and the moderator on Hard.
     // Other players never learn who he is, only that Batman exists.
     const b = userByName(son);
-    for (const [id, sock] of io.sockets.sockets) {
-      if (!users.has(id)) continue;
+    for (const [sid, sock] of io.sockets.sockets) {
+      if (!users.has(sid)) continue;
+      const id = seatId(sid);
       if (b && id === b.id) sock.emit('batman:rise', { you: true });
       else if (id === moderatorId) sock.emit('batman:rise', { name: b?.name || son, secret: hardMode() });
       else if (!hardMode()) sock.emit('batman:rise', {});
@@ -2624,7 +2645,7 @@ function sinName() {
 
 // ---- Sockets ----
 io.on('connection', (socket) => {
-  const me = () => users.get(socket.id);
+  const me = () => users.get(seatId(socket.id));
 
   socket.on('join', (rawName, ack) => {
     let name = cleanText(rawName).replace(/\s+/g, ' ').slice(0, 20);
@@ -2688,6 +2709,8 @@ io.on('connection', (socket) => {
 
   socket.on('mod:stepDown', () => {
     if (!isMod(socket)) return;
+    removeTestSeat();
+    socket.leave(TEST_ID);
     moderatorId = null;
     systemLobby(`${me().name} stepped down as moderator.`);
     sendOwnThread(socket);
@@ -2701,6 +2724,8 @@ io.on('connection', (socket) => {
     if (!target || target.id === socket.id) return;
     const targetSock = io.sockets.sockets.get(target.id);
     if (!targetSock) return;
+    removeTestSeat();
+    socket.leave(TEST_ID);
     becomeModerator(targetSock);
     systemLobby(`${me().name} handed the moderator role to ${target.name}.`);
     sendOwnThread(socket);
@@ -2724,6 +2749,59 @@ io.on('connection', (socket) => {
   });
 
   // ---- Roles ----
+  // The moderator's test seat: pick a role and look through that player's eyes, or go back.
+  socket.on('mod:playAs', ({ role, back, remove, phase: toPhase } = {}) => {
+    if (socket.id !== moderatorId) return;
+    // While testing, the moderator can still turn day and night without switching back.
+    if (toPhase === 'day' || toPhase === 'night') {
+      if (gameState === 'running') setPhaseServer(toPhase);
+      return;
+    }
+    if (remove) {
+      const before = displayRoleMap();
+      removeTestSeat();
+      socket.leave(TEST_ID);
+      announceRoleChanges(before);
+      socket.emit('notice', '🧪 The test player is gone.');
+      sendOwnThread(socket);
+      sendWolfHistoryToAll();
+      return broadcastState();
+    }
+    if (back) {
+      modPlays = false;
+      sendOwnThread(socket);
+      sendModThreads();
+      sendWolfHistoryToAll();
+      return broadcastState();
+    }
+    if (role != null && !roleList().includes(role)) return;
+    if (!users.has(TEST_ID)) {
+      let name = 'Tester';
+      for (let i = 2; userByName(name); i++) name = `Tester ${i}`;
+      users.set(TEST_ID, { id: TEST_ID, name, test: true });
+      systemLobby(`🧪 ${name} joined (the moderator's test player).`);
+    }
+    const t = users.get(TEST_ID);
+    if (role) {
+      if (UNIQUE_ROLES.includes(role)) {
+        const holder = [...roles.entries()].find(([k, r]) => r === role && k !== key(t.name));
+        if (holder) return socket.emit('notice', `${userByName(holder[0])?.name || holder[0]} already has that role. Only one player can have it.`);
+      }
+      testRole = role;
+      if (gameState !== 'waiting') {
+        const before = displayRoleMap();
+        roles.set(key(t.name), role);
+        syncFamily();
+        if (gameState !== 'assigning') announceRoleChanges(before);
+      }
+    }
+    modPlays = true;
+    socket.join(TEST_ID);
+    sendOwnThread(socket);
+    sendWolfHistoryToAll();
+    broadcastState();
+  });
+
   socket.on('mod:role', ({ to, role } = {}) => {
     if (!isMod(socket)) return;
     if (role !== null && !(dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES).includes(role)) return;
@@ -2862,6 +2940,8 @@ io.on('connection', (socket) => {
     phaseStartedAt = Date.now();
     io.emit('game:started');
     systemLobby('🎮 A new game has started! It is day.');
+    // The moderator's test seat gets the role they picked for it.
+    if (users.has(TEST_ID) && testRole && roleList().includes(testRole)) roles.set(key(users.get(TEST_ID).name), testRole);
     // Players without a role are Civilians; then everyone gets their final role at once.
     for (const u of users.values()) if (u.id !== moderatorId && !roles.has(key(u.name))) roles.set(key(u.name), 'civilian');
     announceRoleChanges(new Map(), true);
@@ -3043,7 +3123,7 @@ io.on('connection', (socket) => {
   socket.on('wolf:send', (text) => {
     const u = me();
     const t = cleanText(text);
-    if (!u || !t || !hasWolfAccess(socket.id)) return;
+    if (!u || !t || !hasWolfAccess(seatId(socket.id))) return;
     if (!isMod(socket)) {
       if (phase !== 'night') return socket.emit('notice', dk() ? 'Amusement Mile only opens at night.' : 'The wolf den only opens at night.');
       if (mutedNames.has(key(u.name))) return socket.emit('notice', 'You are muted. You can only talk to the moderator.');
@@ -3105,8 +3185,8 @@ io.on('connection', (socket) => {
       // The moderator doesn't vote, but can wipe straight away when there are no players to ask.
       if (wipeVoters().length === 0) wipeEverything('The moderator started over.');
       else socket.emit('notice', 'The players vote to wipe. You don\'t need to.');
-    } else if (wipeVotes.has(socket.id)) wipeVotes.delete(socket.id);
-    else wipeVotes.add(socket.id);
+    } else if (wipeVotes.has(seatId(socket.id))) wipeVotes.delete(seatId(socket.id));
+    else wipeVotes.add(seatId(socket.id));
     checkWipe();
     broadcastState();
   });
@@ -3346,6 +3426,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    if (moderatorId === socket.id) removeTestSeat();
     const u = me();
     if (!u) return;
     users.delete(socket.id);

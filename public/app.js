@@ -311,6 +311,9 @@ socket.on('connect', () => {
 // ---------- Server events ----------
 socket.on('state', (s) => {
   state = s;
+  // The moderator's test seat: while looking through it, "me" is that player.
+  if (me && s.me?.name && s.me.name !== me) me = s.me.name;
+  renderTestPill();
   // The server's clock decides when the phase started, so everyone's timer matches.
   clockOffset = s.serverNow - Date.now();
   tickPhaseTimer();
@@ -1819,6 +1822,64 @@ function buildRoleSetup(box) {
   }
   const sum = el('p', 'rs-sum' + (special > players ? ' warn' : ''), special > players ? `${special} special roles, but only ${players} player${players === 1 ? '' : 's'}. Remove some roles or add bots.` : `${special} special role${special === 1 ? '' : 's'} for ${players} player${players === 1 ? '' : 's'}.`);
   box.append(sum);
+}
+
+// ---------- The moderator's test seat: play any role on this screen ----------
+function testRoles() {
+  if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
+  if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
+  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker'];
+}
+function openTestBox() {
+  const testing = !!state.me.testing;
+  const seat = state.modView?.testSeat;
+  const cur = testing ? state.me.role : seat?.role;
+  closeMainMenu();
+  openModal((card) => {
+    card.classList.add('tp-box');
+    card.append(el('div', 'note-icon', '🧪'), el('h2', '', 'Test as a player'));
+    card.append(el('p', 'hint', testing ? `You are looking through ${state.me.name}. Pick another role, or go back to being the moderator.` : 'Pick a role. A test player called Tester joins with it, and your screen becomes theirs. You can switch back at any time.'));
+    if (!testing && state.gameState === 'waiting') card.append(el('p', 'hint', 'The game has not started: the test player gets this role when you start it.'));
+    const grid = el('div', 'tp-grid');
+    for (const r of testRoles()) {
+      if (!ROLE[r]) continue;
+      const on = cur === r || (r === 'werewolf' && cur === 'serialkiller');
+      const b = el('button', 'tp-role' + (on ? ' on' : ''));
+      b.type = 'button';
+      b.append(roleIcon(r), el('span', '', ROLE[r].label));
+      b.onclick = () => {
+        socket.emit('mod:playAs', { role: r });
+        closeModal();
+      };
+      grid.append(b);
+    }
+    card.append(grid);
+    if (testing && state.gameState === 'running') {
+      const ph = el('div', 'actions');
+      ph.append(btn('btn-ghost', '☀️ Make it day', () => (socket.emit('mod:playAs', { phase: 'day' }), closeModal())), btn('btn-ghost', '🌙 Make it night', () => (socket.emit('mod:playAs', { phase: 'night' }), closeModal())));
+      card.append(ph);
+    }
+    const row = el('div', 'actions');
+    if (testing) row.append(btn('btn-primary', '🛡️ Back to moderator', () => (socket.emit('mod:playAs', { back: true }), closeModal())));
+    else if (seat) row.append(btn('btn-primary', `▶ Play as ${seat.name}`, () => (socket.emit('mod:playAs', {}), closeModal())));
+    if (testing || seat) row.append(btn('btn-ghost', 'Remove test player', () => (socket.emit('mod:playAs', { remove: true }), closeModal())));
+    row.append(btn('btn-ghost', 'Close', closeModal));
+    card.append(row);
+  });
+}
+// While testing: a button that is always there, to change role or go back.
+function renderTestPill() {
+  let pill = $('testPill');
+  if (!state?.me?.testing) return void pill?.remove();
+  if (!pill) {
+    pill = el('button', 'test-pill');
+    pill.id = 'testPill';
+    pill.type = 'button';
+    pill.onclick = openTestBox;
+    document.body.append(pill);
+  }
+  const role = state.me.role;
+  pill.textContent = `🧪 Testing${role ? ': ' + (ROLE[role]?.label || role) : ''} · change / back`;
 }
 
 // ---------- Game setup (menu → Game settings → Game setup): roles, rules, advanced ----------
@@ -4073,6 +4134,8 @@ function renderMainMenu() {
     const pix = state.display?.background !== 'video';
     page.append(menuTab('🖼️', 'Background for everyone', pix ? 'Live pixel village · tap for the videos' : 'Videos · tap for the live pixel village', () => socket.emit('display:set', { background: pix ? 'video' : 'pixel' }), 'mt-bg'));
     page.append(menuTab('🛡️', 'Moderator', 'You run the game · hand over or step down', () => menuGo('mod'), 'mt-modr'));
+    const seat = state.modView?.testSeat;
+    page.append(menuTab('🧪', 'Test as a player', seat ? `${seat.name}${seat.role ? ' · ' + (ROLE[seat.role]?.label || seat.role) : ''} · tap to play or change role` : 'Play any role yourself, on this screen', openTestBox, 'mt-test'));
   } else if (menuPage === 'filters') {
     back('Filters');
     const modOff = state.display?.filters === false;

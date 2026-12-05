@@ -3480,3 +3480,15 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .cc-save { flex: 1; color: #ffe3a1; background: linear-gradient(180deg, #8f1a1f, #4f0c12); border: 0.12em solid #e0a23c; box-shadow: 0 0 1em rgba(200, 40, 40, 0.5), inset 0 0.06em 0 rgba(255, 255, 255, 0.2); }
 .cc-save:hover { box-shadow: 0 0 1.5em rgba(230, 60, 60, 0.8); }
 @media (max-width: 520px) { .cc-btn { font-size: 1.9em; padding: 0 0.4em; } .cc-actions { left: 8%; right: 8%; height: 10%; } .modal-card.cc-box .cc-sub { font-size: 1.45em; top: 36.4%; } .cc-count { font-size: 1.5em; } .cc-paper { padding: 1em 1.4em; } }
+
+/* ---- The moderator's test seat ---- */
+.test-pill { position: fixed; right: 12px; bottom: 86px; z-index: 70; padding: 9px 14px; border-radius: 99px; font: inherit; font-size: 0.9rem; font-weight: 800; color: #1b1300; cursor: pointer; background: linear-gradient(180deg, #ffd76a, #f0a020); border: 1.5px solid #fff0b8; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); white-space: nowrap; }
+@media (max-width: 760px) { .test-pill { bottom: 150px; right: 8px; font-size: 0.8rem; padding: 7px 11px; } }
+.modal-card.tp-box { width: min(620px, 94vw); }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 12px 0; max-height: 46vh; overflow-y: auto; }
+.tp-role { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; border-radius: 12px; font: inherit; font-weight: 700; text-align: left; color: var(--text); cursor: pointer; background: var(--surface-2); border: 1.5px solid var(--border); }
+.tp-role .ri { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; }
+.tp-role:hover { border-color: var(--accent); }
+.tp-role.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
+.tp-box .actions { flex-wrap: wrap; }
+.tp-role span { min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; line-height: 1.15; }
