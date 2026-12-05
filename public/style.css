@@ -3492,3 +3492,9 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .tp-role.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); }
 .tp-box .actions { flex-wrap: wrap; }
 .tp-role span { min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; line-height: 1.15; }
+
+/* Alien "Turn" ability: painted creature instead of the emoji, and the
+   "3 left" counter sits at the right end instead of on top of the icon. */
+.turn-ico { display: block; width: 1.7em; height: 1.7em; object-fit: contain; }
+.dock-icon .turn-ico { margin: 0 auto; }
+#alienNav #alienMeta { position: static !important; margin-left: auto; padding-left: 8px; white-space: nowrap; }

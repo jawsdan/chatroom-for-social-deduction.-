@@ -4829,7 +4829,7 @@ function renderPhoneDock() {
   if (false && state.me.relic) items.push({ id: 'coins', icon: '🪙', label: String(state.me.relic.coins) + (state.me.relic.keys ? ' 🗝️' + state.me.relic.keys : ''), go: () => $('coinNav').onclick() });
   if (state.merchant && state.me.relic) items.push({ id: 'merchant', icon: '🛒', label: 'Merchant', badge: '!', go: () => $('merchantNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
-  if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
+  if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', pic: 'img/alien-turn.webp', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
   if (state.me.mayorVote) items.push({ id: 'mayor', icon: '🗳️', label: 'Mayor', badge: state.me.mayorVote.my ? '✓' : '!', go: openMayorBox });
@@ -4907,6 +4907,11 @@ function renderPhoneDock() {
     if (it.img === 'card') {
       const im = el('img', 'ri');
       im.src = 'img/calling-card-sm.webp';
+      im.alt = '';
+      ic.append(im);
+    } else if (it.pic) {
+      const im = el('img', 'turn-ico');
+      im.src = it.pic;
       im.alt = '';
       ic.append(im);
     } else if (it.img) ic.append(roleIcon(it.img));
@@ -6058,7 +6063,7 @@ function renderRelicPage() {
   if (relicTab === 'abilities') {
     head('star', 'Abilities', amMod() ? 'Your tools for running the game.' : 'What you can do right now.');
     dock.forEach((it, i) => {
-      const pic = it.img ? (it.img === 'card' ? 'img/calling-card-sm.webp' : `img/roles/sm/${it.img}.webp`) : it.icon;
+      const pic = it.img ? (it.img === 'card' ? 'img/calling-card-sm.webp' : `img/roles/sm/${it.img}.webp`) : it.pic || it.icon;
       const names = { mod: amMod() ? 'Inbox' : 'Talk to moderator', manifesto: 'Your will', results: 'Results', abilities: 'Chats', game: 'Game panel' };
       const c = row(pic, names[it.id] || it.label, RELIC_ABOUT[it.id] || '', it.badge ? pillEl(it.badge, it.badge === '✓' ? 'ok' : 'alert') : null, () => {
         relicTab = 'lobby';
