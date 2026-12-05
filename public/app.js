@@ -25,7 +25,7 @@ let trialPopupShownFor = null;
 let lastRendered = null; // { from, ts } of the last message drawn, for grouping
 
 const ROLE = {
-  mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia, a third team that is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
+  mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia team, which is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
   godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
   mossad: { label: 'Mossad', icon: '🕶️', color: '#1e3a8a', desc: 'You work for the Mafia. Each night, Investigate one player and learn whether they are a killer. On Easy difficulty you can also cover up three Mafia kills, so nobody is told what the victim was.' },
   bagman: { label: 'Bagman', icon: '💰', color: '#7f1d1d', desc: 'You collect for the Mafia. Each night, pick up to three players: you take 10 coins from each, or 100 from anyone holding more than 1000.' },
@@ -568,7 +568,7 @@ function roleTeams() {
   return [
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
     ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', ...(mob ? [] : ['crookedcop']), 'stalker', 'alien']],
-    ...(mob ? [['mob', '🎩 Third team · Mafia', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
+    ...(mob ? [['mob', '🎩 Mafia team', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
@@ -2047,7 +2047,7 @@ function buildGameSetup(page) {
     stepper(bad, 'alien', 'Alien', 'alien');
     // Relics only: the Mafia, a third team the moderator can switch on.
     if (relicsMode()) {
-      const mob = team('mob' + (cfg.mafia ? '' : ' mob-off'), '🎩', 'Third Team – Mafia', cfg.mafia ? 'Against the village and the wolves' : 'Switched off');
+      const mob = team('mob' + (cfg.mafia ? '' : ' mob-off'), '🎩', 'Mafia Team', cfg.mafia ? 'Against the village and the wolves' : 'Switched off');
       const sw = el('button', 'gs-switch' + (cfg.mafia ? ' on' : ''));
       sw.type = 'button';
       sw.setAttribute('role', 'switch');
