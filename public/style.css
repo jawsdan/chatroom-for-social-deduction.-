@@ -3498,3 +3498,11 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .turn-ico { display: block; width: 1.7em; height: 1.7em; object-fit: contain; }
 .dock-icon .turn-ico { margin: 0 auto; }
 #alienNav #alienMeta { position: static !important; margin-left: auto; padding-left: 8px; white-space: nowrap; }
+
+/* Coffee: the "drink it?" box */
+.modal-card.coffee-box { max-width: 360px; text-align: center; padding: 22px 20px 18px; }
+.coffee-box .cf-pic { width: 112px; height: 112px; display: block; margin: 0 auto 8px; }
+.coffee-box h2 { margin: 0 0 6px; }
+.coffee-box .cf-text { margin: 0 0 16px; font-size: 0.92rem; line-height: 1.4; opacity: 0.85; }
+.coffee-box .cf-actions { display: flex; gap: 10px; justify-content: center; }
+.coffee-box .cf-actions button { flex: 1; }

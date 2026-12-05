@@ -919,6 +919,7 @@ const RELIC_ITEMS = {
   paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
   book: { name: 'Book of the Dead', icon: '📕', price: 4500, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. On hard difficulty it can show a dead player\'s role instead. It burns up when used.' },
   grimoire: { name: 'Grimoire', icon: '📓', price: 350, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
+  coffee: { name: 'Coffee', icon: '☕', price: 300, usable: true, rarity: 'Common', kind: 'Active, one use', desc: 'Drink it to stay awake for one night. In the morning you learn who came to your house, but not why. It does not protect you.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -1042,6 +1043,46 @@ function grimoireUse(name, targetName, look) {
   const who = t === k ? 'You' : to.name;
   sendAbilityResult(k, { kind: 'grimoire', text: `📓 The spell is cast. ${who} will look ${look === 'good' ? 'good' : 'evil'} the next time a Detective investigates ${t === k ? 'you' : 'them'}. The grimoire crumbles to dust.`, tone: 'neutral' });
   return null;
+}
+// ---- Coffee: stay awake for one night and see who comes to your house (never why) ----
+let awake = new Set(); // player keys who drank coffee for the coming (or current) night
+function coffeeUse(name) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'You cannot drink the coffee right now.';
+  if (isDeadKey(k)) return 'The dead do not drink coffee.';
+  if (awake.has(k)) return 'You already drank a coffee. You will stay awake tonight.';
+  const inv = inventory.get(k);
+  if (!(inv?.coffee > 0)) return 'You do not have any coffee.';
+  inv.coffee--;
+  if (!inv.coffee) delete inv.coffee;
+  awake.add(k);
+  sendAbilityResult(k, { kind: 'coffee', text: `☕ You drink the coffee. You will stay awake ${phase === 'night' ? 'tonight' : 'through the coming night'} and see who comes to your house.`, tone: 'neutral' });
+  return null;
+}
+// Who came to k's house tonight. The killers only count when the pack really attacked k.
+function nightVisitors(k, outcome, vig) {
+  const killers = new Set(livingKillers());
+  const attacked = outcome.target ? key(outcome.target) : outcome.victim ? key(outcome.victim) : null;
+  const names = [];
+  for (const [a, act] of nightActions) {
+    if (a === k || a === arrestedTonight || explore.has(a) || !roles.has(a)) continue;
+    if (!act || act.skip || !act.target || key(act.target) !== k) continue;
+    if (act.kind === 'kill' && killers.has(a) && attacked !== k) continue;
+    names.push(userByName(a)?.name || a);
+  }
+  for (const v of vig) if (key(v.target) === k && !names.some((n) => key(n) === v.actor)) names.push(userByName(v.actor)?.name || v.actor);
+  return names;
+}
+function coffeeResults(outcome, vig) {
+  const out = [];
+  for (const k of awake) {
+    if (isDeadKey(k)) continue;
+    const who = nightVisitors(k, outcome, vig);
+    const list = who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0];
+    out.push([k, { kind: 'coffee', text: who.length ? `☕ You stayed awake. ${list} came to your house last night. You could not tell why.` : '☕ You stayed awake all night. Nobody came to your house.', tone: 'neutral' }]);
+  }
+  awake = new Set();
+  return out;
 }
 // ---- The Monkey's Paw: 4 wishes ----
 // wealth: 2000 coins. knowledge: learn a player's role. death: kill a player.
@@ -1312,6 +1353,7 @@ function relicReset() {
   pawSpawned = false;
   bookAsks = new Map();
   grimoire = new Map();
+  awake = new Set();
   shopCount = new Map();
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
@@ -2561,7 +2603,8 @@ function setPhaseServer(p) {
       list.push({ victim: v.target, card: null });
       if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
     }
-    const results = abilityResults(outcome, vig);
+    const coffee = coffeeResults(outcome, vig); // before anyone's night action is forgotten
+    const results = [...abilityResults(outcome, vig), ...coffee];
     // Relics: a cross burns up when the Demon tries to possess its carrier, and the Demon is shunned
     // for the rest of this night and all of the next.
     for (const [dk, r] of roles) {
@@ -3257,6 +3300,14 @@ io.on('connection', (socket) => {
     const err = bookAnswer(u.name, d?.id, d?.a);
     if (err) return socket.emit('notice', err);
     socket.emit('notice', '📕 Your answer was carried back to the living.');
+    broadcastState();
+  });
+
+  socket.on('coffee:use', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = coffeeUse(u.name);
+    if (err) return socket.emit('notice', err);
     broadcastState();
   });
 

@@ -2795,9 +2795,25 @@ $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire'];
-const useRelicItem = (id) => (id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
+const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee'];
+const useRelicItem = (id) => (id === 'coffee' ? openCoffeeBox() : id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
+// Coffee: a small "are you sure" box, since drinking it uses it up.
+function openCoffeeBox() {
+  openModal((card) => {
+    card.className = 'modal-card desk-box coffee-box';
+    card.innerHTML = '';
+    const pic = el('img', 'cf-pic');
+    pic.src = 'img/relics/coffee.webp';
+    pic.alt = '';
+    const row = el('div', 'cf-actions');
+    row.append(btn('btn-ghost', 'Not now', closeModal), btn('btn-primary', 'Drink it', () => {
+      socket.emit('coffee:use');
+      closeModal();
+    }));
+    card.append(pic, el('h2', '', 'Coffee'), el('p', 'cf-text', 'Drink it to stay awake for one night. In the morning you learn who came to your house, but not why. It does not protect you, and the cup is used up.'), row);
+  });
+}
 const pawPic = (left) => (left == null || left >= 4 ? 'paw' : 'paw-' + Math.max(0, left));
 const relicPicOf = (it) => (it.id === 'paw' ? pawPic(it.left?.[0]) : RELIC_PICS.includes(it.id) ? it.id : null);
 const myPawPic = () => pawPic(state?.me?.relic?.items?.find((i) => i.id === 'paw')?.left?.[0]);
@@ -3225,7 +3241,7 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire' };
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee' };
       const ic = el('span', 'give-ico');
       if (pics[it.id]) ic.innerHTML = `<img src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
@@ -4459,7 +4475,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -5988,7 +6004,7 @@ function renderRelicSheet() {
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
   for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
-  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
+  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'coffee' ? '☕ Drink the coffee' : cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
@@ -6538,9 +6554,9 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
-  const RE = /🐒|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
-  const has = (t) => t.includes('🐒') || t.includes('🗡') || (window.RELICS && /🪙|🗝|✝|🧭|📓|📕/u.test(t));
+  const PICS = { '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
+  const has = (t) => t.includes('🐒') || t.includes('🗡') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
