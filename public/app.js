@@ -3460,7 +3460,7 @@ function openDisguisePicker() {
 function openNoteEditor(kind) {
   closeDrawers();
   const isCard = kind === 'card';
-  const max = isCard ? 100 : 200;
+  const max = 200;
   const current = (isCard ? state.me.callingCard : state.me.manifesto) || '';
   const locked = !isCard && state.me.dead;
   if (isCard) {

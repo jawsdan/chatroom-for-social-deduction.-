@@ -68,7 +68,7 @@ let nightActions = new Map();
 const autoProtected = new Map(); // doctor key -> target key they protected
 let selfHealedLastNight = new Set(); // doctors who protected themselves last night (they can't do it twice in a row)
 // Notes revealed on death: the Serial Killer's calling card and every other player's manifesto.
-const CARD_MAX = 100;
+const CARD_MAX = 200;
 const MANIFESTO_MAX = 200;
 let callingCards = new Map(); // killer key -> text
 let manifestos = new Map(); // player key -> text
