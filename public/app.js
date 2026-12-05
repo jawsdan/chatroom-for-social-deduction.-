@@ -2053,7 +2053,7 @@ function buildGameSetup(page) {
       sw.onclick = () => set({ mafia: !cfg.mafia });
       mob.grid.parentElement.querySelector('.gs-team-head').append(sw);
       if (cfg.mafia) {
-        stepper(mob, 'mafioso', 'Mafiosi', 'mafioso');
+        stepper(mob, 'mafioso', 'Mafioso', 'mafioso');
         stepper(mob, 'godfather', 'Godfather', 'godfather', 1);
         stepper(mob, 'mossad', 'Mossad', 'mossad');
         stepper(mob, 'bagman', 'Bagmen', 'bagman');
