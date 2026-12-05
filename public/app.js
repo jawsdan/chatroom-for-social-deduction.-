@@ -6538,9 +6538,9 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
-  const RE = /🐒|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
-  const has = (t) => t.includes('🐒') || (window.RELICS && /🪙|🗝|✝|🧭|📓|📕/u.test(t));
+  const PICS = { '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
+  const has = (t) => t.includes('🐒') || t.includes('🗡') || (window.RELICS && /🪙|🗝|✝|🧭|📓|📕/u.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
@@ -6549,7 +6549,7 @@ setInterval(() => {
     let at = 0;
     let hit = false;
     for (const m of text.matchAll(RE)) {
-      if (m[0] !== '🐒' && !window.RELICS) continue;
+      if (m[0] !== '🐒' && !m[0].startsWith('🗡') && !window.RELICS) continue;
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');

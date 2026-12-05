@@ -913,7 +913,7 @@ const RELIC_ITEMS = {
   cross: { name: 'Cross', icon: '✝️', price: 4000, rare: true, desc: 'Protects you from the Demon once: it burns up when he tries to possess you, and he is shunned for two nights.' },
   lantern: { name: 'Old lantern', icon: '🏮', price: 150, desc: 'Its use is not known yet.' },
   charm: { name: 'Silver charm', icon: '🧿', price: 200, desc: 'Its use is not known yet.' },
-  dagger: { name: 'Rusty dagger', icon: '🗡️', price: 300, desc: 'Its use is not known yet.' },
+  dagger: { name: 'Rusty dagger', icon: '🔪', price: 300, desc: 'Its use is not known yet.' },
   vial: { name: 'Cloudy vial', icon: '🧪', price: 225, desc: 'Its use is not known yet.' },
   map: { name: 'Torn map', icon: '🗺️', price: 175, desc: 'Its use is not known yet.' },
   paw: { name: "Monkey's Paw", icon: '🐒', price: 1500, noShop: true, uses: 4, usable: true, rarity: 'Legendary', kind: 'Active, cursed', desc: 'Grants 4 wishes: wealth, knowledge, death or power. Every wish has a price.' },
