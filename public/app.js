@@ -549,7 +549,7 @@ function roleCard(card, role, preview = false) {
   }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
-  const article = { joker: 'the ', vigilante: 'the ', dajjal: 'the ', batman: '' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
+  const article = { joker: 'the ', vigilante: 'the ', dajjal: 'the ', mossad: 'the ', batman: '' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
   // Names like "The Batman" or "Harley Quinn" need no "a" in front.
   const named = DK_VILLAINS.includes(role) || (dkMode() && DK_SKIN[role] && role !== 'civilian');
   card.append(el('h2', '', `You are ${named ? '' : article}${r.label}`));
