@@ -3509,3 +3509,31 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 
 /* The Kill badge has a lot of detail, so it is drawn bigger than the other small pictures. */
 .paw-ico.kill-ico { width: 1.9em; height: 1.9em; vertical-align: -0.55em; margin: -0.3em -0.1em; }
+
+/* ---- The manifesto: written in the painted open book ---- */
+.modal-card.mf-box {
+  --mw: min(900px, 98vw, calc((100dvh - 24px) * 1.311));
+  position: relative; width: var(--mw); max-width: none; height: calc(var(--mw) / 1.311); max-height: none; padding: 0; overflow: visible; border: 0; border-radius: 0;
+  background: url(img/manifesto-book.webp?v=1) center / 100% 100% no-repeat; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: #2b1810; font-size: calc(var(--mw) / 60);
+}
+.mf-box .mf-title { position: absolute; left: 34%; right: 34%; top: 14.5%; height: 9%; margin: 0; display: grid; place-items: center; white-space: nowrap; font-family: 'UnifrakturCook', 'Old English Text MT', Georgia, serif; font-weight: 700; font-size: 3.6em; line-height: 1; color: #f3d48c; text-shadow: 0 0.05em 0 #2a0d14, 0 0 0.5em rgba(255, 190, 80, 0.55); }
+.mf-box .mf-left { position: absolute; left: 17%; width: 30%; top: 34%; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
+.modal-card.mf-box .mf-left p { margin: 0; font-size: 1.3em; line-height: 1.35; color: #3a2112 !important; opacity: 1; }
+.mf-box .mf-rule { display: flex; align-items: center; gap: 0.6em; margin: 1em 8% 0; color: #8a5a22; font-size: 1.1em; }
+.mf-box .mf-rule::before, .mf-box .mf-rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #8a5a22); }
+.mf-box .mf-rule::after { transform: scaleX(-1); }
+.mf-box .mf-input { position: absolute; left: 54.5%; width: 34.5%; top: 31.5%; height: 37%; min-height: 0; margin: 0; padding: 0.7em 0.9em; resize: none; box-shadow: inset 0 0 1.2em rgba(120, 76, 30, 0.35); border: 1px solid rgba(120, 76, 30, 0.45); border-radius: 0.5em; background: rgba(255, 240, 205, 0.28); font-family: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive; font-weight: 600; font-size: max(16px, 1.9em); line-height: 1.2; color: #2b1810; opacity: 1; -webkit-text-fill-color: #2b1810; }
+.mf-box .mf-input::placeholder { color: rgba(60, 34, 18, 0.5); -webkit-text-fill-color: rgba(60, 34, 18, 0.5); font-style: italic; }
+.mf-box .mf-input:focus { outline: none; border-color: #8a5a22; }
+.mf-box .mf-count { position: absolute; right: 11.5%; top: 70%; font-family: Georgia, serif; font-size: 1.1em; color: #4a2c16; }
+.mf-box .mf-actions { position: absolute; left: 24%; right: 20%; top: 85.5%; height: 7.5%; display: flex; justify-content: center; gap: 6%; }
+.mf-box .mf-btn { height: 100%; min-height: 0; padding: 0 1em; border-radius: 0.9em; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 1.45em; cursor: pointer; white-space: nowrap; }
+.mf-box .mf-cancel { flex: 0 0 36%; color: #fff; background: rgba(24, 12, 30, 0.9); border: 0.12em solid #6b4a78; }
+.mf-box .mf-cancel:hover { border-color: #c9a6d8; }
+.mf-box .mf-save { flex: 1; color: #ffe3a1; background: linear-gradient(180deg, #7a1a3a, #45102a); border: 0.12em solid #e0a23c; box-shadow: 0 0 1em rgba(200, 120, 40, 0.4), inset 0 0.06em 0 rgba(255, 255, 255, 0.2); }
+.mf-box .mf-save:hover { box-shadow: 0 0 1.5em rgba(230, 150, 60, 0.7); }
+@media (max-width: 520px) {
+  .mf-box .mf-btn { font-size: 1.9em; padding: 0 0.4em; } .mf-box .mf-actions { left: 10%; right: 10%; height: 9%; top: 85%; }
+  .modal-card.mf-box .mf-left p { font-size: 1.55em; line-height: 1.25; } .mf-box .mf-left { top: 31%; }
+  .mf-box .mf-count { font-size: 1.5em; } .mf-box .mf-input { padding: 0.3em 0.4em; }
+}

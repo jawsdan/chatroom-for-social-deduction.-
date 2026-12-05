@@ -3509,6 +3509,39 @@ function openNoteEditor(kind) {
       setTimeout(() => ta.focus(), 60);
     });
   }
+  // The manifesto: written in the painted open book. Left page says what it is, right page is yours.
+  return openModal((card) => {
+    card.className = 'modal-card mf-box';
+    const ta = el('textarea', 'mf-input');
+    ta.maxLength = max;
+    ta.value = current;
+    ta.disabled = locked;
+    ta.placeholder = 'e.g. "I was innocent. Watch Bob closely."';
+    ta.setAttribute('aria-label', 'Your manifesto');
+    const count = el('div', 'mf-count');
+    const upd = () => (count.textContent = `${ta.value.length} / ${max}`);
+    ta.addEventListener('input', upd);
+    upd();
+    const left = el('div', 'mf-left');
+    left.append(el('p', '', locked ? 'You are dead, so your manifesto can no longer change.' : 'Write your final words. Nobody sees them unless you die. Then everyone does.'), el('span', 'mf-rule', '✦'));
+    const actions = el('div', 'mf-actions');
+    const cancel = el('button', 'mf-btn mf-cancel', locked ? 'Close' : 'Cancel');
+    cancel.type = 'button';
+    cancel.onclick = closeModal;
+    actions.append(cancel);
+    if (!locked) {
+      const save = el('button', 'mf-btn mf-save', '📜 Leave Manifesto');
+      save.type = 'button';
+      save.onclick = () => {
+        socket.emit('manifesto:set', ta.value);
+        closeModal();
+      };
+      actions.append(save);
+    }
+    card.append(el('h2', 'mf-title', 'Manifesto'), left, ta, count, actions);
+    if (!locked) setTimeout(() => ta.focus(), 60);
+  });
+  // (old plain editor, no longer reached)
   openModal((card) => {
     card.classList.add('note-modal');
     const art = el('div', 'note-icon', isCard ? '' : '📜');
