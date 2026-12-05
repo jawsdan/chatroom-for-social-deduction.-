@@ -1917,7 +1917,7 @@ function mafiaOutcome() {
   return { victim: target, reason: 'killed' };
 }
 let lastHit = { victim: null, reason: 'off' }; // how the Mafia's last night went
-// The Bagman: collects from up to three players each night. 10 coins each, 100 from anyone holding over 1000.
+// The Banker (internal name: bagman): collects from up to three players each night. 10 coins each, 100 from anyone holding over 1000.
 let bagPicks = new Map(); // bagman key -> [player keys] for tonight
 function bagOptions(k) {
   return [...users.values()].filter((u) => u.id !== moderatorId && roles.has(key(u.name)) && key(u.name) !== k && !isDeadKey(key(u.name)) && !isMafiaRole(roles.get(key(u.name)))).map((u) => u.name);

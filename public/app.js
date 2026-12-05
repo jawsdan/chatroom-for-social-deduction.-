@@ -28,7 +28,7 @@ const ROLE = {
   mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia team, which is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
   godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
   mossad: { label: 'Mossad', icon: '🕶️', color: '#1e3a8a', desc: 'You work for the Mafia. Each night, Investigate one player and learn whether they are a killer. On Easy difficulty you can also cover up three Mafia kills, so nobody is told what the victim was.' },
-  bagman: { label: 'Bagman', icon: '💰', color: '#7f1d1d', desc: 'You collect for the Mafia. Each night, pick up to three players: you take 10 coins from each, or 100 from anyone holding more than 1000.' },
+  bagman: { label: 'Banker', icon: '💰', color: '#7f1d1d', desc: 'You collect for the Mafia. Each night, pick up to three players: you take 10 coins from each, or 100 from anyone holding more than 1000.' },
   dajjal: { label: 'Dajjal', icon: '👁️', color: '#7f1d1d', desc: 'The false prophet, on the Mafia\'s side. If you die you rise again on the third day, and the village is told you are the Prophet. A Detective still sees you as evil.' },
   civilian: { label: 'Civilian', icon: '🧑‍🌾', color: 'var(--success)', desc: 'You have no special power, but your voice and your vote matter. Watch closely, find the killers and vote them out before it is too late.' },
   werewolf: { label: 'Werewolf', icon: '🐺', color: 'var(--danger)', desc: 'You hunt with your pack. Each night, plan in the wolf den and pick your victim with Kill. The whole pack must choose the same player. By day, blend in with the village.' },
@@ -2059,7 +2059,7 @@ function buildGameSetup(page) {
         stepper(mob, 'mafioso', 'Mafioso', 'mafioso');
         stepper(mob, 'godfather', 'Godfather', 'godfather', 1);
         stepper(mob, 'mossad', 'Mossad', 'mossad');
-        stepper(mob, 'bagman', 'Bagmen', 'bagman');
+        stepper(mob, 'bagman', 'Banker', 'bagman');
         stepper(mob, 'dajjal', 'Dajjal', 'dajjal');
         if (cfg.crookedcop) tile(mob, 'crookedcop', 'Crooked Cops', cfg.crookedcop, null, null, 'works for the Mafia now');
       }
@@ -2832,7 +2832,7 @@ $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
 $('bagNav').onclick = () => openBagBox();
 $('coverNav').onclick = () => openCoverBox();
-// The Bagman: tick up to three players to collect from tonight.
+// The Banker (internal name: bagman): tick up to three players to collect from tonight.
 function openBagBox() {
   if (!state.me.bag) return;
   closeDrawers();

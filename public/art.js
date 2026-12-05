@@ -41,6 +41,6 @@ for (const r of ['mafioso', 'godfather', 'mossad', 'dajjal', 'maniac', 'punisher
   window.ART[r] = `<img class="role-img" src="${window.ROLE_IMG[r]}" alt="" draggable="false">`;
   new Image().src = window.ROLE_IMG[r]; // preload so pop-ups show instantly
 }
-// The Bagman has no picture of his own yet: he borrows the Mafioso's.
+// The Banker (internal name: bagman) has no picture of his own yet: he borrows the Mafioso's.
 window.ROLE_IMG.bagman = window.ROLE_IMG.mafioso;
 window.ART.bagman = window.ART.mafioso;
