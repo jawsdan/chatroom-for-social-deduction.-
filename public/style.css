@@ -3454,3 +3454,29 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .au-special .shop-coin { width: 1.2em; height: 1.2em; }
 .au-special:disabled { cursor: not-allowed; filter: saturate(0.5) brightness(0.8); }
 @media (max-width: 760px) { .au-special { position: static; height: auto; min-height: 44px; margin-top: 8px; font-size: 0.95em; white-space: normal; } }
+
+/* ---- The killer's calling card: parchment in the painted frame ---- */
+.modal-card.cc-box {
+  --cw: min(760px, 96vw, calc((100dvh - 24px) * 1.048));
+  position: relative; width: var(--cw); max-width: none; height: calc(var(--cw) / 1.048); max-height: none; padding: 0; overflow: visible; border: 0; border-radius: 0;
+  background: url(img/card-frame.webp?v=1) center / 100% 100% no-repeat; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: #f3e3c4; font-size: calc(var(--cw) / 50);
+}
+.cc-title { position: absolute; left: 29%; right: 29%; top: 19.3%; height: 8.6%; margin: 0; display: grid; place-items: center; white-space: nowrap; font-family: 'UnifrakturCook', 'Old English Text MT', Georgia, serif; font-weight: 700; font-size: 3.5em; line-height: 1; color: #1d0f0a; text-shadow: 0 0.03em 0 rgba(255, 240, 200, 0.5); }
+.modal-card.cc-box .cc-sub { position: absolute; left: 8%; right: 8%; top: 36.6%; margin: 0; text-align: center; white-space: nowrap; color: #f1dcae !important; font-family: Georgia, 'Times New Roman', serif; font-size: 1.25em; line-height: 1.2; color: #f1dcae; text-shadow: 0 0.08em 0.3em #000; }
+.cc-paper {
+  position: absolute; left: 9%; right: 9%; top: 42%; height: 32%; padding: 1.4em 2em;
+  background: radial-gradient(ellipse at 88% 88%, rgba(150, 20, 20, 0.5) 0 3%, transparent 9%), radial-gradient(ellipse at 81% 80%, rgba(150, 20, 20, 0.4) 0 1.2%, transparent 2.500%), radial-gradient(ellipse at 93% 74%, rgba(150, 20, 20, 0.4) 0 0.9%, transparent 2%), radial-gradient(ellipse at 50% 40%, #f0d6a2, #dcb777 75%, #b98c4f);
+  box-shadow: inset 0 0 2.4em rgba(110, 66, 24, 0.75), 0 0.5em 1.2em rgba(0, 0, 0, 0.55);
+  clip-path: polygon(0.6% 3%, 4% 0.5%, 12% 2.500%, 23% 0.4%, 37% 2.200%, 52% 0.6%, 66% 2.400%, 80% 0.5%, 93% 2%, 99.4% 0.8%, 98.6% 14%, 99.8% 32%, 98.5% 55%, 99.700% 76%, 98.8% 97%, 90% 99.5%, 76% 97.600%, 60% 99.6%, 44% 97.8%, 28% 99.5%, 13% 97.700%, 1.2% 99.2%, 0.200% 82%, 1.5% 60%, 0.300% 38%, 1.4% 18%);
+}
+.cc-input { display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; resize: none; background: none; box-shadow: none; font-family: 'Caveat', 'Bradley Hand', 'Segoe Print', cursive; font-weight: 600; font-size: max(16px, 2.5em); line-height: 1.2; color: #2b1810; }
+.cc-input::placeholder { color: rgba(60, 34, 18, 0.5); }
+.cc-input:focus { outline: none; }
+.cc-count { position: absolute; right: 9.5%; top: 75%; font-size: 1.05em; color: #d9c7a4; }
+.cc-actions { position: absolute; left: 13%; right: 13%; top: 81%; height: 8%; display: flex; gap: 5%; }
+.cc-btn { height: 100%; min-height: 0; padding: 0 1em; border-radius: 0.9em; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 1.5em; cursor: pointer; white-space: nowrap; }
+.cc-cancel { flex: 0 0 30%; color: #fff; background: rgba(24, 12, 30, 0.9); border: 0.12em solid #6b4a78; }
+.cc-cancel:hover { border-color: #c9a6d8; }
+.cc-save { flex: 1; color: #ffe3a1; background: linear-gradient(180deg, #8f1a1f, #4f0c12); border: 0.12em solid #e0a23c; box-shadow: 0 0 1em rgba(200, 40, 40, 0.5), inset 0 0.06em 0 rgba(255, 255, 255, 0.2); }
+.cc-save:hover { box-shadow: 0 0 1.5em rgba(230, 60, 60, 0.8); }
+@media (max-width: 520px) { .cc-btn { font-size: 1.9em; padding: 0 0.4em; } .cc-actions { left: 8%; right: 8%; height: 10%; } .modal-card.cc-box .cc-sub { font-size: 1.45em; top: 36.4%; } .cc-count { font-size: 1.5em; } .cc-paper { padding: 1em 1.4em; } }

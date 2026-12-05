@@ -3402,6 +3402,36 @@ function openNoteEditor(kind) {
   const max = isCard ? 100 : 200;
   const current = (isCard ? state.me.callingCard : state.me.manifesto) || '';
   const locked = !isCard && state.me.dead;
+  if (isCard) {
+    // The killer's calling card: written on parchment inside the painted frame.
+    return openModal((card) => {
+      card.className = 'modal-card cc-box';
+      const paper = el('div', 'cc-paper');
+      const ta = el('textarea', 'cc-input');
+      ta.maxLength = max;
+      ta.value = current;
+      ta.placeholder = 'One by one, the village falls silent.';
+      ta.setAttribute('aria-label', 'Your calling card');
+      paper.append(ta);
+      const count = el('div', 'cc-count');
+      const upd = () => (count.textContent = `${ta.value.length} / ${max}`);
+      ta.addEventListener('input', upd);
+      upd();
+      const actions = el('div', 'cc-actions');
+      const cancel = el('button', 'cc-btn cc-cancel', 'Cancel');
+      cancel.type = 'button';
+      cancel.onclick = closeModal;
+      const save = el('button', 'cc-btn cc-save', '💀 Leave Calling Card');
+      save.type = 'button';
+      save.onclick = () => {
+        socket.emit('card:set', ta.value);
+        closeModal();
+      };
+      actions.append(cancel, save);
+      card.append(el('h2', 'cc-title', 'Calling Card'), el('p', 'cc-sub', 'Left beside each victim, for everyone to see.'), paper, count, actions);
+      setTimeout(() => ta.focus(), 60);
+    });
+  }
   openModal((card) => {
     card.classList.add('note-modal');
     const art = el('div', 'note-icon', isCard ? '' : '📜');
