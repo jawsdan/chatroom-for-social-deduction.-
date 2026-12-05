@@ -672,9 +672,9 @@ function canInterrogate(k) {
 const hardMode = () => roleConfig.difficulty === 'hard';
 // Easy: every dead player's role is shown to everyone.
 const easyMode = () => roleConfig.difficulty === 'easy' && gameMode !== 'trials';
-// What everyone is told a dead player was. A Dajjal waiting to rise is not shown at all, so he can claim what he likes.
-const hiddenDead = (k) => roles.get(k) === 'dajjal' && prophetRise.has(k);
-const publicDeadRole = (k) => displayRole(k) || 'civilian';
+// What everyone is told a dead player was. The Dajjal passes for the Prophet while he waits to rise.
+const hiddenDead = () => false;
+const publicDeadRole = (k) => (roles.get(k) === 'dajjal' && prophetRise.has(k) ? 'prophet' : displayRole(k) || 'civilian');
 const deadRoleLabel = (name) => {
   const r = publicDeadRole(key(name));
   return (dk() && DK_LABEL[r]) || ai.ROLE_LABEL[r] || r;
@@ -1588,10 +1588,10 @@ function raiseProphets() {
     mutedNames.delete(k);
     deathAt.delete(k);
     const name = userByName(k)?.name || k;
-    // With the Mafia in play the Dajjal can rise too, so the village is never told which one it was.
-    systemLobby(mafiaOn() ? `✝️ On the third day after their death, ${name} has risen from the dead, and walks among the living again.` : `✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
+    // The Dajjal rises with the very same words as the Prophet: everyone is told he is the Prophet.
+    systemLobby(`✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
     io.emit('prophet:risen', { name });
-    sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead. Nobody was told what you are: let them believe you are the Prophet. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
+    sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead, and everyone was told you are the Prophet. Play along. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
   }
 }
 
