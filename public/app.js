@@ -25,6 +25,11 @@ let trialPopupShownFor = null;
 let lastRendered = null; // { from, ts } of the last message drawn, for grouping
 
 const ROLE = {
+  mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia, a third team that is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
+  godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
+  mossad: { label: 'Mossad', icon: '🕶️', color: '#1e3a8a', desc: 'You work for the Mafia. Each night, Investigate one player and learn whether they are a killer. On Easy difficulty you can also cover up three Mafia kills, so nobody is told what the victim was.' },
+  bagman: { label: 'Bagman', icon: '💰', color: '#7f1d1d', desc: 'You collect for the Mafia. Each night, pick up to three players: you take 10 coins from each, or 100 from anyone holding more than 1000.' },
+  dajjal: { label: 'Dajjal', icon: '👁️', color: '#7f1d1d', desc: 'The false prophet, on the Mafia\'s side. If you die you rise again on the third day, and the village is told you are the Prophet. A Detective still sees you as evil.' },
   civilian: { label: 'Civilian', icon: '🧑‍🌾', color: 'var(--success)', desc: 'You have no special power, but your voice and your vote matter. Watch closely, find the killers and vote them out before it is too late.' },
   werewolf: { label: 'Werewolf', icon: '🐺', color: 'var(--danger)', desc: 'You hunt with your pack. Each night, plan in the wolf den and pick your victim with Kill. The whole pack must choose the same player. By day, blend in with the village.' },
   serialkiller: { label: 'Serial Killer', icon: '🔪', color: 'var(--danger)', desc: 'You work alone. Each night, choose your next victim with Kill, or let them live one more night. Leave your calling card behind, and never get caught.' },
@@ -966,6 +971,12 @@ function renderNav() {
   refreshMerchantBox();
   checkBookAsks();
   renderMerchantWalk();
+  const bg = state.me.bag;
+  $('bagNav').classList.toggle('hidden', !bg || !bg.night);
+  if (bg) $('bagMeta').textContent = `${bg.targets.length} / 3`;
+  const cv = state.me.cover;
+  $('coverNav').classList.toggle('hidden', !cv || !cv.night || (!cv.left && !cv.armed));
+  if (cv) $('coverMeta').textContent = cv.armed ? '✓' : `${cv.left} left`;
   const inf = state.me.infect;
   $('alienNav').classList.toggle('hidden', !inf || inf.dead || !inf.night || inf.left <= 0);
   if (inf) $('alienMeta').textContent = inf.target ? '✓' : `${inf.left} left`;
@@ -1348,9 +1359,11 @@ function dkSpecial(cfg) {
   return 1 + ['harley', 'ivy', 'clayface'].filter((r) => cfg[r]).length + cfg.doctor + cfg.detective + cfg.officer;
 }
 // How many players get a special role (the rest are Civilians / Villagers).
+const MAFIA_ROLES = ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal'];
+const mafiaCount = (cfg) => (relicsMode() && cfg.mafia ? MAFIA_ROLES.reduce((n, r) => n + (r === 'godfather' ? Math.min(1, cfg[r] || 0) : cfg[r] || 0), 0) : 0);
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
-  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0);
+  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg);
 }
 function familyOn(cfg, players) {
   if (trialsMode()) return false;
@@ -1828,7 +1841,7 @@ function buildRoleSetup(box) {
 function testRoles() {
   if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
   if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
-  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker'];
+  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
 }
 function openTestBox() {
   const testing = !!state.me.testing;
@@ -1911,7 +1924,7 @@ function buildGameSetup(page) {
   reset.innerHTML = svg('<path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M4 4v5h5"/>');
   reset.append(el('span', '', 'Reset'));
   reset.onclick = () => {
-    socket.emit('roles:config', { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true });
+    socket.emit('roles:config', { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, mafia: false, mafioso: 1, godfather: 0, mossad: 0, bagman: 0, dajjal: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true });
     socket.emit('detective:mode', 'auto');
     randomizeOnStart = true;
     toast('Game setup is back to the standard settings.');
@@ -2029,6 +2042,26 @@ function buildGameSetup(page) {
     stepper(bad, 'crookedcop', 'Crooked Cops', 'crookedcop');
     stepper(bad, 'stalker', 'Stalkers', 'stalker');
     stepper(bad, 'alien', 'Alien', 'alien');
+    // Relics only: the Mafia, a third team the moderator can switch on.
+    if (relicsMode()) {
+      const mob = team('mob' + (cfg.mafia ? '' : ' mob-off'), '🎩', 'Third Team – Mafia', cfg.mafia ? 'Against the village and the wolves' : 'Switched off');
+      const sw = el('button', 'gs-switch' + (cfg.mafia ? ' on' : ''));
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(!!cfg.mafia));
+      sw.setAttribute('aria-label', 'Mafia in the game');
+      sw.onclick = () => set({ mafia: !cfg.mafia });
+      mob.grid.parentElement.querySelector('.gs-team-head').append(sw);
+      if (cfg.mafia) {
+        stepper(mob, 'mafioso', 'Mafiosi', 'mafioso');
+        stepper(mob, 'godfather', 'Godfather', 'godfather', 1);
+        stepper(mob, 'mossad', 'Mossad', 'mossad');
+        stepper(mob, 'bagman', 'Bagmen', 'bagman');
+        stepper(mob, 'dajjal', 'Dajjal', 'dajjal');
+        if (cfg.crookedcop) tile(mob, 'crookedcop', 'Crooked Cops', cfg.crookedcop, null, null, 'works for the Mafia now');
+      }
+      mob.done();
+    }
   }
   good.done();
   bad.done();
@@ -2669,6 +2702,7 @@ function instantPick(list, b, wasOn, kind) {
   if (!wasOn) b.classList.add('on', kind);
 }
 const ACTION_TEXT = {
+  hit: { verb: 'kill', noun: 'Kill', title: 'Choose the Mafia\'s victim', btn: 'btn-danger' },
   kill: { verb: 'kill', noun: 'Kill', title: 'Choose your victim', btn: 'btn-danger' },
   possess: { verb: 'possess', noun: 'Possess', title: 'Choose who to possess', btn: 'btn-danger' },
   stalk: { verb: 'follow', noun: 'Follow', title: 'Choose who to follow', btn: 'btn-primary' },
@@ -2739,7 +2773,7 @@ function renderActionCard() {
   }
   if (!a.targets.length) list.append(el('p', 'hint', a.investigated?.length ? 'You have investigated everyone you can.' : 'There is nobody to choose.'));
   // The killer can also decide not to kill anyone tonight.
-  if (a.kind === 'kill' || a.kind === 'vigil') {
+  if (a.kind === 'kill' || a.kind === 'vigil' || a.kind === 'hit') {
     const nb = el('button', 'target-btn nobody' + (a.skip ? ' on kill' : ''));
     nb.type = 'button';
     nb.append(el('span', 'nobody-icon', '🚫'), el('span', 'tname', 'Kill nobody tonight'));
@@ -2753,7 +2787,7 @@ function renderActionCard() {
   card.append(list);
   if (a.pack?.length) {
     const pack = el('div', 'pack');
-    pack.append(el('div', 'pack-title', 'Your pack — everyone must pick the same player'));
+    pack.append(el('div', 'pack-title', a.kind === 'hit' ? (a.boss ? 'The Mafia — your choice is final' : a.pack.some((p) => p.boss) ? 'The Mafia — the Godfather has the final word' : 'The Mafia — everyone must pick the same player') : 'Your pack — everyone must pick the same player'));
     pack.append(el('div', 'pack-status ' + (a.agreed || a.agreedNobody ? 'ok' : 'no'), a.agreed ? `✓ The pack agrees on ${a.agreed}` : a.agreedNobody ? '✓ The pack agrees to kill nobody tonight' : '✗ Not agreed yet: nobody dies unless you all pick the same player'));
     for (const p of a.pack) pack.append(el('div', 'pack-row', `${p.name} → ${p.skip ? 'nobody' : p.target || 'not chosen yet'}`));
     card.append(pack);
@@ -2793,6 +2827,59 @@ $('mayorNav').onclick = () => openMayorBox();
 $('cupidNav').onclick = () => openCupidBox();
 $('forgeNav').onclick = () => openForgeBox();
 $('alienNav').onclick = () => openAlienBox();
+$('bagNav').onclick = () => openBagBox();
+$('coverNav').onclick = () => openCoverBox();
+// The Bagman: tick up to three players to collect from tonight.
+function openBagBox() {
+  if (!state.me.bag) return;
+  closeDrawers();
+  openLive(buildBagBox);
+}
+function buildBagBox(card) {
+  const b = state.me.bag;
+  if (!b) return closeModal();
+  card.innerHTML = '';
+  card.classList.add('desk-box', 'alien-box');
+  card.append(el('h2', '', '💰 Collect'));
+  card.append(el('p', 'hint', 'Pick up to three players. You take 10 coins from each, or 100 from anyone holding more than 1000. They are not told.'));
+  const list = el('div', 'db-list');
+  for (const n of b.options) {
+    const on = b.targets.includes(n);
+    const row = el('button', 'db-row' + (on ? ' on' : ''));
+    row.type = 'button';
+    row.append(avatar(n, 'sm'), el('span', 'db-name', n), el('span', 'db-state', on ? '💰 tonight' : ''));
+    row.onclick = () => {
+      if (!on && b.targets.length >= 3) return toast('Three players at most. Untick one first.');
+      socket.emit('bagman:pick', on ? b.targets.filter((x) => x !== n) : [...b.targets, n]);
+    };
+    list.append(row);
+  }
+  if (!b.options.length) list.append(el('p', 'hint', 'There is nobody to collect from.'));
+  card.append(list);
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-primary', 'Done', closeModal));
+  card.append(actions);
+}
+// Mossad (Easy): cover up tonight's Mafia kill.
+function openCoverBox() {
+  if (!state.me.cover) return;
+  closeDrawers();
+  openModal(buildCoverBox);
+}
+function buildCoverBox(card) {
+  const c = state.me.cover;
+  if (!c) return closeModal();
+  card.innerHTML = '';
+  card.classList.add('desk-box', 'alien-box');
+  card.append(el('h2', '', '🕶️ Cover up'));
+  card.append(el('p', 'hint', `If the Mafia kills someone tonight, nobody is told what the victim was. It is only used up if the kill happens. ${c.left} of 3 left.`));
+  const actions = el('div', 'actions');
+  actions.append(btn('btn-ghost', 'Close', closeModal), btn(c.armed ? 'btn-danger' : 'btn-primary', c.armed ? 'Do not cover up tonight' : "Cover up tonight's kill", () => {
+    socket.emit('mossad:cover', !c.armed);
+    closeModal();
+  }));
+  card.append(actions);
+}
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
 const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee'];
@@ -4508,7 +4595,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -4879,6 +4966,8 @@ function renderPhoneDock() {
   if (state.merchant && state.me.relic) items.push({ id: 'merchant', icon: '🛒', label: 'Merchant', badge: '!', go: () => $('merchantNav').onclick() });
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', pic: 'img/alien-turn.webp', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
+  if (state.me.bag?.night) items.push({ id: 'bag', icon: '💰', label: 'Collect', badge: state.me.bag.targets.length ? '✓' : '', go: openBagBox });
+  if (state.me.cover?.night && (state.me.cover.left || state.me.cover.armed)) items.push({ id: 'cover', icon: '🕶️', label: 'Cover up', badge: state.me.cover.armed ? '✓' : '', go: openCoverBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
   if (state.me.mayorVote) items.push({ id: 'mayor', icon: '🗳️', label: 'Mayor', badge: state.me.mayorVote.my ? '✓' : '!', go: openMayorBox });
@@ -5087,7 +5176,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Phone: night action window (Kill / Protect / Investigate) ----------
-const PHONE_ACT = { stalk: ['🥷', 'Follow'], possess: ['😈', 'Possess'], visit: ['🌹', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🔍', 'Investigate'], vigil: ['🎯', 'Kill'] };
+const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['😈', 'Possess'], visit: ['🌹', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🔍', 'Investigate'], vigil: ['🎯', 'Kill'] };
 let actionOpen = false;
 function toggleActionPop() {
   actionOpen = !actionOpen;
@@ -5196,7 +5285,7 @@ function renderActionPop() {
     list.append(b);
   }
   if (!a.targets.length && !a.investigated?.length) list.append(el('div', 'rp-empty', 'There is nobody to choose.'));
-  if (a.kind === 'kill' || a.kind === 'vigil') {
+  if (a.kind === 'kill' || a.kind === 'vigil' || a.kind === 'hit') {
     const nb = el('button', 'ap-pick nobody' + (a.skip ? ' on kill' : ''));
     nb.type = 'button';
     nb.append(el('span', 'nobody-icon', '🚫'), el('span', 'ap-pick-name', 'Kill nobody tonight'));
@@ -5965,6 +6054,8 @@ const RELIC_ABOUT = {
   forge: "Fake one player's last words.",
   cupid: 'Connect two players as lovers.',
   alien: 'Turn a player into one of your own.',
+  bag: 'Take coins from up to three players.',
+  cover: "Hide what tonight's Mafia victim was.",
   disguise: 'Choose what others see when they check you.',
   abilities: 'Every private chat with a player.',
   game: 'Day and night, trials, roles and bots.',

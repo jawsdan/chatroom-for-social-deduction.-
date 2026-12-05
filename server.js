@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_MSG = 500;
 const MAX_HISTORY = 300;
-const ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
 let gameMode = 'classic'; // 'classic' | 'darkknight' | 'trials' (the Original roles at a card table with a pentagram)
@@ -27,13 +27,18 @@ const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const roleList = () => (dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
-const CLASSIC_ROLES = ['civilian', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
+const CLASSIC_ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
 const CLAY_OPTIONS = ['civilian', 'doctor', 'officer', 'dkjoker', 'harley', 'ivy']; // every role except Batman
 let disguises = new Map(); // Clayface's key -> the role Batman sees
 // Roles on the killers' side. The Joker joins the wolves when the Son dies.
 const WOLF_ROLES = ['werewolf', 'joker', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', ...['dkjoker', 'harley', 'ivy', 'clayface']];
-const isWolfRole = (r) => WOLF_ROLES.includes(r);
+// The Mafia: a third team, only in Relics and only when the moderator switches it on.
+// While it is in the game the Crooked Cop works for the Mafia instead of the wolves.
+const MAFIA_ROLES = ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal'];
+const mafiaOn = () => gameMode === 'relics' && !!roleConfig.mafia;
+const isMafiaRole = (r) => MAFIA_ROLES.includes(r) || (r === 'crookedcop' && mafiaOn());
+const isWolfRole = (r) => WOLF_ROLES.includes(r) && !(r === 'crookedcop' && mafiaOn());
 const FAMILY = ['mother', 'father', 'son'];
 const UNIQUE_ROLES = ['alien', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 
@@ -55,7 +60,7 @@ let wipeVotes = new Set(); // socket ids of players who voted to wipe everything
 // family: 'auto' = the Mother/Father/Son trio is dealt when 20+ players joined; 'on' / 'off' to force it.
 // difficulty: 'normal' announces family changes and shows the werewolf death animation; 'hard' reveals nothing on death.
 // interrogate: Batman's Interrogate ability (only in games that started with 4+ wolves).
-const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
+const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, mafia: false, mafioso: 1, godfather: 0, mossad: 0, bagman: 0, dajjal: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
 let nextMsgId = 1;
 let nextBotId = 1;
 // The Officer's arrest: made by day; the arrested player can't vote that day
@@ -194,6 +199,7 @@ function hasWolfAccess(socketId) {
 }
 // The evil players this player knows. The Trials: Witches know the Witches, Demons know the Demons.
 function knownMates(myRole) {
+  if (isMafiaRole(myRole)) return [...roles.entries()].filter(([, r]) => isMafiaRole(r)).map(([k]) => userByName(k)?.name || k);
   if (!isWolfRole(myRole)) return [];
   if (gameMode !== 'trials') return wolfNames();
   const mine = myRole === 'demon' ? 'demon' : 'werewolf';
@@ -300,7 +306,7 @@ function broadcastState() {
     wipe: { votes: wipeVotes.size, needed: wipeVoters().length, voters: [...wipeVotes].map((id) => users.get(id)?.name).filter(Boolean), eligible: wipeVoters().map((u) => u.name) },
     clues,
     dead: [...killedNames],
-    deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k)).map((k) => [k, displayRole(k) || 'civilian'])) : null,
+    deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k) && !coveredDead.has(k)).map((k) => [k, publicDeadRole(k)])) : null,
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
     merchant: merchantPublic(),
@@ -367,6 +373,18 @@ function broadcastState() {
         s.me.action.agreedNobody = o.reason === 'skipped';
         s.me.action.pack = wolfNames().filter((n) => key(n) !== key(u.name) && actionKindFor(n) === 'kill').map((n) => ({ name: n, target: nightActions.get(key(n))?.target || null, skip: !!nightActions.get(key(n))?.skip }));
       }
+    }
+      if (kind === 'hit' && s.me.action) {
+        const o = mafiaOutcome();
+        s.me.action.agreed = o.reason === 'killed' || o.reason === 'saved' || o.reason === 'away' ? o.victim || o.target : null;
+        s.me.action.agreedNobody = o.reason === 'skipped';
+        s.me.action.pack = mafiaKillers().filter((m) => m !== key(u.name)).map((m) => ({ name: userByName(m)?.name || m, target: nightActions.get(m)?.target || null, skip: !!nightActions.get(m)?.skip, boss: roles.get(m) === 'godfather' }));
+        s.me.action.boss = myRole === 'godfather';
+      }
+    if (id !== moderatorId && mafiaOn() && gameState === 'running') {
+      const mk = key(u.name);
+      if (myRole === 'bagman') s.me.bag = { night: phase === 'night' && !isDeadKey(mk), targets: (bagPicks.get(mk) || []).map((x) => userByName(x)?.name || x), options: bagOptions(mk) };
+      if (myRole === 'mossad' && easyMode()) s.me.cover = { left: coverLeft(mk), armed: coverArmed.has(mk), night: phase === 'night' && !isDeadKey(mk) };
     }
     if (id === moderatorId) {
       s.modView = {
@@ -505,6 +523,7 @@ function wipeEverything(reason) {
   pendingReveals = [];
   prophetRise = new Map();
   prophetUsed = new Set();
+  mafiaReset();
   possessed = new Map();
   shunned = new Map();
   lovers = null;
@@ -636,8 +655,8 @@ function becomeModerator(socket) {
 }
 
 // ---- Night actions ----
-const ACTION_FOR_ROLE = { alien: 'kill', alienspawn: 'kill', stalker: 'stalk', demon: 'possess', prostitute: 'visit', werewolf: 'kill', joker: 'kill', dkjoker: 'kill', ivy: 'poison', doctor: 'heal', detective: 'investigate', vigilante: 'vigil' };
-const ACTION_VERB = { stalk: 'follow', possess: 'possess', visit: 'spend the night with', kill: 'kill', heal: 'heal', investigate: 'investigate', vigil: 'kill', poison: 'poison' };
+const ACTION_FOR_ROLE = { alien: 'kill', alienspawn: 'kill', stalker: 'stalk', demon: 'possess', prostitute: 'visit', werewolf: 'kill', joker: 'kill', dkjoker: 'kill', ivy: 'poison', doctor: 'heal', detective: 'investigate', vigilante: 'vigil', mafioso: 'hit', godfather: 'hit', mossad: 'investigate' };
+const ACTION_VERB = { stalk: 'follow', possess: 'possess', visit: 'spend the night with', kill: 'kill', heal: 'heal', investigate: 'investigate', vigil: 'kill', poison: 'poison', hit: 'kill' };
 function actionKindFor(name) {
   const r = roles.get(key(name));
   if (r === 'batman') return canInterrogate(key(name)) ? 'interrogate' : null;
@@ -652,8 +671,10 @@ function canInterrogate(k) {
 const hardMode = () => roleConfig.difficulty === 'hard';
 // Easy: every dead player's role is shown to everyone.
 const easyMode = () => roleConfig.difficulty === 'easy' && gameMode !== 'trials';
+// What everyone is told a dead player was. The Dajjal passes for the Prophet while he waits to rise.
+const publicDeadRole = (k) => (roles.get(k) === 'dajjal' && prophetRise.has(k) ? 'prophet' : displayRole(k) || 'civilian');
 const deadRoleLabel = (name) => {
-  const r = displayRole(name) || 'civilian';
+  const r = publicDeadRole(key(name));
   return (dk() && DK_LABEL[r]) || ai.ROLE_LABEL[r] || r;
 };
 // Players this actor may pick tonight.
@@ -681,6 +702,7 @@ function validTargets(actorName) {
     if (kind === 'visit') return true; // her own place counts as staying home
     if (self) return false;
     if ((kind === 'kill' || kind === 'poison' || kind === 'possess') && isWolfRole(roles.get(key(u.name)))) return false; // villains don't target each other
+    if (isMafiaRole(roles.get(key(actorName))) && isMafiaRole(roles.get(key(u.name)))) return false; // the Mafia knows its own
     return true;
   }).map((u) => u.name);
 }
@@ -1068,8 +1090,10 @@ function nightVisitors(k, outcome, vig) {
     if (a === k || a === arrestedTonight || explore.has(a) || !roles.has(a)) continue;
     if (!act || act.skip || !act.target || key(act.target) !== k) continue;
     if (act.kind === 'kill' && killers.has(a) && attacked !== k) continue;
+    if (act.kind === 'hit' && key(lastHit.victim || lastHit.target || '') !== k) continue;
     names.push(userByName(a)?.name || a);
   }
+  for (const [b, picks] of bagPicks) if (picks.includes(k) && roles.get(b) === 'bagman' && !isDeadKey(b) && b !== arrestedTonight && !explore.has(b) && !names.some((n) => key(n) === b)) names.push(userByName(b)?.name || b);
   for (const v of vig) if (key(v.target) === k && !names.some((n) => key(n) === v.actor)) names.push(userByName(v.actor)?.name || v.actor);
   return names;
 }
@@ -1475,7 +1499,7 @@ function stalkNow(k) {
 }
 // Looks evil to the Detective and the Private Investigator: the wolf team, and anyone the Demon is attached to.
 // On Hard the Stalker looks like an ordinary villager to the Detective.
-const looksEvil = (name) => (isWolfRole(roles.get(key(name))) && !(hardMode() && roles.get(key(name)) === 'stalker')) || isPossessed(name);
+const looksEvil = (name) => (isWolfRole(roles.get(key(name))) && !(hardMode() && roles.get(key(name)) === 'stalker')) || (isMafiaRole(roles.get(key(name))) && roles.get(key(name)) !== 'godfather') || isPossessed(name);
 // Did a (clear-headed) doctor protect this player tonight?
 function isHealed(target) {
   // The Trials: a Ward, or a confession at dawn, saves the Witches' target.
@@ -1545,11 +1569,11 @@ function killPlayer(name, day = dayNumber()) {
 }
 // The Prophet's second life: he will rise on the third day. cause: 'trial' | 'kill'.
 function prophetDied(k, cause, day) {
-  if (roles.get(k) !== 'prophet' || prophetUsed.has(k) || gameState !== 'running') return;
+  if (!['prophet', 'dajjal'].includes(roles.get(k)) || prophetUsed.has(k) || gameState !== 'running') return;
   if (hardMode() && cause !== 'trial') return;
   prophetUsed.add(k);
   prophetRise.set(k, day + 3);
-  if (moderatorId) io.to(moderatorId).emit('notice', `✝️ ${userByName(k)?.name || k} is the Prophet and will rise again on day ${day + 3}.`);
+  if (moderatorId) io.to(moderatorId).emit('notice', `✝️ ${userByName(k)?.name || k} is the ${roles.get(k) === 'dajjal' ? 'Dajjal (he will pass for the Prophet)' : 'Prophet'} and will rise again on day ${day + 3}.`);
 }
 // At sunrise: a Prophet whose third day has come is alive again.
 function raiseProphets() {
@@ -1564,7 +1588,7 @@ function raiseProphets() {
     const name = userByName(k)?.name || k;
     systemLobby(`✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
     io.emit('prophet:risen', { name });
-    sendAbilityResult(k, { kind: 'rise', text: 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
+    sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead, and the village was told you are the Prophet. Use it. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
   }
 }
 
@@ -1594,9 +1618,9 @@ function abilityResults(outcome, vig = []) {
   const single = dk() || wolfCount() === 1;
   const poisoned = poisonedTonight();
   // Everyone attacked tonight who survived because the Doctor protected them.
-  const saved = new Set([...(outcome.reason === 'saved' ? [key(outcome.target)] : []), ...vig.filter((v) => v.saved).map((v) => key(v.target))]);
+  const saved = new Set([...(outcome.reason === 'saved' ? [key(outcome.target)] : []), ...(lastHit.reason === 'saved' ? [key(lastHit.target)] : []), ...vig.filter((v) => v.saved).map((v) => key(v.target))]);
   for (const [k, r] of roles) {
-    if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
+    if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer', 'mafioso', 'godfather', 'mossad'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
     const pick = nightActions.get(k)?.target || null;
     if (r === 'officer') {
       if (lastArrest && lastArrest.by === k) out.push([k, { kind: 'arrest', text: `You arrested ${lastArrest.target}. They could not use an ability last night.`, tone: 'neutral', target: lastArrest.target }]);
@@ -1639,6 +1663,17 @@ function abilityResults(outcome, vig = []) {
       else if (pick && heldName) out.push([k, { kind: 'possess', text: `You possessed ${heldName}. As long as you hold them, they look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else if (heldName) out.push([k, { kind: 'possess', text: `You are still attached to ${heldName}. They look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else out.push([k, { kind: 'possess', text: 'You are not attached to anyone.', tone: 'neutral' }]);
+    } else if (r === 'mafioso' || r === 'godfather') {
+      const h = lastHit;
+      let text, tone;
+      if (h.reason === 'killed') [text, tone] = [`The Mafia killed ${h.victim}.`, 'bad'];
+      else if (h.reason === 'away') [text, tone] = [`The Mafia went to ${h.target}'s house, but nobody was home.`, 'neutral'];
+      else if (h.reason === 'saved') [text, tone] = [`The Mafia attacked ${h.target}, but they survived. Someone protected them.`, 'neutral'];
+      else if (h.reason === 'disagree') [text, tone] = ['The Mafia did not agree on one victim, so nobody was killed.', 'neutral'];
+      else if (h.reason === 'skipped') [text, tone] = ['The Mafia chose not to kill anyone last night.', 'neutral'];
+      else if (h.reason === 'dead') [text, tone] = [`${h.target} was already dead when the Mafia arrived.`, 'neutral'];
+      else [text, tone] = ['Nobody was chosen, so the Mafia killed nobody.', 'neutral'];
+      out.push([k, { kind: 'hit', text, tone, target: h.victim || h.target || pick }]);
     } else if (r === 'ivy') {
       if (!pick) out.push([k, { kind: 'poison', text: 'You did not poison anyone last night.', tone: 'neutral' }]);
       else out.push([k, { kind: 'poison', text: `You poisoned ${pick}. If they have an ability, it was confused last night.`, tone: 'bad', target: pick }]);
@@ -1665,7 +1700,7 @@ function abilityResults(outcome, vig = []) {
       else if (!pick) out.push([k, { kind: 'heal', text: 'You did not protect anyone last night.', tone: 'neutral' }]);
       else if (saved.has(key(pick))) out.push([k, { kind: 'heal', text: `You protected ${pick}. They were attacked, and you saved them!`, tone: 'good', target: pick }]);
       else out.push([k, { kind: 'heal', text: `You protected ${pick}. It was a quiet night for them.`, tone: 'neutral', target: pick }]);
-    } else if (r === 'detective') {
+    } else if (r === 'detective' || r === 'mossad') {
       if (!pick) out.push([k, { kind: 'investigate', text: 'You did not investigate anyone last night.', tone: 'neutral' }]);
       else if (dk()) {
         // The Batman learns the player's role. Clayface shows as his disguise; a poisoned Batman gets wrong intel.
@@ -1688,8 +1723,9 @@ function abilityResults(outcome, vig = []) {
         if (spell) grimoire.delete(key(pick));
         const bad = spell ? spell === 'bad' : looksEvil(pick);
         // Anyone evil reads like the killers in this game: "the Killer" with a lone killer, else "a Wolf".
-        const label = bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
-        const text = `${pick} is ${label === 'Killer' ? 'the Killer' : 'a ' + label}.`;
+        const mob = bad && !spell && isMafiaRole(roles.get(key(pick))) && !isPossessed(pick);
+        const label = mob ? 'Mafia' : bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
+        const text = mob ? `${pick} is in the Mafia.` : `${pick} is ${label === 'Killer' ? 'the Killer' : 'a ' + label}.`;
         const clue = { id: nextClueId++, kind: 'check', about: pick, result: bad ? 'wolf' : 'civilian', label, text, ts: now(), private: true };
         out.push([k, { kind: 'investigate', text, tone: bad ? 'bad' : 'good', target: pick, clue }]);
       }
@@ -1729,7 +1765,7 @@ function pairLine(host, guest) {
 function revealDeath({ victim, card, announce = true, together }) {
   // The death story is shown in the morning pop-up; the chat only gets a short line.
   if (announce) systemLobby(toArkham(victim) ? `🏚️ ${victim} was sent to Arkham Asylum.` : together ? `☠️ ${victim} and ${together} were found dead together.` : `☠️ ${victim} was found dead.`);
-  if (easyMode() && roles.has(key(victim))) systemLobby(`🪦 ${victim} was: ${deadRoleLabel(victim)}.`);
+  if (easyMode() && roles.has(key(victim)) && !coveredDead.has(key(victim))) systemLobby(`🪦 ${victim} was: ${deadRoleLabel(victim)}.`);
   if (card) addClue('card', victim, card);
   // The Crooked Cop's forgery replaces the victim's real manifesto.
   const fake = forged && forged.target === key(victim) && forged.text ? forged.text : null;
@@ -1849,6 +1885,97 @@ function vigilanteOutcome() {
   }
   return out;
 }
+// ---- The Mafia's night ----
+// The Mafioso and the Godfather choose one victim. The Godfather's choice is final; without him
+// (or if he has not chosen) the others have to agree.
+function mafiaKillers() {
+  return [...roles.entries()].filter(([k, r]) => (r === 'mafioso' || r === 'godfather') && !killedNames.has(k) && !mutedNames.has(k)).map(([k]) => k);
+}
+function mafiaOutcome() {
+  if (!mafiaOn()) return { victim: null, reason: 'off' };
+  const act = mafiaKillers().filter((k) => k !== arrestedTonight && !explore.has(k));
+  if (!act.length) return { victim: null, reason: 'nokiller' };
+  const boss = act.find((k) => roles.get(k) === 'godfather');
+  const bossAct = boss ? nightActions.get(boss) : null;
+  let target = null;
+  if (bossAct?.skip) return { victim: null, reason: 'skipped' };
+  if (bossAct?.target) target = bossAct.target;
+  else {
+    const acts = act.filter((k) => k !== boss).map((k) => nightActions.get(k));
+    if (!acts.length) return { victim: null, reason: 'nopick' };
+    if (acts.every((a) => a?.skip)) return { victim: null, reason: 'skipped' };
+    if (acts.some((a) => a?.skip)) return { victim: null, reason: 'disagree' };
+    const picks = acts.map((a) => a?.target || null);
+    if (picks.some((x) => !x)) return { victim: null, reason: acts.length > 1 ? 'disagree' : 'nopick' };
+    if (new Set(picks.map(key)).size > 1) return { victim: null, reason: 'disagree' };
+    target = picks[0];
+  }
+  if (!userByName(target) || killedNames.has(key(target))) return { victim: null, reason: 'nopick' };
+  if (prostituteAway(target)) return { victim: null, reason: 'away', target };
+  if (isHealed(target)) return { victim: null, reason: 'saved', target };
+  return { victim: target, reason: 'killed' };
+}
+let lastHit = { victim: null, reason: 'off' }; // how the Mafia's last night went
+// The Bagman: collects from up to three players each night. 10 coins each, 100 from anyone holding over 1000.
+let bagPicks = new Map(); // bagman key -> [player keys] for tonight
+function bagOptions(k) {
+  return [...users.values()].filter((u) => u.id !== moderatorId && roles.has(key(u.name)) && key(u.name) !== k && !isDeadKey(key(u.name)) && !isMafiaRole(roles.get(key(u.name)))).map((u) => u.name);
+}
+function bagChoose(k, names) {
+  if (!mafiaOn() || roles.get(k) !== 'bagman' || gameState !== 'running') return 'You cannot do that.';
+  if (phase !== 'night') return 'You can only collect at night.';
+  if (isDeadKey(k)) return 'The dead collect nothing.';
+  if (arrestedTonight === k) return 'You were arrested, so you cannot collect tonight.';
+  if (explore.has(k)) return 'You went exploring tonight, so you cannot collect.';
+  const ok = new Set(bagOptions(k).map(key));
+  const picks = [...new Set((Array.isArray(names) ? names : []).map((n) => key(String(n))))].filter((n) => ok.has(n));
+  if (picks.length > 3) return 'You can collect from three players at most.';
+  bagPicks.set(k, picks);
+  return null;
+}
+function bagSettle() {
+  const out = [];
+  for (const [k, picks] of bagPicks) {
+    if (roles.get(k) !== 'bagman' || isDeadKey(k) || arrestedTonight === k || explore.has(k) || !picks.length) continue;
+    const parts = [];
+    let total = 0;
+    for (const t of picks) {
+      const have = coins.get(t) || 0;
+      const take = Math.min(have, have > 1000 ? 100 : 10);
+      if (take) {
+        coins.set(t, have - take);
+        total += take;
+      }
+      parts.push(`${take || 'nothing'} from ${userByName(t)?.name || t}`);
+    }
+    coins.set(k, (coins.get(k) || 0) + total);
+    out.push([k, { kind: 'bag', text: `💰 You collected ${total} coin${total === 1 ? '' : 's'} last night: ${parts.join(', ')}.`, tone: total ? 'good' : 'neutral' }]);
+  }
+  bagPicks = new Map();
+  return out;
+}
+// Mossad, on Easy: cover up a Mafia kill so the victim's role is not shown. Three times per game.
+let coverUsed = new Map(); // mossad key -> cover-ups used
+let coverArmed = new Set(); // mossad keys covering tonight's kill
+let coveredDead = new Set(); // victims whose role stays hidden
+const coverLeft = (k) => Math.max(0, 3 - (coverUsed.get(k) || 0));
+function coverSet(k, on) {
+  if (!mafiaOn() || roles.get(k) !== 'mossad' || gameState !== 'running') return 'You cannot do that.';
+  if (!easyMode()) return 'Cover-ups are only used on Easy difficulty.';
+  if (phase !== 'night') return 'You can only cover up a kill at night.';
+  if (isDeadKey(k)) return 'The dead cover up nothing.';
+  if (on && !coverLeft(k)) return 'You have no cover-ups left.';
+  if (on) coverArmed.add(k);
+  else coverArmed.delete(k);
+  return null;
+}
+function mafiaReset() {
+  lastHit = { victim: null, reason: 'off' };
+  bagPicks = new Map();
+  coverUsed = new Map();
+  coverArmed = new Set();
+  coveredDead = new Set();
+}
 // The Serial Killer's calling card is left if the victim is the one they picked tonight.
 function callingCardFor(victimName) {
   for (const [k, a] of nightActions) {
@@ -1894,10 +2021,11 @@ function randomizeRoles(quiet = false) {
   const cops = dk() || trials ? 0 : roleConfig.crookedcop || 0;
   const stalkers = dk() || trials ? 0 : roleConfig.stalker || 0;
   const aliens = dk() || trials ? 0 : Math.min(1, roleConfig.alien || 0);
-  const special = villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
+  const mob = mafiaOn() ? MAFIA_ROLES.flatMap((r) => Array(r === 'godfather' ? Math.min(1, roleConfig[r] || 0) : roleConfig[r] || 0).fill(r)) : [];
+  const special = mob.length + villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...mob, ...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2586,6 +2714,7 @@ function setPhaseServer(p) {
   if (p === 'day' && wasNight) {
     // Settle the night: the agreed, unhealed victim dies.
     const outcome = nightOutcome();
+    lastHit = mafiaOutcome(); // decided before anyone dies: both attacks happen in the same night
     let list = pendingReveals;
     pendingReveals = [];
     if (outcome.victim) {
@@ -2608,8 +2737,26 @@ function setPhaseServer(p) {
       list.push({ victim: v.target, card: null });
       if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
     }
+    // The Mafia's victim.
+    if (lastHit.victim) {
+      if (list.some((r) => key(r.victim) === key(lastHit.victim))) lastHit = { victim: null, reason: 'dead', target: lastHit.victim };
+      else {
+        const hk = key(lastHit.victim);
+        // Mossad covers it up (Easy): the role of this victim is never shown.
+        const spook = [...coverArmed].find((m) => roles.get(m) === 'mossad' && !isDeadKey(m) && arrestedTonight !== m && coverLeft(m) > 0);
+        if (spook && easyMode()) {
+          coverUsed.set(spook, (coverUsed.get(spook) || 0) + 1);
+          coveredDead.add(hk);
+          addAbilityResult(spook, { kind: 'cover', text: `🕶️ You covered up the killing of ${lastHit.victim}. Nobody will be told what they were. ${coverLeft(spook)} cover-up${coverLeft(spook) === 1 ? '' : 's'} left.`, tone: 'neutral' });
+        }
+        killPlayer(lastHit.victim, nightNumber);
+        list.push({ victim: lastHit.victim, card: null });
+      }
+    }
+    coverArmed = new Set();
+    if (mafiaOn() && moderatorId && lastHit.reason !== 'off' && lastHit.reason !== 'nokiller') io.to(moderatorId).emit('notice', `🎩 Mafia: ${lastHit.reason === 'killed' ? lastHit.victim + ' will die' : lastHit.reason === 'saved' ? lastHit.target + ' was attacked but saved' : lastHit.reason === 'away' ? lastHit.target + ' was not home' : lastHit.reason === 'dead' ? lastHit.target + ' was already killed by someone else' : 'no kill (' + lastHit.reason + ')'}.`);
     const coffee = coffeeResults(outcome, vig); // before anyone's night action is forgotten
-    const results = [...abilityResults(outcome, vig), ...coffee];
+    const results = [...abilityResults(outcome, vig), ...coffee, ...bagSettle()];
     // Relics: a cross burns up when the Demon tries to possess its carrier, and the Demon is shunned
     // for the rest of this night and all of the next.
     for (const [dk, r] of roles) {
@@ -2930,6 +3077,11 @@ io.on('connection', (socket) => {
       const n = Number(cfg[r]);
       if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = n;
     }
+    for (const r of MAFIA_ROLES) {
+      const n = Number(cfg[r]);
+      if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = r === 'godfather' ? Math.min(1, n) : n;
+    }
+    if (typeof cfg.mafia === 'boolean') roleConfig.mafia = cfg.mafia;
     if (['auto', 'on', 'off'].includes(cfg.family)) roleConfig.family = cfg.family;
     if (['easy', 'normal', 'hard'].includes(cfg.difficulty)) roleConfig.difficulty = cfg.difficulty;
     if (typeof cfg.interrogate === 'boolean') roleConfig.interrogate = cfg.interrogate;
@@ -3350,6 +3502,21 @@ io.on('connection', (socket) => {
   });
 
   // ---- The Alien turns a player ----
+  socket.on('bagman:pick', (names) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = bagChoose(key(u.name), names);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+  socket.on('mossad:cover', (on) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = coverSet(key(u.name), !!on);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
   socket.on('alien:infect', (name) => {
     const u = me();
     if (!u || isMod(socket)) return;

@@ -3537,3 +3537,10 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
   .modal-card.mf-box .mf-left p { font-size: 1.55em; line-height: 1.25; } .mf-box .mf-left { top: 31%; }
   .mf-box .mf-count { font-size: 1.5em; } .mf-box .mf-input { padding: 0.3em 0.4em; }
 }
+
+/* Mafia: the third team in Game Setup, and its two extra ability buttons */
+#mainMenu .gs-team.mob { grid-column: 1 / -1; }
+#mainMenu .gs-team.mob .gs-team-head .gs-switch { margin-left: 10px; flex: none; }
+#mainMenu .gs-team.mob.mob-off .gs-grid { display: none; }
+#mainMenu .gs-team.mob.mob-off .gs-team-n { display: none; }
+#bagNav #bagMeta, #coverNav #coverMeta { position: static !important; margin-left: auto; padding-left: 8px; white-space: nowrap; }
