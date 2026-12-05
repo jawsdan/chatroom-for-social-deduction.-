@@ -1671,7 +1671,7 @@ function abilityResults(outcome, vig = []) {
       else if (h.reason === 'saved') [text, tone] = [`The Mafia attacked ${h.target}, but they survived. Someone protected them.`, 'neutral'];
       else if (h.reason === 'disagree') [text, tone] = ['The Mafia did not agree on one victim, so nobody was killed.', 'neutral'];
       else if (h.reason === 'skipped') [text, tone] = ['The Mafia chose not to kill anyone last night.', 'neutral'];
-      else if (h.reason === 'dead') [text, tone] = [`${h.target} was already dead when the Mafia arrived.`, 'neutral'];
+      else if (h.reason === 'dead') [text, tone] = [`${h.target} is dead. The wolves went for the same victim as the Mafia last night.`, 'bad'];
       else [text, tone] = ['Nobody was chosen, so the Mafia killed nobody.', 'neutral'];
       out.push([k, { kind: 'hit', text, tone, target: h.victim || h.target || pick }]);
     } else if (r === 'ivy') {
@@ -2754,7 +2754,7 @@ function setPhaseServer(p) {
       }
     }
     coverArmed = new Set();
-    if (mafiaOn() && moderatorId && lastHit.reason !== 'off' && lastHit.reason !== 'nokiller') io.to(moderatorId).emit('notice', `🎩 Mafia: ${lastHit.reason === 'killed' ? lastHit.victim + ' will die' : lastHit.reason === 'saved' ? lastHit.target + ' was attacked but saved' : lastHit.reason === 'away' ? lastHit.target + ' was not home' : lastHit.reason === 'dead' ? lastHit.target + ' was already killed by someone else' : 'no kill (' + lastHit.reason + ')'}.`);
+    if (mafiaOn() && moderatorId && lastHit.reason !== 'off' && lastHit.reason !== 'nokiller') io.to(moderatorId).emit('notice', `🎩 Mafia: ${lastHit.reason === 'killed' ? lastHit.victim + ' will die' : lastHit.reason === 'saved' ? lastHit.target + ' was attacked but saved' : lastHit.reason === 'away' ? lastHit.target + ' was not home' : lastHit.reason === 'dead' ? 'same victim as the wolves (' + lastHit.target + '), so only that one player dies' : 'no kill (' + lastHit.reason + ')'}.`);
     const coffee = coffeeResults(outcome, vig); // before anyone's night action is forgotten
     const results = [...abilityResults(outcome, vig), ...coffee, ...bagSettle()];
     // Relics: a cross burns up when the Demon tries to possess its carrier, and the Demon is shunned
