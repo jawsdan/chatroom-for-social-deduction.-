@@ -5547,7 +5547,7 @@ const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180]
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
-      ? { img: f.n >= 200 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 200 ? 'A heavy purse!' : 'A few coins.' }
+      ? { img: f.n >= 1000 ? 'coins-fortune' : f.n >= 200 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 1000 ? 'A fortune!' : f.n >= 200 ? 'A heavy purse!' : 'A few coins.' }
       : f.type === 'key'
         ? { img: 'key', title: 'A key', sub: 'It opens the Haunted manor, once.' }
         : f.type === 'paw'

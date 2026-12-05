@@ -898,8 +898,8 @@ const RELIC_LOCS = {
   graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
   hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
-  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, grimoire: 0.1, desc: "Old stones by the river. The only place the Monkey's Paw and the Grimoire can be found. Exhausting." },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, fortune: 0.06, desc: 'The best loot around. Locked: you need a key to get in. Exhausting.' },
+  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, paw: 0.2, grimoire: 0.1, fortune: 0.04, desc: "Old stones by the river. The only place the Monkey's Paw and the Grimoire can be found. Exhausting." },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -1414,7 +1414,12 @@ function relicExplore(name, loc) {
   explore.set(k, loc);
   let text;
   const finds = [];
-  if (Math.random() < L.find) {
+  // The fortune: 1000 coins at once. The rarest cash find, and only in the rare places.
+  if (L.fortune && Math.random() < L.fortune) {
+    coins.set(k, (coins.get(k) || 0) + 1000);
+    finds.push({ type: 'coins', n: 1000 });
+    text = `You explored the ${L.name} and found a fortune: 1000 coins! 💰`;
+  } else if (Math.random() < L.find) {
     const n = L.coins[0] + Math.floor(Math.random() * (L.coins[1] - L.coins[0] + 1));
     coins.set(k, (coins.get(k) || 0) + n);
     finds.push({ type: 'coins', n });
