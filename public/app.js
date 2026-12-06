@@ -625,7 +625,7 @@ function roleCard(card, role, preview = false) {
   if (own) {
     art.className = 'art role full-card';
     art.style.background = '';
-    art.innerHTML = `<img src="${own}" alt="" draggable="false">`;
+    art.innerHTML = `<img decoding="sync" src="${own}" alt="" draggable="false">`;
   }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
@@ -3080,7 +3080,7 @@ function buildItemsBox(card) {
   if (!r) return closeModal();
   card.className = 'modal-card desk-box relic-box items-box';
   card.innerHTML = '';
-  card.append(Object.assign(el('div', 'note-icon'), { innerHTML: '<img class="paw-ico pic-ico" src="img/relics/items.webp" alt="">' }), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
+  card.append(Object.assign(el('div', 'note-icon'), { innerHTML: '<img decoding="sync" class="paw-ico pic-ico" src="img/relics/items.webp" alt="">' }), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
   const list = el('div', 'db-list');
   const line = (id, icon, name, n, desc, usable) => {
     const row = el('div', 'db-row relic-row');
@@ -3500,7 +3500,7 @@ function openModGiveBox(name) {
       b.type = 'button';
       const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee' };
       const ic = el('span', 'give-ico');
-      if (pics[it.id]) ic.innerHTML = `<img src="img/relics/${pics[it.id]}.webp" alt="">`;
+      if (pics[it.id]) ic.innerHTML = `<img decoding="sync" src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
       b.append(ic, el('b', '', it.name));
       b.onclick = () => socket.emit('mod:giveItem', { to: name, item: it.id });
@@ -5051,7 +5051,7 @@ function renderCharGrid() {
     b.type = 'button';
     b.disabled = !!holder;
     const pic = el('div', 'char-pic');
-    pic.innerHTML = o.img ? `<img src="${o.img}" alt="" draggable="false"${o.villager ? ' class="pixelated"' : ''}>` : '<div class="char-none">🎲</div>';
+    pic.innerHTML = o.img ? `<img decoding="sync" src="${o.img}" alt="" draggable="false"${o.villager ? ' class="pixelated"' : ''}>` : '<div class="char-none">🎲</div>';
     b.append(pic);
     if (group === 'Villagers') b.append(el('div', 'char-kind', 'Villager'));
     b.append(el('div', 'char-name', o.name));
@@ -5916,7 +5916,7 @@ function exploreScene(x) {
         if (notes) text.append(el('span', '', notes));
         end();
       } else {
-        item.innerHTML = `<img src="img/relics/${f.img}.webp" alt="" draggable="false">`;
+        item.innerHTML = `<img decoding="sync" src="img/relics/${f.img}.webp" alt="" draggable="false">`;
         item.classList.add('up');
         text.innerHTML = '';
         text.append(el('b', '', f.title), el('span', '', f.sub));
@@ -5950,7 +5950,7 @@ const RELIC_SVG = {
   users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M16 5a3.300 3.300 0 0 1 0 6.400M18 14.800c2 .700 3.200 2.400 3.600 5.200"/>',
   gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
 };
-const relicIcon = (n) => n === 'cart' || n === 'box' ? `<img class="rb-pic" src="img/relics/${n === 'cart' ? 'shop' : 'items'}.webp" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
+const relicIcon = (n) => n === 'cart' || n === 'box' ? `<img decoding="sync" class="rb-pic" src="img/relics/${n === 'cart' ? 'shop' : 'items'}.webp" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
 let relicLastChat = 'mod';
 document.addEventListener('click', (e) => {
   if (!document.body.classList.contains('relic-abil')) return;
@@ -6041,7 +6041,7 @@ function renderRelicUI() {
   const right = el('div', 'rb-right');
   const coin = el('button', 'rb-pill rb-coins');
   coin.type = 'button';
-  coin.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+  coin.innerHTML = '<img decoding="sync" src="img/relics/coins-few.webp" alt="">';
   coin.append(el('span', '', r ? `${r.coins} Coin${r.coins === 1 ? '' : 's'}` : 'Coins'));
   coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
   const pl = el('div', 'rb-pill');
@@ -6128,7 +6128,7 @@ function renderRelicUI() {
   for (const [img, name, sub, icon, id, usable] of rows) {
     const row = el('div', 'ri-row');
     const pic = el('div', 'ri-pic');
-    if (img) pic.innerHTML = `<img src="img/relics/${img}.webp" alt="">`;
+    if (img) pic.innerHTML = `<img decoding="sync" src="img/relics/${img}.webp" alt="">`;
     else pic.textContent = icon || '📦';
     const t = el('div', 'ri-text');
     t.append(el('b', '', name), el('small', '', sub));
@@ -6199,7 +6199,7 @@ function renderRelicPhone() {
   who.onclick = openMainMenu;
   const coin = el('button', 'rb-pill rb-coins');
   coin.type = 'button';
-  coin.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+  coin.innerHTML = '<img decoding="sync" src="img/relics/coins-few.webp" alt="">';
   coin.append(el('span', '', r ? String(r.coins) : '–'));
   coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
   const row1 = el('div', 'rph-row');
@@ -6313,7 +6313,7 @@ function renderRelicSheet() {
     const b = el('button', 'rs-tile' + (t.id === relicSheetPick ? ' on' : ''));
     b.type = 'button';
     const pic = el('span', 'rs-tpic');
-    if (/\.webp/.test(t.pic)) pic.innerHTML = `<img src="${t.pic}" alt="">`;
+    if (/\.webp/.test(t.pic)) pic.innerHTML = `<img decoding="sync" src="${t.pic}" alt="">`;
     else pic.textContent = t.pic;
     b.append(pic, el('b', '', t.name), el('small', '', t.sub));
     b.onclick = () => {
@@ -6390,7 +6390,7 @@ function renderRelicPage() {
     }
     const p = el('span', 'rp-pic');
     if (pic instanceof Node) p.append(pic);
-    else if (/\.(webp|png)/.test(pic)) p.innerHTML = `<img src="${pic}" alt="">`;
+    else if (/\.(webp|png)/.test(pic)) p.innerHTML = `<img decoding="sync" src="${pic}" alt="">`;
     else p.textContent = pic;
     const t = el('span', 'rp-text');
     t.append(el('b', '', title));
@@ -6439,7 +6439,7 @@ function renderRelicPage() {
         const price = el('span', 'rp-price' + (got ? ' got' : ''));
         if (got) price.textContent = '✓ Bought';
         else {
-          price.innerHTML = '<img src="img/relics/coins-few.webp" alt="">';
+          price.innerHTML = '<img decoding="sync" src="img/relics/coins-few.webp" alt="">';
           price.append(String(it.price));
         }
         const pic = it.id === 'key' ? 'img/relics/key.webp' : relicPicOf(it) ? `img/relics/${relicPicOf(it)}.webp` : it.icon;
@@ -6483,7 +6483,7 @@ function openRelicSheet() {
       const b = el('button', 'rs-item' + (it.on ? ' on' : ''));
       b.type = 'button';
       const ic = el('span', 'rs-icon');
-      if (it.img) ic.innerHTML = it.img === 'card' ? '<img src="img/calling-card-sm.webp" alt="">' : `<img src="img/roles/sm/${it.img}.webp" alt="">`;
+      if (it.img) ic.innerHTML = it.img === 'card' ? '<img src="img/calling-card-sm.webp" alt="">' : `<img decoding="sync" src="img/roles/sm/${it.img}.webp" alt="">`;
       else ic.textContent = it.icon;
       b.append(ic, el('span', '', it.label));
       if (it.badge) b.append(el('i', 'rs-badge', it.badge));
@@ -6900,6 +6900,7 @@ setInterval(() => {
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
+      img.decoding = 'sync'; // no blank frame when a menu is redrawn
       img.className = m[0] === '🥷' || /^(🕶|🗳|🏹|🔦|🪨|🥸|🛒|📋|⚗|⛏|⚰)/u.test(m[0]) || m[0].startsWith('⛑') || m[0] === '🪪' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
       img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
@@ -6949,3 +6950,12 @@ socket.on('ability:result', (e) => {
   setTimeout(done, first ? 3200 : 2000);
 });
 for (const n of ['paw-wish', 'paw-3', 'paw-2', 'paw-1', 'paw-0']) setTimeout(() => window.RELICS && (new Image().src = `img/relics/${n}.webp`), 8000);
+
+// Keep the small button pictures decoded and in memory, so they never blink out when a bar is redrawn.
+window.__icoKeep = ['shop', 'items', 'coins-few', 'kill', 'kill-sk', 'kill-psy', 'stalk', 'blackmail', 'collect', 'possess', 'visit', 'manifesto', 'arrest', 'forge', 'investigate', 'heal', 'cover', 'interrogate', 'rise', 'cupid', 'vote', 'disguise', 'results', 'poison'].map((n) => {
+  const im = new Image();
+  im.decoding = 'sync';
+  im.src = `img/relics/${n}.webp`;
+  im.decode?.().catch(() => {});
+  return im;
+});
