@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_MSG = 500;
 const MAX_HISTORY = 300;
-const ROLES = ['civilian', 'sicko', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const ROLES = ['civilian', 'sicko', 'investigator', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
 let gameMode = 'classic'; // 'classic' | 'darkknight' | 'relics' | 'sicko' (the Relics look, one villain: the Sicko) | 'trials' (the Original roles at a card table with a pentagram)
@@ -26,7 +26,7 @@ const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : 
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const sickoGame = () => gameMode === 'sicko';
-const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'doctor', 'detective', 'officer', 'sicko'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
+const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'doctor', 'detective', 'officer', 'sicko', 'investigator'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
 const CLASSIC_ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
@@ -41,7 +41,7 @@ const mafiaOn = () => gameMode === 'relics' && !!roleConfig.mafia;
 const isMafiaRole = (r) => MAFIA_ROLES.includes(r) || (r === 'crookedcop' && mafiaOn());
 const isWolfRole = (r) => WOLF_ROLES.includes(r) && !(r === 'crookedcop' && mafiaOn());
 const FAMILY = ['mother', 'father', 'son'];
-const UNIQUE_ROLES = ['sicko', 'alien', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const UNIQUE_ROLES = ['sicko', 'investigator', 'alien', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 
 // ---- State ----
 const users = new Map(); // socketId -> { id, name }
@@ -201,6 +201,8 @@ function hasWolfAccess(socketId) {
 }
 // The evil players this player knows. The Trials: Witches know the Witches, Demons know the Demons.
 function knownMates(myRole) {
+  // The Sicko knows who the Investigator is (and can never kill him).
+  if (myRole === 'sicko') return [...roles.entries()].filter(([, r]) => r === 'investigator').map(([k]) => userByName(k)?.name || k);
   if (isMafiaRole(myRole)) return [...roles.entries()].filter(([, r]) => isMafiaRole(r)).map(([k]) => userByName(k)?.name || k);
   if (!isWolfRole(myRole)) return [];
   if (gameMode !== 'trials') return wolfNames();
@@ -730,6 +732,7 @@ function validTargets(actorName) {
     if (self) return false;
     if ((kind === 'kill' || kind === 'poison' || kind === 'possess') && isWolfRole(roles.get(key(u.name)))) return false; // villains don't target each other
     if (isMafiaRole(roles.get(key(actorName))) && isMafiaRole(roles.get(key(u.name)))) return false; // the Mafia knows its own
+    if (roles.get(key(actorName)) === 'sicko' && roles.get(key(u.name)) === 'investigator') return false; // the Sicko cannot kill the Investigator
     return true;
   }).map((u) => u.name);
 }
@@ -2051,7 +2054,7 @@ function randomizeRoles(quiet = false) {
   const sk = sickoGame();
   const withFamily = !dk() && !trials && !sk && familyInPlay(players.length);
   // The Dark Knight: one Joker, plus the villains that are switched on.
-  const villains = dk() ? ['dkjoker', ...['harley', 'ivy', 'clayface'].filter((r) => roleConfig[r])] : sk ? ['sicko'] : Array(roleConfig.werewolf).fill('werewolf');
+  const villains = dk() ? ['dkjoker', ...['harley', 'ivy', 'clayface'].filter((r) => roleConfig[r])] : sk ? ['sicko', 'investigator'] : Array(roleConfig.werewolf).fill('werewolf');
   const pros = dk() || trials || sk ? 0 : roleConfig.prostitute || 0;
   const prophets = dk() || trials || sk ? 0 : roleConfig.prophet || 0;
   const demons = dk() || sk ? 0 : roleConfig.demon || 0;
