@@ -580,6 +580,25 @@ function rolePic(role) {
   }
   return im;
 }
+// The wide game mode paintings work the same way.
+const MODE_WIDE = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', sicko: 'img/mode-sicko-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' };
+const MODE_PICS = new Map();
+function modePic(mode) {
+  let im = MODE_PICS.get(mode);
+  if (!im) {
+    im = new Image();
+    im.alt = '';
+    im.draggable = false;
+    im.decoding = 'sync';
+    im.dataset.keep = '1';
+    im.src = MODE_WIDE[mode];
+    im.decode?.().catch(() => {});
+    MODE_PICS.set(mode, im);
+    picPark().append(im);
+  }
+  return im;
+}
+setTimeout(() => Object.keys(MODE_WIDE).forEach((m, i) => setTimeout(() => modePic(m), i * 150)), 600);
 // Warm them up a few at a time once the page has settled.
 setTimeout(() => {
   const all = Object.keys(ROLE_IMG);
@@ -4207,6 +4226,7 @@ function renderMainMenu() {
   if (menu.dataset.sig === sig) return;
   menu.dataset.sig = sig;
   const card = $('mmCard');
+  for (const im of card.querySelectorAll('img[data-keep]')) picPark().append(im); // kept pictures go back to their shelf
   card.classList.toggle('mm-home', menuPage === 'home');
   card.classList.toggle('mm-setup', menuPage === 'roles');
 
@@ -4294,20 +4314,23 @@ function renderMainMenu() {
     gHead.append(mmIcon('pad'), el('b', '', 'Game mode'), el('span', 'mm-gm-cur', gName), el('span', 'mm-gm-caret', '⌄'));
     gHead.onclick = () => menuGo('mode');
     const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
-    const gImg = el('img');
-    // Every mode has a wide painting.
-    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', sicko: 'img/mode-sicko-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
-    if (gWide) gArtBox.classList.add('gm-wide');
-    gImg.src = gWide || ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
-    gImg.alt = '';
-    gImg.draggable = false;
+    // Every mode has a wide painting. They are made once and kept ready (see modePic), so changing
+    // mode shows the picture straight away instead of loading it again.
+    const gWide = MODE_WIDE[MENU_MODES[cur][0]];
+    let gImg;
+    if (gWide) {
+      gArtBox.classList.add('gm-wide');
+      gImg = modePic(MENU_MODES[cur][0]);
+    } else {
+      gImg = el('img');
+      gImg.src = ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
+      gImg.alt = '';
+      gImg.draggable = false;
+    }
     gArtBox.append(gImg);
     // Only the picture and text fade when the mode changes; nothing else moves.
     if (renderMainMenu._gm !== undefined && renderMainMenu._gm !== cur) gm.classList.add('gm-swap');
     renderMainMenu._gm = cur;
-    if (!renderMainMenu._pre) {
-      renderMainMenu._pre = ['classic', 'dk-wide', 'relics-wide', 'trials-wide'].map((n) => Object.assign(new Image(), { src: `img/mode-${n}.webp?v=1` }));
-    }
     const gFoot = el('div', 'mm-gm-foot');
     const step = (d, label, sym) => {
       const b = el('button', 'mm-gm-arrow', sym);
