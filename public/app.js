@@ -649,7 +649,7 @@ function roleTeams() {
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
     ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', ...(mob ? [] : ['crookedcop']), 'stalker', 'alien']],
     ...(mob ? [['mob', '🎩 Mafia team', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
-    ...(state?.sicko ? [['solo', '🌀 The Sicko · on his own', ['sicko']]] : []),
+    ['solo', '🌀 The Sicko · on his own', ['sicko']],
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
