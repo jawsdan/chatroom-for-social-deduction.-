@@ -3080,7 +3080,7 @@ function buildItemsBox(card) {
   if (!r) return closeModal();
   card.className = 'modal-card desk-box relic-box items-box';
   card.innerHTML = '';
-  card.append(el('div', 'note-icon', '🎒'), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
+  card.append(Object.assign(el('div', 'note-icon'), { innerHTML: '<img class="paw-ico pic-ico" src="img/relics/items.webp" alt="">' }), el('h2', '', 'Your items'), el('p', 'hint', 'Only you and the moderator can see this. You can give an item to another player.'));
   const list = el('div', 'db-list');
   const line = (id, icon, name, n, desc, usable) => {
     const row = el('div', 'db-row relic-row');
@@ -5950,7 +5950,7 @@ const RELIC_SVG = {
   users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M16 5a3.300 3.300 0 0 1 0 6.400M18 14.800c2 .700 3.200 2.400 3.600 5.200"/>',
   gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
 };
-const relicIcon = (n) => n === 'cart' ? '<img class="rb-pic" src="img/relics/shop.webp" alt="">' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
+const relicIcon = (n) => n === 'cart' || n === 'box' ? `<img class="rb-pic" src="img/relics/${n === 'cart' ? 'shop' : 'items'}.webp" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
 let relicLastChat = 'mod';
 document.addEventListener('click', (e) => {
   if (!document.body.classList.contains('relic-abil')) return;
