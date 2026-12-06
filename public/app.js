@@ -27,6 +27,7 @@ let trialPopupShownFor = null;
 let lastRendered = null; // { from, ts } of the last message drawn, for grouping
 
 const ROLE = {
+  sicko: { label: 'Sicko', icon: '🌀', color: '#7f1d1d', desc: 'You are the only villain, alone against the whole village. Stay hidden. A Detective sees you as evil.' },
   mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia team, which is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
   godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
   mossad: { label: 'Mossad', icon: '🕶️', color: '#1e3a8a', desc: 'You work for the Mafia. Each night, Investigate one player and learn exactly what role they are. On Easy difficulty you can also cover up three Mafia kills, so nobody is told what the victim was.' },
@@ -101,9 +102,9 @@ function applyBatmanFilter(on) {
 const trialsMode = () => !!window.TRIALS;
 const relicsMode = () => !!window.RELICS;
 // The new mode borrows the Relics screens, without exploring, coins, items or the merchant.
-const blankMode = () => !!window.BLANK;
-const relicsLook = () => relicsMode() || blankMode();
-const modeName = () => (blankMode() ? 'New Mode' : relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
+const sickoMode = () => !!window.SICKO;
+const relicsLook = () => relicsMode() || sickoMode();
+const modeName = () => (sickoMode() ? 'Sicko' : relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
 // The Trials has its own four roles. They play like roles we already have, under their own names:
 // Villager (Civilian), Priest (Doctor), Witch (Werewolf) and the Demon.
 const TRIALS_SKIN = {
@@ -119,11 +120,11 @@ function trialsSkin(on) {
 }
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
-  if ((mode === 'relics') !== !!window.RELICS || (mode === 'blank') !== !!window.BLANK) {
+  if ((mode === 'relics') !== !!window.RELICS || (mode === 'sicko') !== !!window.SICKO) {
     window.RELICS = mode === 'relics';
-    window.BLANK = mode === 'blank';
-    document.body.classList.toggle('mode-relics', window.RELICS || window.BLANK);
-    document.body.classList.toggle('mode-blank', window.BLANK);
+    window.SICKO = mode === 'sicko';
+    document.body.classList.toggle('mode-relics', window.RELICS || window.SICKO);
+    document.body.classList.toggle('mode-sicko', window.SICKO);
     document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
   }
   const wasTrials = !!window.TRIALS;
@@ -603,7 +604,7 @@ function roleCard(card, role, preview = false) {
   }
   card.append(art);
   card.append(el('div', 'role-kicker', preview ? 'Role preview' : 'Your secret role'));
-  const article = /^(the |batman)/i.test(r.label) ? '' : { joker: 'the ', vigilante: 'the ', dajjal: 'the ', mossad: 'the ' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
+  const article = /^(the |batman)/i.test(r.label) ? '' : { joker: 'the ', vigilante: 'the ', dajjal: 'the ', mossad: 'the ', sicko: 'the ' }[role] ?? (/^[aeiou]/i.test(r.label) ? 'an ' : 'a ');
   // Names like "The Batman" or "Harley Quinn" need no "a" in front.
   const named = DK_VILLAINS.includes(role) || (dkMode() && DK_SKIN[role] && role !== 'civilian');
   card.append(el('h2', '', `You are ${named ? '' : article}${r.label}`));
@@ -616,6 +617,7 @@ function roleCard(card, role, preview = false) {
 // Every role in the current game mode, by team, for the role overview.
 function roleTeams() {
   if (dkMode()) return [['good', '🦇 Good team · Gotham', ['civilian', 'doctor', 'detective', 'officer']], ['bad', '🃏 Bad team · Villains', DK_VILLAINS]];
+  if (sickoMode()) return [['good', '🏡 Good team · Village', ['civilian', 'doctor', 'detective', 'officer']], ['bad', '🌀 Bad team · The Sicko', ['sicko']]];
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
   // The Mafia shows up as a third team while the moderator has it switched on (the Crooked Cop is theirs then).
   const mob = relicsMode() && !!state?.mafia;
@@ -727,7 +729,7 @@ function renderPhaseDisplay() {
     return d.append(art, txt);
   }
   txt.append(el('div', 'p-name', currentPhase === 'night' ? 'Night' : 'Day'));
-  txt.append(el('div', 'p-sub', currentPhase === 'night' ? (dkMode() ? 'The villains are out in Gotham…' : trialsMode() ? 'The witches are awake…' : 'The werewolves are awake…') : dkMode() ? 'Discuss and find the villains.' : trialsMode() ? 'Discuss and find the witches.' : 'Discuss and find the wolves.'));
+  txt.append(el('div', 'p-sub', currentPhase === 'night' ? (sickoMode() ? 'The Sicko is awake…' : dkMode() ? 'The villains are out in Gotham…' : trialsMode() ? 'The witches are awake…' : 'The werewolves are awake…') : sickoMode() ? 'Discuss and find the Sicko.' : dkMode() ? 'Discuss and find the villains.' : trialsMode() ? 'Discuss and find the witches.' : 'Discuss and find the wolves.'));
   d.append(art, txt);
 }
 
@@ -817,9 +819,9 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
-const pickVillage = () => (trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
-const pickWolf = () => (dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien']);
-const badName = () => (dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
+const pickVillage = () => (trialsMode() ? ['civilian', 'doctor'] : dkMode() || sickoMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
+const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien']);
+const badName = () => (sickoMode() ? '🌀 The Sicko' : dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
 $('rolePickBtn').onclick = () => selectedThread && openRolePicker(displayName(selectedThread));
 function openRolePicker(name) {
@@ -856,7 +858,7 @@ function openRolePicker(name) {
     };
     grid.append(col(dkMode() ? '🦇 Gotham' : '🧑‍🌾 Village', 'rp-village', pickVillage()), col(badName(), 'rp-wolf', pickWolf()));
     card.append(grid);
-    const later = el('details', 'rp-later' + (dkMode() || trialsMode() ? ' hidden' : ''));
+    const later = el('details', 'rp-later' + (dkMode() || trialsMode() || sickoMode() ? ' hidden' : ''));
     later.append(el('summary', '', 'Family transformations'));
     const row = el('div', 'rp-later-row');
     for (const r of PICK_LATER) row.append(opt(r));
@@ -1236,7 +1238,7 @@ function renderModDesk(show) {
       return g;
     };
     side.append(group(dkMode() ? '🦇 Gotham' : '🧑‍🌾 Village', 'md-good', pickVillage()), group(badName(), 'md-bad', pickWolf()));
-    if (!dkMode() && !trialsMode()) side.append(group('Family transformations', 'md-later', PICK_LATER));
+    if (!dkMode() && !trialsMode() && !sickoMode()) side.append(group('Family transformations', 'md-later', PICK_LATER));
   } else side.append(el('p', 'md-empty', 'Pick a player on the left.'));
   box.append(list, side);
   list.scrollTop = scrolled;
@@ -1424,10 +1426,11 @@ const MAFIA_ROLES = ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal'];
 const mafiaCount = (cfg) => (relicsMode() && cfg.mafia ? MAFIA_ROLES.reduce((n, r) => n + (r === 'godfather' ? Math.min(1, cfg[r] || 0) : cfg[r] || 0), 0) : 0);
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
+  if (sickoMode()) return 1 + cfg.doctor + cfg.detective + cfg.officer;
   return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg);
 }
 function familyOn(cfg, players) {
-  if (trialsMode()) return false;
+  if (trialsMode() || sickoMode()) return false;
   return cfg.family === 'on' || (cfg.family === 'auto' && players >= 20);
 }
 function renderRolesCard() {
@@ -1499,6 +1502,16 @@ function renderRolesCard() {
     sm.className = 'role-summary' + (sp > players ? ' warn' : '');
     sm.textContent = sp > players ? `You picked ${sp} special roles but only ${players} player${players === 1 ? ' is' : 's are'} here.` : 'The Joker kills each night. Villains voted out are sent to Arkham.';
     $('randomizeBtn').disabled = players === 0 || sp > players;
+    return;
+  }
+  if (sickoMode()) {
+    row('doctor', 'Doctors');
+    row('detective', 'Detectives');
+    row('officer', 'Officers');
+    const sm = el('div', 'role-summary' + (special > players ? ' warn' : ''));
+    sm.textContent = special > players ? `You picked ${special} special roles but only ${players} player${players === 1 ? ' is' : 's are'} here.` : `One Sicko and ${civilians} Civilian${civilians === 1 ? '' : 's'}.`;
+    box.append(sm);
+    $('randomizeBtn').disabled = players === 0 || special > players;
     return;
   }
   if (trialsMode()) {
@@ -1852,6 +1865,15 @@ function buildRoleSetup(box) {
       const on = cfg[r] ? 1 : 0;
       row(bad, r, ROLE[r].label, on, on ? () => set({ [r]: false }) : null, on ? null : () => set({ [r]: true }));
     }
+  } else if (sickoMode()) {
+    special = specialCount(cfg, false);
+    const good = section('good', '🏡 Good team · Village');
+    stepper(good, 'doctor', 'Doctors', 'doctor');
+    stepper(good, 'detective', 'Detectives', 'detective');
+    stepper(good, 'officer', 'Officers', 'officer');
+    row(good, 'civilian', 'Civilians', Math.max(players - special, 0), null, null, 'everyone else');
+    const bad = section('bad', '🌀 Bad team · The Sicko');
+    row(bad, 'sicko', 'The Sicko', 1, null, null, 'always one');
   } else if (trialsMode()) {
     special = specialCount(cfg, false);
     const good = section('good', '🕯️ Good team · Village');
@@ -1882,7 +1904,7 @@ function buildRoleSetup(box) {
   }
   const setSec = section('settings', '⚙️ Settings');
   row(setSec, [], '🎚️ Difficulty', seg('difficulty', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], (v) => (v === 'hard' ? 'Hard: nothing about roles is shown on death' : v === 'easy' ? 'Easy: every role is revealed on death' : 'Normal: deaths and role changes are announced')));
-  if (!dkMode() && !trialsMode()) {
+  if (!dkMode() && !trialsMode() && !sickoMode()) {
     row(setSec, [], '🦇 Batman can interrogate', seg('interrogate', [[true, 'On'], [false, 'Off']]), null, null, 'only with 4+ wolves');
     const mode = state.modView.detectiveMode;
     const dm = el('div', 'mini-seg');
@@ -1902,6 +1924,7 @@ function buildRoleSetup(box) {
 function testRoles() {
   if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
   if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
+  if (sickoMode()) return ['civilian', 'doctor', 'detective', 'officer', 'sicko'];
   return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
 }
 function openTestBox() {
@@ -2068,6 +2091,15 @@ function buildGameSetup(page) {
       const on = cfg[r] ? 1 : 0;
       tile(bad, r, ROLE[r].label, on, on ? () => set({ [r]: false }) : null, on ? null : () => set({ [r]: true }));
     }
+  } else if (sickoMode()) {
+    special = specialCount(cfg, false);
+    good = team('good', '🛡️', 'Good Team', 'The village');
+    stepper(good, 'doctor', 'Doctors', 'doctor');
+    stepper(good, 'detective', 'Detectives', 'detective');
+    stepper(good, 'officer', 'Officers', 'officer');
+    tile(good, 'civilian', 'Civilians', Math.max(players - special, 0), null, null, 'everyone else');
+    bad = team('bad', '🌀', 'Bad Team – The Sicko', 'One villain, all alone');
+    tile(bad, 'sicko', 'The Sicko', 1, null, null, 'always one');
   } else if (trialsMode()) {
     special = specialCount(cfg, false);
     good = team('good', '🛡️', 'Good Team', 'The village');
@@ -2163,7 +2195,7 @@ function buildGameSetup(page) {
   };
   const rules = panel('rules', 'gp-rules', 'Game Rules', 'Core settings that control how the game works.');
   rule(rules, '📊', 'Difficulty', cfg.difficulty === 'hard' ? 'Nothing about roles is shown on death' : cfg.difficulty === 'easy' ? 'Every role is revealed on death' : 'Only a killer\'s death gives itself away', segOf([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], cfg.difficulty, (v) => set({ difficulty: v })));
-  if (!dkMode() && !trialsMode()) {
+  if (!dkMode() && !trialsMode() && !sickoMode()) {
     const sw = el('button', 'gs-switch' + (cfg.interrogate ? ' on' : ''));
     sw.type = 'button';
     sw.setAttribute('role', 'switch');
@@ -3902,8 +3934,8 @@ function renderModOverview() {
   box.classList.add('hidden');
   // Killer vs Wolf label on the answer button.
   const single = state.modView?.wolfCount === 1;
-  $('checkWolfLabel').textContent = single ? 'Killer' : 'Wolf';
-  $('checkWolfImg').src = `img/roles/sm/${single ? 'serialkiller' : 'werewolf'}.webp`;
+  $('checkWolfLabel').textContent = sickoMode() ? 'Sicko' : single ? 'Killer' : 'Wolf';
+  $('checkWolfImg').src = `img/roles/sm/${sickoMode() ? 'sicko' : single ? 'serialkiller' : 'werewolf'}.webp`;
   if (!show) return;
   const roles = state.modView?.roles || {};
   const players = state.users.filter((u) => !u.moderator);
@@ -4109,7 +4141,7 @@ const MENU_MODES = [
   ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
   ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
   ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'mode-relics'],
-  ['blank', 'New Mode', 'A new game mode in the making. For now it plays like the Original game, with the Relics look.', 'mode-relics'],
+  ['sicko', 'Sicko', 'There is only one villain, and he is watching. Find the Sicko before he is done with the village.', 'sicko'],
   ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
 ];
 // A big menu button: icon, title and a small line under it.
@@ -4229,7 +4261,7 @@ function renderMainMenu() {
     }
     // 2. Moderator: everything that changes the game sits in Game settings. Players see the game mode.
     const modeIcon = el('img');
-    modeIcon.src = relicsLook() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
+    modeIcon.src = sickoMode() ? 'img/roles/sicko.webp' : relicsLook() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Game setup · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
@@ -4261,7 +4293,7 @@ function renderMainMenu() {
     const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
     const gImg = el('img');
     // Every mode has a wide painting.
-    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', blank: 'img/mode-relics-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
+    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', sicko: 'img/mode-sicko-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
     if (gWide) gArtBox.classList.add('gm-wide');
     gImg.src = gWide || ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
     gImg.alt = '';
@@ -4493,7 +4525,7 @@ function renderStartScreen() {
   modeRow.append(el('div', 'start-label', 'Game mode'));
   if (amMod()) {
     const seg = el('div', 'segmented');
-    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics'], ['blank', '✨ New Mode']]) {
+    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics'], ['sicko', '🌀 Sicko']]) {
       const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t);
       b.type = 'button';
       b.onclick = () => socket.emit('mode:set', m);
@@ -4765,7 +4797,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son']);
+const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {
@@ -5863,7 +5895,7 @@ function renderRelicUI() {
     n.id = 'relicSide';
     document.querySelector('#sideLeft .nav').after(n);
   }
-  if (blankMode()) $('relicItems')?.remove();
+  if (sickoMode()) $('relicItems')?.remove();
   else if (!$('relicItems')) {
     const it = el('section', 'card relic-items');
     it.id = 'relicItems';
@@ -5898,8 +5930,8 @@ function renderRelicUI() {
     bar.dataset.sig = '';
     renderRelicUI();
   }, !!state.me.action && state.phase === 'night');
-  if (!blankMode()) tab('box', 'Items', false, () => $('coinNav').onclick());
-  if (!blankMode()) tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
+  if (!sickoMode()) tab('box', 'Items', false, () => $('coinNav').onclick());
+  if (!sickoMode()) tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
   const right = el('div', 'rb-right');
   const coin = el('button', 'rb-pill rb-coins');
   coin.type = 'button';
@@ -5914,7 +5946,7 @@ function renderRelicUI() {
   gear.innerHTML = relicIcon('gear');
   gear.setAttribute('aria-label', 'Menu');
   gear.onclick = openMainMenu;
-  if (blankMode()) right.append(pl, gear);
+  if (sickoMode()) right.append(pl, gear);
   else right.append(coin, pl, gear);
   bar.append(who, tabs, right);
   // day card
@@ -6022,7 +6054,7 @@ function renderRelicPhone() {
     document.body.classList.remove('relic-page');
     return;
   }
-  if (blankMode() && (relicTab === 'items' || relicTab === 'shop')) relicTab = 'lobby';
+  if (sickoMode() && (relicTab === 'items' || relicTab === 'shop')) relicTab = 'lobby';
   let top = $('relicPTop');
   if (!top) {
     top = el('div', 'rp-top');
@@ -6065,7 +6097,7 @@ function renderRelicPhone() {
   coin.append(el('span', '', r ? String(r.coins) : '–'));
   coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
   const row1 = el('div', 'rph-row');
-  if (blankMode()) row1.append(who);
+  if (sickoMode()) row1.append(who);
   else row1.append(who, coin);
   const day = el('div', 'rp-day' + (night ? ' night' : ''));
   const dt = el('div', 'rp-day-text');
@@ -6101,8 +6133,8 @@ function renderRelicPhone() {
   };
   tab('home', 'Lobby', relicTab === 'lobby', go('lobby'));
   tab('star', 'Abilities', relicTab === 'abilities', go('abilities'), alert || !state.moderator);
-  if (!blankMode()) tab('box', 'Items', relicTab === 'items', go('items'));
-  if (!blankMode()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
+  if (!sickoMode()) tab('box', 'Items', relicTab === 'items', go('items'));
+  if (!sickoMode()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
   tab('users', 'Players', relicTab === 'players', go('players'));
 }
 // The pages behind the tabs. They slide in over the village; Lobby closes them.

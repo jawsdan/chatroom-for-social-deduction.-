@@ -15,17 +15,18 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_MSG = 500;
 const MAX_HISTORY = 300;
-const ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const ROLES = ['civilian', 'sicko', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
-let gameMode = 'classic'; // 'classic' | 'darkknight' | 'relics' | 'blank' (the Relics look, no exploring or coins yet) | 'trials' (the Original roles at a card table with a pentagram)
+let gameMode = 'classic'; // 'classic' | 'darkknight' | 'relics' | 'sicko' (the Relics look, one villain: the Sicko) | 'trials' (the Original roles at a card table with a pentagram)
 // Chosen by the moderator for everyone: the background (live pixel village or videos) and whether role filters are allowed.
 const display = { background: 'pixel', filters: true, batman: false };
 // Batman filter off (Original mode): the Mother becomes the Maniac instead of the Joker, the Son the Private Investigator instead of Batman.
 const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : { joker: 'Maniac', batman: 'Private Investigator' })[r];
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
-const roleList = () => (dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
+const sickoGame = () => gameMode === 'sicko';
+const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'doctor', 'detective', 'officer', 'sicko'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
 const CLASSIC_ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
@@ -40,7 +41,7 @@ const mafiaOn = () => gameMode === 'relics' && !!roleConfig.mafia;
 const isMafiaRole = (r) => MAFIA_ROLES.includes(r) || (r === 'crookedcop' && mafiaOn());
 const isWolfRole = (r) => WOLF_ROLES.includes(r) && !(r === 'crookedcop' && mafiaOn());
 const FAMILY = ['mother', 'father', 'son'];
-const UNIQUE_ROLES = ['alien', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
+const UNIQUE_ROLES = ['sicko', 'alien', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 
 // ---- State ----
 const users = new Map(); // socketId -> { id, name }
@@ -1525,7 +1526,7 @@ function stalkNow(k) {
 }
 // Looks evil to the Detective and the Private Investigator: the wolf team, and anyone the Demon is attached to.
 // On Hard the Stalker looks like an ordinary villager to the Detective.
-const looksEvil = (name) => (isWolfRole(roles.get(key(name))) && !(hardMode() && roles.get(key(name)) === 'stalker')) || (isMafiaRole(roles.get(key(name))) && roles.get(key(name)) !== 'godfather') || isPossessed(name);
+const looksEvil = (name) => roles.get(key(name)) === 'sicko' || (isWolfRole(roles.get(key(name))) && !(hardMode() && roles.get(key(name)) === 'stalker')) || (isMafiaRole(roles.get(key(name))) && roles.get(key(name)) !== 'godfather') || isPossessed(name);
 // Did a (clear-headed) doctor protect this player tonight?
 function isHealed(target) {
   // The Trials: a Ward, or a confession at dawn, saves the Witches' target.
@@ -1759,8 +1760,8 @@ function abilityResults(outcome, vig = []) {
         const bad = spell ? spell === 'bad' : looksEvil(pick);
         // Anyone evil reads like the killers in this game: "the Killer" with a lone killer, else "a Wolf".
         const mob = bad && !spell && isMafiaRole(roles.get(key(pick))) && !isPossessed(pick);
-        const label = mob ? 'Mafia' : bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
-        const text = mob ? `${pick} is in the Mafia.` : `${pick} is ${label === 'Killer' ? 'the Killer' : 'a ' + label}.`;
+        const label = mob ? 'Mafia' : bad && sickoGame() ? 'the Sicko' : bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
+        const text = mob ? `${pick} is in the Mafia.` : `${pick} is ${label === 'Killer' ? 'the Killer' : /^the /.test(label) ? label : 'a ' + label}.`;
         const clue = { id: nextClueId++, kind: 'check', about: pick, result: bad ? 'wolf' : 'civilian', label, text, ts: now(), private: true };
         out.push([k, { kind: 'investigate', text, tone: bad ? 'bad' : 'good', target: pick, clue }]);
       }
@@ -2046,16 +2047,18 @@ function randomizeRoles(quiet = false) {
   // The Trials only has Villagers, Priests (doctor), Witches (werewolf) and Demons.
   const trials = gameMode === 'trials';
   const only = (n) => (trials ? 0 : n);
-  const withFamily = !dk() && !trials && familyInPlay(players.length);
+  // Sicko: one villain (the Sicko) against the village. Only Doctors, Detectives and Officers besides.
+  const sk = sickoGame();
+  const withFamily = !dk() && !trials && !sk && familyInPlay(players.length);
   // The Dark Knight: one Joker, plus the villains that are switched on.
-  const villains = dk() ? ['dkjoker', ...['harley', 'ivy', 'clayface'].filter((r) => roleConfig[r])] : Array(roleConfig.werewolf).fill('werewolf');
-  const pros = dk() || trials ? 0 : roleConfig.prostitute || 0;
-  const prophets = dk() || trials ? 0 : roleConfig.prophet || 0;
-  const demons = dk() ? 0 : roleConfig.demon || 0;
-  const cupids = dk() || trials ? 0 : roleConfig.cupid || 0;
-  const cops = dk() || trials ? 0 : roleConfig.crookedcop || 0;
-  const stalkers = dk() || trials ? 0 : roleConfig.stalker || 0;
-  const aliens = dk() || trials ? 0 : Math.min(1, roleConfig.alien || 0);
+  const villains = dk() ? ['dkjoker', ...['harley', 'ivy', 'clayface'].filter((r) => roleConfig[r])] : sk ? ['sicko'] : Array(roleConfig.werewolf).fill('werewolf');
+  const pros = dk() || trials || sk ? 0 : roleConfig.prostitute || 0;
+  const prophets = dk() || trials || sk ? 0 : roleConfig.prophet || 0;
+  const demons = dk() || sk ? 0 : roleConfig.demon || 0;
+  const cupids = dk() || trials || sk ? 0 : roleConfig.cupid || 0;
+  const cops = dk() || trials || sk ? 0 : roleConfig.crookedcop || 0;
+  const stalkers = dk() || trials || sk ? 0 : roleConfig.stalker || 0;
+  const aliens = dk() || trials || sk ? 0 : Math.min(1, roleConfig.alien || 0);
   const mob = mafiaOn() ? MAFIA_ROLES.flatMap((r) => Array(r === 'godfather' ? Math.min(1, roleConfig[r] || 0) : roleConfig[r] || 0).fill(r)) : [];
   const special = mob.length + villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
@@ -3034,7 +3037,7 @@ io.on('connection', (socket) => {
 
   socket.on('mod:role', ({ to, role } = {}) => {
     if (!isMod(socket)) return;
-    if (role !== null && !(dk() ? DK_ROLES : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES).includes(role)) return;
+    if (role !== null && !roleList().includes(role)) return;
     const target = userByName(String(to || ''));
     if (!target) return socket.emit('notice', 'That player is not online.');
     if (target.id === moderatorId) return;
@@ -3067,8 +3070,8 @@ io.on('connection', (socket) => {
     const targetName = t ? t.name : String(target || '').slice(0, 20);
     if (!targetName) return socket.emit('notice', 'Pick who they asked about.');
     // With a single wolf the answer reads "Killer" instead of "Wolf".
-    const label = result === 'wolf' ? (wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
-    pushModThread(asker, msg(me().name, `${targetName} is ${label === 'Civilian' ? 'a civilian' : 'the ' + label.toLowerCase()}`, {
+    const label = result === 'wolf' ? (sickoGame() ? 'the Sicko' : wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
+    pushModThread(asker, msg(me().name, `${targetName} is ${label === 'Civilian' ? 'a civilian' : /^the /.test(label) ? label : 'the ' + label.toLowerCase()}`, {
       moderator: true,
       check: { target: targetName, result, label },
     }));
@@ -3643,7 +3646,7 @@ io.on('connection', (socket) => {
 
   // ---- Game mode (only between games) ----
   socket.on('mode:set', (mode) => {
-    if (!isMod(socket) || !['classic', 'darkknight', 'trials', 'relics', 'blank'].includes(mode) || mode === gameMode) return;
+    if (!isMod(socket) || !['classic', 'darkknight', 'trials', 'relics', 'sicko'].includes(mode) || mode === gameMode) return;
     if (gameState !== 'waiting') return socket.emit('notice', 'End the game before changing the game mode.');
     gameMode = mode;
     tgStop();
@@ -3653,7 +3656,7 @@ io.on('connection', (socket) => {
     roles = new Map();
     disguises = new Map();
     announceRoleChanges(before);
-    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : gameMode === 'relics' ? '🧭 Game mode: Relics. The night hides more than wolves.' : gameMode === 'blank' ? '✨ Game mode: New Mode.' : '🏡 Game mode: Original.');
+    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : gameMode === 'relics' ? '🧭 Game mode: Relics. The night hides more than wolves.' : gameMode === 'sicko' ? '🌀 Game mode: Sicko. One of you is not well.' : '🏡 Game mode: Original.');
     broadcastState();
   });
   // Clayface picks which role The Batman sees when investigating him.

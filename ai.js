@@ -8,6 +8,7 @@
 // ---------- Fixed texts: always right and free ----------
 
 const ROLE_LABEL = {
+  sicko: 'Sicko',
   mafioso: 'Mafioso',
   godfather: 'Godfather',
   mossad: 'The Mossad',
