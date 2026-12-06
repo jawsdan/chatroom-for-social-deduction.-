@@ -4783,7 +4783,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🎯', clue: '🦇' };
+const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '😈', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', heal: '🩺', investigate: '🔍', vigil: '🗡️', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -5370,7 +5370,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Phone: night action window (Kill / Protect / Investigate) ----------
-const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['😈', 'Possess'], visit: ['🌹', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🔍', 'Investigate'], vigil: ['🎯', 'Kill'] };
+const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['😈', 'Possess'], visit: ['🌹', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🔍', 'Investigate'], vigil: ['🗡️', 'Kill'] };
 let actionOpen = false;
 function toggleActionPop() {
   actionOpen = !actionOpen;
