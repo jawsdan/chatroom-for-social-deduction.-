@@ -3552,3 +3552,9 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 /* Shelf for the big role pictures while no pop-up is showing them: in the page, but out of sight. */
 .pic-park { position: fixed; left: -9999px; top: 0; width: 8px; height: 8px; overflow: hidden; opacity: 0.01; pointer-events: none; }
 .pic-park img { width: 8px; height: 8px; }
+
+/* The Sicko as a lone team (set-up and role overview) */
+#mainMenu .gs-team.solo { grid-column: 1 / -1; border-color: #a8323a; background: linear-gradient(180deg, rgba(90, 14, 22, 0.6), rgba(34, 8, 14, 0.8)); }
+#mainMenu .gs-team.solo .gs-team-text small { color: #ff9a9a; }
+.ro-team.solo { border-color: color-mix(in srgb, #c0262f 60%, var(--border)); background: color-mix(in srgb, #c0262f 10%, transparent); }
+.ro-team.solo .ro-title { color: #ff6b6b; }

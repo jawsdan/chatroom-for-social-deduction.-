@@ -28,7 +28,7 @@ const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const sickoGame = () => gameMode === 'sicko';
 const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'doctor', 'detective', 'officer', 'sicko', 'investigator'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
-const CLASSIC_ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
+const CLASSIC_ROLES = ['civilian', 'sicko', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
 const CLAY_OPTIONS = ['civilian', 'doctor', 'officer', 'dkjoker', 'harley', 'ivy']; // every role except Batman
 let disguises = new Map(); // Clayface's key -> the role Batman sees
@@ -62,7 +62,7 @@ let wipeVotes = new Set(); // socket ids of players who voted to wipe everything
 // family: 'auto' = the Mother/Father/Son trio is dealt when 20+ players joined; 'on' / 'off' to force it.
 // difficulty: 'normal' announces family changes and shows the werewolf death animation; 'hard' reveals nothing on death.
 // interrogate: Batman's Interrogate ability (only in games that started with 4+ wolves).
-const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, mafia: false, mafioso: 1, godfather: 0, mossad: 0, bagman: 0, dajjal: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
+const roleConfig = { werewolf: 2, doctor: 1, detective: 1, officer: 0, prostitute: 0, prophet: 0, demon: 0, cupid: 0, crookedcop: 0, stalker: 0, alien: 0, sicko: 0, mafia: false, mafioso: 1, godfather: 0, mossad: 0, bagman: 0, dajjal: 0, family: 'auto', difficulty: 'normal', interrogate: true, harley: true, ivy: true, clayface: true }; // the rest are civilians
 let nextMsgId = 1;
 let nextBotId = 1;
 // The Officer's arrest: made by day; the arrested player can't vote that day
@@ -311,6 +311,7 @@ function broadcastState() {
     clues,
     dead: [...killedNames],
     mafia: mafiaOn(),
+    sicko: !sickoGame() && !dk() && gameMode !== 'trials' && !!roleConfig.sicko,
     deadRoles: easyMode() && gameState === 'running' ? Object.fromEntries([...roles.keys()].filter((k) => isDeadKey(k) && !coveredDead.has(k) && !hiddenDead(k)).map((k) => [k, publicDeadRole(k)])) : null,
     covers: gameMode === 'trials' && gameState !== 'waiting' ? Object.fromEntries(covers) : null,
     cards: tgPublic(),
@@ -688,6 +689,8 @@ const ACTION_VERB = { stalk: 'follow', possess: 'possess', visit: 'spend the nig
 function actionKindFor(name) {
   const r = roles.get(key(name));
   if (r === 'batman') return canInterrogate(key(name)) ? 'interrogate' : null;
+  // Outside his own mode the Sicko is a lone killer with a kill of his own each night.
+  if (r === 'sicko') return sickoGame() ? null : 'vigil';
   return ACTION_FOR_ROLE[r] || null;
 }
 // Batman's Interrogate: only if the game started with 4+ wolves, the moderator allows it,
@@ -1596,6 +1599,16 @@ function killPlayer(name, day = dayNumber()) {
   mutedNames.add(k);
   nightActions.delete(k);
   prophetDied(k, 'kill', day);
+  setTimeout(sickoWinCheck, 2500);
+}
+// Outside his own mode the Sicko is on his own team: he wins when he is the last one standing.
+let sickoWon = false;
+function sickoWinCheck() {
+  if (sickoWon || sickoGame() || gameState !== 'running') return;
+  const alive = [...roles.keys()].filter((k) => !isDeadKey(k) && userByName(k));
+  if (alive.length !== 1 || roles.get(alive[0]) !== 'sicko' || prophetRise.size) return;
+  sickoWon = true;
+  systemLobby(`🌀 Everyone else is dead. ${userByName(alive[0]).name} was the Sicko, and the Sicko wins!`);
 }
 // The Prophet's second life: he will rise on the third day. cause: 'trial' | 'kill'.
 function prophetDied(k, cause, day) {
@@ -1651,7 +1664,7 @@ function abilityResults(outcome, vig = []) {
   // Everyone attacked tonight who survived because the Doctor protected them.
   const saved = new Set([...(outcome.reason === 'saved' ? [key(outcome.target)] : []), ...(lastHit.reason === 'saved' ? [key(lastHit.target)] : []), ...vig.filter((v) => v.saved).map((v) => key(v.target))]);
   for (const [k, r] of roles) {
-    if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer', 'mafioso', 'godfather', 'mossad'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
+    if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer', 'mafioso', 'godfather', 'mossad', 'sicko'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
     const pick = nightActions.get(k)?.target || null;
     if (r === 'officer') {
       if (lastArrest && lastArrest.by === k) out.push([k, { kind: 'arrest', text: `You arrested ${lastArrest.target}. They could not use an ability last night.`, tone: 'neutral', target: lastArrest.target }]);
@@ -1669,11 +1682,11 @@ function abilityResults(outcome, vig = []) {
           out.push([k, { kind: 'interrogate', text: `You interrogated ${q.target}: they are innocent. You can no longer interrogate.`, tone: 'good', target: q.target }]);
         }
       }
-    } else if (r === 'vigilante') {
+    } else if (r === 'vigilante' || r === 'sicko') {
       const mine = vig.find((v) => v.actor === k);
       if (nightActions.get(k)?.skip) out.push([k, { kind: 'vigil', text: 'You chose not to kill anyone last night.', tone: 'neutral' }]);
       else if (!mine) out.push([k, { kind: 'vigil', text: 'You did not choose anyone last night.', tone: 'neutral' }]);
-      else if (mine.saved) out.push([k, { kind: 'vigil', text: `You shot at ${mine.target}, but they survived. Someone protected them.`, tone: 'neutral', target: mine.target }]);
+      else if (mine.saved) out.push([k, { kind: 'vigil', text: `You ${r === 'sicko' ? 'went for' : 'shot at'} ${mine.target}, but they survived. Someone protected them.`, tone: 'neutral', target: mine.target }]);
       else out.push([k, { kind: 'vigil', text: `You killed ${mine.target}.`, tone: 'bad', target: mine.target }]);
     } else if (r === 'stalker') {
       // Where the player he follows went tonight: who they went to, or that they stayed home. Never their role.
@@ -2062,11 +2075,12 @@ function randomizeRoles(quiet = false) {
   const cops = dk() || trials || sk ? 0 : roleConfig.crookedcop || 0;
   const stalkers = dk() || trials || sk ? 0 : roleConfig.stalker || 0;
   const aliens = dk() || trials || sk ? 0 : Math.min(1, roleConfig.alien || 0);
+  const solo = !dk() && !trials && !sk && roleConfig.sicko ? ['sicko'] : [];
   const mob = mafiaOn() ? MAFIA_ROLES.flatMap((r) => Array(r === 'godfather' ? Math.min(1, roleConfig[r] || 0) : roleConfig[r] || 0).fill(r)) : [];
-  const special = mob.length + villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
+  const special = solo.length + mob.length + villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...mob, ...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...solo, ...mob, ...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -2090,6 +2104,7 @@ function randomizeRoles(quiet = false) {
   familyFlags = {};
   batmanSeen = new Set();
   startWolves = 0;
+  sickoWon = false;
   syncFamily();
   if (!quiet) {
     announceRoleChanges(before, true);
@@ -2776,7 +2791,7 @@ function setPhaseServer(p) {
       if (v.saved || list.some((r) => key(r.victim) === key(v.target))) continue;
       killPlayer(v.target, nightNumber);
       list.push({ victim: v.target, card: null });
-      if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The Vigilante killed ${v.target}.`);
+      if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The ${roles.get(v.actor) === 'sicko' ? 'Sicko' : 'Vigilante'} killed ${v.target}.`);
     }
     // The Mafia's victim.
     if (lastHit.victim) {
@@ -3122,6 +3137,7 @@ io.on('connection', (socket) => {
       const n = Number(cfg[r]);
       if (Number.isInteger(n) && n >= 0 && n <= 20) roleConfig[r] = r === 'godfather' ? Math.min(1, n) : n;
     }
+    if (Number.isInteger(Number(cfg.sicko))) roleConfig.sicko = Math.max(0, Math.min(1, Number(cfg.sicko)));
     if (typeof cfg.mafia === 'boolean') roleConfig.mafia = cfg.mafia;
     if (['auto', 'on', 'off'].includes(cfg.family)) roleConfig.family = cfg.family;
     if (['easy', 'normal', 'hard'].includes(cfg.difficulty)) roleConfig.difficulty = cfg.difficulty;

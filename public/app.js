@@ -119,6 +119,8 @@ const TRIALS_BASE = Object.fromEntries(Object.keys(TRIALS_SKIN).map((k) => [k, {
 function trialsSkin(on) {
   for (const [k, skin] of Object.entries(TRIALS_SKIN)) ROLE[k] = on ? { ...TRIALS_BASE[k], ...skin } : { ...TRIALS_BASE[k] };
 }
+const SICKO_OWN = 'You are the only villain, alone against the whole village. Stay hidden. You know who the Investigator is, and you cannot kill him. A Detective sees you as evil.';
+const SICKO_SOLO = 'You are on your own team, against everyone. Each night, choose a victim with Kill. You win when all your rivals are gone: the village, the wolves and the Mafia. A Detective sees you as evil.';
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
   if ((mode === 'relics') !== !!window.RELICS || (mode === 'sicko') !== !!window.SICKO) {
@@ -131,6 +133,8 @@ function applyGameMode(mode) {
   const wasTrials = !!window.TRIALS;
   if (wasTrials && mode !== 'trials') trialsSkin(false); // back to the plain roles before another mode dresses them
   applyGameModeBase(mode);
+  // The Sicko is a different role in his own mode.
+  ROLE.sicko.desc = mode === 'sicko' ? SICKO_OWN : SICKO_SOLO;
   if (mode === 'trials') trialsSkin(true);
   if (wasTrials !== (mode === 'trials')) document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
 }
@@ -645,6 +649,7 @@ function roleTeams() {
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
     ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', ...(mob ? [] : ['crookedcop']), 'stalker', 'alien']],
     ...(mob ? [['mob', '🎩 Mafia team', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
+    ...(state?.sicko ? [['solo', '🌀 The Sicko · on his own', ['sicko']]] : []),
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
@@ -840,7 +845,7 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
 const pickVillage = () => (sickoMode() ? ['civilian', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
-const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien']);
+const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'sicko']);
 const badName = () => (sickoMode() ? '🌀 The Sicko' : dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
 $('rolePickBtn').onclick = () => selectedThread && openRolePicker(displayName(selectedThread));
@@ -1447,7 +1452,7 @@ const mafiaCount = (cfg) => (relicsMode() && cfg.mafia ? MAFIA_ROLES.reduce((n, 
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
   if (sickoMode()) return 2 + cfg.doctor + cfg.detective + cfg.officer;
-  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg);
+  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg) + Math.min(1, cfg.sicko || 0);
 }
 function familyOn(cfg, players) {
   if (trialsMode() || sickoMode()) return false;
@@ -1555,6 +1560,7 @@ function renderRolesCard() {
   row('crookedcop', 'Crooked Cops');
   row('stalker', 'Stalkers');
   row('alien', 'Alien (max 1)');
+  row('sicko', 'Sicko (max 1)');
   // The family trio: dealt automatically with 20+ players, or switched on/off.
   const famRow = el('div', 'stepper-row family-row' + (fam ? '' : ' off'));
   const famLab = el('span', 'stepper-label');
@@ -1946,7 +1952,7 @@ function testRoles() {
   if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
   if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
   if (sickoMode()) return ['civilian', 'investigator', 'doctor', 'detective', 'officer', 'sicko'];
-  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
+  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', 'sicko', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
 }
 function openTestBox() {
   const testing = !!state.me.testing;
@@ -2157,6 +2163,10 @@ function buildGameSetup(page) {
     stepper(bad, 'crookedcop', 'Crooked Cops', 'crookedcop');
     stepper(bad, 'stalker', 'Stalkers', 'stalker');
     stepper(bad, 'alien', 'Alien', 'alien');
+    // The Sicko: a lone killer on his own team.
+    const solo = team('solo', '🌀', 'The Sicko', 'On his own · wins by eliminating everyone else');
+    stepper(solo, 'sicko', 'Sicko', 'sicko', 1);
+    solo.done();
     // Relics only: the Mafia, a third team the moderator can switch on.
     if (relicsMode()) {
       const mob = team('mob' + (cfg.mafia ? '' : ' mob-off'), '🎩', 'Mafia Team', cfg.mafia ? 'Against the village and the wolves' : 'Switched off');
@@ -4823,7 +4833,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son']);
+const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son', 'sicko']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {
