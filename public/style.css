@@ -3564,3 +3564,6 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .blackmail-box .bm-to, .blackmail-box .bm-text { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(0, 0, 0, 0.3); color: inherit; font: inherit; }
 .blackmail-box .bm-text { resize: vertical; }
 .blackmail-box .bm-count { text-align: right; font-size: 0.75rem; opacity: 0.6; margin-top: 4px; }
+
+/* Cut-out pictures used in place of an emoji (stalk, blackmail): no round crop, a little bigger */
+.paw-ico.pic-ico { border-radius: 0; width: 1.7em; height: 1.7em; vertical-align: -0.5em; margin: -0.25em -0.05em; object-fit: contain; }
