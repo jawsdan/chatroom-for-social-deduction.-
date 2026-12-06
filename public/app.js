@@ -28,6 +28,7 @@ let lastRendered = null; // { from, ts } of the last message drawn, for grouping
 
 const ROLE = {
   sicko: { label: 'Sicko', icon: '🌀', color: '#7f1d1d', desc: 'You are the only villain, alone against the whole village. Stay hidden. You know who the Investigator is, and you cannot kill him. A Detective sees you as evil.' },
+  psychopath: { label: 'Psychopath', icon: '🔪', color: '#7f1d1d', desc: 'You work alone, against everyone. Each night, choose a victim with Kill. You can leave a calling card with your victims, and send blackmail: an unsigned note that only one player gets. You win when everyone else is gone. A Detective sees you as evil.' },
   investigator: { label: 'Investigator', icon: '🕵️', color: '#b45309', desc: 'You are on the trail of the Sicko. He knows who you are, but he cannot kill you.' },
   mafioso: { label: 'Mafioso', icon: '🔫', color: '#7f1d1d', desc: 'You kill for the Mafia team, which is against both the village and the wolves. Each night, choose a victim with Kill. Without a Godfather, every Mafioso has to pick the same player.' },
   godfather: { label: 'Godfather', icon: '🎩', color: '#7f1d1d', desc: 'You lead the Mafia. Each night you choose the victim with Kill, and your choice is final. A Detective who investigates you sees an innocent.' },
@@ -649,7 +650,7 @@ function roleTeams() {
     ['good', '🧑‍🌾 Good team · Village', ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman']],
     ['bad', '🐺 Bad team · Killers', ['werewolf', 'serialkiller', 'joker', 'demon', ...(mob ? [] : ['crookedcop']), 'stalker', 'alien']],
     ...(mob ? [['mob', '🎩 Mafia team', ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'crookedcop']]] : []),
-    ['solo', '🌀 The Sicko · on his own', ['sicko']],
+    ['solo', '🌀 Sicko team · each on his own', ['sicko', 'psychopath']],
   ];
 }
 socket.on('role:assigned', ({ role, look }) => {
@@ -845,7 +846,7 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
 const pickVillage = () => (sickoMode() ? ['civilian', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
-const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'sicko']);
+const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'sicko', 'psychopath']);
 const badName = () => (sickoMode() ? '🌀 The Sicko' : dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
 $('rolePickBtn').onclick = () => selectedThread && openRolePicker(displayName(selectedThread));
@@ -1044,6 +1045,8 @@ function renderNav() {
   document.querySelector('#wolfNav .nav-label').textContent = mafiaDen() ? 'Mafia chat' : dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
   document.querySelector('#wolfNav .ri').src = (ROLE_IMG[mafiaDen() ? 'godfather' : dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
+  $('blackmailNav').classList.toggle('hidden', !state.me.blackmail);
+  $('blackmailMeta').textContent = state.me.blackmail?.used ? '✓' : '';
   const rl = state.me.relic;
   const rm = amMod() && state.modView?.relic;
   $('relicNav').classList.toggle('hidden', !(rm || (rl && rl.night && !rl.dead)));
@@ -1452,7 +1455,7 @@ const mafiaCount = (cfg) => (relicsMode() && cfg.mafia ? MAFIA_ROLES.reduce((n, 
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
   if (sickoMode()) return 2 + cfg.doctor + cfg.detective + cfg.officer;
-  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg) + Math.min(1, cfg.sicko || 0);
+  return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg) + Math.min(1, cfg.sicko || 0) + Math.min(1, cfg.psychopath || 0);
 }
 function familyOn(cfg, players) {
   if (trialsMode() || sickoMode()) return false;
@@ -1561,6 +1564,7 @@ function renderRolesCard() {
   row('stalker', 'Stalkers');
   row('alien', 'Alien (max 1)');
   row('sicko', 'Sicko (max 1)');
+  row('psychopath', 'Psychopath (max 1)');
   // The family trio: dealt automatically with 20+ players, or switched on/off.
   const famRow = el('div', 'stepper-row family-row' + (fam ? '' : ' off'));
   const famLab = el('span', 'stepper-label');
@@ -1952,7 +1956,7 @@ function testRoles() {
   if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
   if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
   if (sickoMode()) return ['civilian', 'investigator', 'doctor', 'detective', 'officer', 'sicko'];
-  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', 'sicko', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
+  return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', 'sicko', 'psychopath', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
 }
 function openTestBox() {
   const testing = !!state.me.testing;
@@ -2164,8 +2168,9 @@ function buildGameSetup(page) {
     stepper(bad, 'stalker', 'Stalkers', 'stalker');
     stepper(bad, 'alien', 'Alien', 'alien');
     // The Sicko: a lone killer on his own team.
-    const solo = team('solo', '🌀', 'The Sicko', 'On his own · wins by eliminating everyone else');
+    const solo = team('solo', '🌀', 'Sicko Team', 'Each works alone · wins by eliminating everyone else');
     stepper(solo, 'sicko', 'Sicko', 'sicko', 1);
+    stepper(solo, 'psychopath', 'Psychopath', 'psychopath', 1);
     solo.done();
     // Relics only: the Mafia, a third team the moderator can switch on.
     if (relicsMode()) {
@@ -2986,6 +2991,46 @@ function buildBagBox(card) {
   card.append(actions);
 }
 // Mossad (Easy): cover up tonight's Mafia kill.
+// The Psychopath's blackmail: an unsigned note for one player.
+function openBlackmailBox() {
+  const bm = state.me.blackmail;
+  if (!bm) return;
+  closeDrawers();
+  openModal((card) => {
+    card.classList.add('desk-box', 'blackmail-box');
+    card.append(el('h2', '', '✉️ Blackmail'));
+    card.append(el('p', 'hint', 'An unsigned note that only one player gets. It goes straight to their private clues, where they can keep it as evidence. Nobody is told who sent it. One per day and one per night.'));
+    if (bm.used) {
+      card.append(el('p', '', `You already sent one this ${state.phase}.`));
+      const a = el('div', 'actions');
+      a.append(btn('btn-primary', 'Close', closeModal));
+      return card.append(a);
+    }
+    const sel = el('select', 'bm-to');
+    sel.setAttribute('aria-label', 'Who gets it');
+    for (const n of bm.targets) {
+      const o = el('option', '', n);
+      o.value = n;
+      sel.append(o);
+    }
+    const ta = el('textarea', 'bm-text');
+    ta.maxLength = bm.max;
+    ta.rows = 4;
+    ta.placeholder = 'Write your message…';
+    const count = el('div', 'bm-count', `0 / ${bm.max}`);
+    ta.oninput = () => (count.textContent = `${ta.value.length} / ${bm.max}`);
+    card.append(el('label', 'bm-label', 'To'), sel, el('label', 'bm-label', 'Message'), ta, count);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-ghost', 'Cancel', closeModal), btn('btn-danger', 'Send blackmail', () => {
+      if (!ta.value.trim()) return toast('Write something first.');
+      socket.emit('blackmail:send', { to: sel.value, text: ta.value });
+      closeModal();
+    }));
+    card.append(actions);
+    setTimeout(() => ta.focus(), 50);
+  });
+}
+$('blackmailNav').onclick = () => openBlackmailBox();
 function openCoverBox() {
   if (!state.me.cover) return;
   closeDrawers();
@@ -3805,8 +3850,8 @@ function clueCard(clue, inChat) {
     return d;
   }
   const isCard = clue.kind === 'card';
-  const d = el('div', 'clue-card ' + clue.kind + (inChat ? ' in-chat' : ''));
-  d.append(el('div', 'clue-kicker', clue.kind === 'interrogate' ? '🦇 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
+  const d = el('div', 'clue-card ' + (clue.kind === 'blackmail' ? 'card blackmail' : clue.kind) + (inChat ? ' in-chat' : ''));
+  d.append(el('div', 'clue-kicker', clue.kind === 'blackmail' ? '✉️ Blackmail · only you can see this' : clue.kind === 'interrogate' ? '🦇 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
   d.append(el('div', 'clue-text', clue.text));
   if (inChat) d.onclick = () => showClue(clue, false);
   return d;
@@ -3835,6 +3880,19 @@ function showClue(clue, fresh) {
       card.append(el('h2', '', fresh ? 'Investigation result' : 'Your investigation'));
       card.append(clueCard(clue, false));
       card.append(el('p', 'hint', 'Saved in your clues bar. Nobody else can see it.'));
+      const actions = el('div', 'actions');
+      actions.append(btn('btn-primary', 'Close', closeModal));
+      card.append(actions);
+    });
+  }
+  if (clue.kind === 'blackmail') {
+    return openModal((card) => {
+      card.classList.add('note-modal');
+      card.append(el('div', 'note-icon', '✉️'));
+      card.append(el('h2', '', fresh ? 'You are being blackmailed' : 'Blackmail'));
+      card.append(el('p', '', 'An unsigned note was left for you.'));
+      card.append(clueCard(clue, false));
+      card.append(el('p', 'hint', 'Saved in your clues. Nobody else can see it.'));
       const actions = el('div', 'actions');
       actions.append(btn('btn-primary', 'Close', closeModal));
       card.append(actions);
@@ -3894,7 +3952,7 @@ function renderCluesBar() {
   for (const c of list) {
     const t = el('button', 'tile ' + c.kind + (c.kind === 'check' ? ' ' + c.result : '') + (known.has(String(c.id)) ? '' : ' new'));
     t.type = 'button';
-    const kicker = c.kind === 'interrogate' ? `🦇 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
+    const kicker = c.kind === 'blackmail' ? '✉️ Blackmail · for you' : c.kind === 'interrogate' ? `🦇 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
     t.append(el('div', 'tile-kicker', kicker), el('div', 'tile-text', c.text));
     t.title = 'Click to read';
     t.onclick = () => showClue(c, false);
@@ -4733,6 +4791,11 @@ socket.on('ability:result', (e) => {
     clueQueue.push({ __result: () => exploreScene(e.explore) });
     return showNextClue();
   }
+  // Blackmail has its own pop-up.
+  if (e.kind === 'blackmail' && e.clue) {
+    clueQueue.push({ __result: () => showClue(e.clue, true) });
+    return showNextClue();
+  }
   // Show it as a pop-up after the morning news.
   const show = () =>
     openModal((card) => {
@@ -4833,7 +4896,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son', 'sicko']);
+const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son', 'sicko', 'psychopath']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {
@@ -5097,6 +5160,7 @@ function renderPhoneDock() {
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', pic: 'img/alien-turn.webp', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.bag?.night) items.push({ id: 'bag', icon: '💰', label: 'Collect', badge: state.me.bag.targets.length ? '✓' : '', go: openBagBox });
+  if (state.me.blackmail) items.push({ id: 'blackmail', icon: '✉️', label: 'Blackmail', badge: state.me.blackmail.used ? '✓' : '', go: openBlackmailBox });
   if (state.me.cover?.night && (state.me.cover.left || state.me.cover.armed)) items.push({ id: 'cover', icon: '🕶️', label: 'Cover up', badge: state.me.cover.armed ? '✓' : '', go: openCoverBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
   if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
@@ -6191,6 +6255,7 @@ const RELIC_ABOUT = {
   alien: 'Turn a player into one of your own.',
   bag: 'Take coins from up to three players.',
   cover: "Hide what tonight's Mafia victim was.",
+  blackmail: 'Send an unsigned note to one player.',
   disguise: 'Choose what others see when they check you.',
   abilities: 'Every private chat with a player.',
   game: 'Day and night, trials, roles and bots.',

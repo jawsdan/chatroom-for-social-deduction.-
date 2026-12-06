@@ -9,6 +9,7 @@
 
 const ROLE_LABEL = {
   sicko: 'Sicko',
+  psychopath: 'Psychopath',
   investigator: 'Investigator',
   mafioso: 'Mafioso',
   godfather: 'Godfather',
