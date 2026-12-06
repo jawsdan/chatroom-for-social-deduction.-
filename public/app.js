@@ -2554,7 +2554,7 @@ function appendMessage(m, live = true) {
       const art = el('div', 'art');
       art.innerHTML = ART[wolf ? 'werewolf' : 'civilian'];
       const txt = el('div');
-      txt.append(el('div', 'check-kicker', '🔍 Investigation result'));
+      txt.append(el('div', 'check-kicker', '🪪 Investigation result'));
       const line = el('div', 'check-line');
       const lbl = m.check.label || (wolf ? 'Wolf' : 'Civilian');
       line.append(el('b', '', m.check.target), document.createTextNode(' is '), el('b', 'check-verdict ' + (wolf ? 'wolf' : 'civ'), lbl === 'Killer' ? 'the Killer' : lbl === 'Mafia' ? 'in the Mafia' : /^the /i.test(lbl) ? lbl : (/^[aeiou]/i.test(lbl) ? 'an ' : 'a ') + lbl));
@@ -4783,7 +4783,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '🌫️', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', visit: '🛏️', heal: '🩺', investigate: '🔍', vigil: '🗡️', clue: '🦇' };
+const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '🌫️', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', visit: '🛏️', heal: '🩺', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -5370,7 +5370,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Phone: night action window (Kill / Protect / Investigate) ----------
-const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['🌫️', 'Possess'], visit: ['🛏️', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🔍', 'Investigate'], vigil: ['🗡️', 'Kill'] };
+const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['🌫️', 'Possess'], visit: ['🛏️', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['🛡️', 'Protect'], investigate: ['🪪', 'Investigate'], vigil: ['🗡️', 'Kill'] };
 let actionOpen = false;
 function toggleActionPop() {
   actionOpen = !actionOpen;
@@ -6878,10 +6878,10 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '🕴️': ['forge', 'Forge'], '🕴': ['forge', 'Forge'], '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
-  const RE = /🐒|🕴️?|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
-  const ALWAYS = (e) => e === '🐒' || e.startsWith('🕴') || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
-  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || t.includes('🕴') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
+  const PICS = { '🪪': ['investigate', 'Investigate'], '🕴️': ['forge', 'Forge'], '🕴': ['forge', 'Forge'], '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|🪪|🕴️?|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
+  const ALWAYS = (e) => e === '🐒' || e === '🪪' || e.startsWith('🕴') || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
+  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || t.includes('🪪') || t.includes('🕴') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
@@ -6894,7 +6894,7 @@ setInterval(() => {
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
-      img.className = m[0] === '🥷' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
+      img.className = m[0] === '🥷' || m[0] === '🪪' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
       img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
       frag.append(img);
