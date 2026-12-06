@@ -3562,7 +3562,7 @@ function buildForgeBox(card) {
   art.innerHTML = ART.crookedcop;
   card.append(art);
   if (!f.target) {
-    card.append(el('h2', '', 'Forge a manifesto'));
+    card.append(el('h2', '', '🕴️ Forge a manifesto'));
     card.append(el('p', 'hint', 'Pick whose manifesto you fake. You can only pick once in the whole game, so choose your moment. When they die, the village reads your words instead of theirs.'));
     const list = el('div', 'db-list');
     for (const n of f.candidates) {
@@ -3578,7 +3578,7 @@ function buildForgeBox(card) {
     }
     card.append(list);
   } else {
-    card.append(el('h2', '', `Forged manifesto for ${f.target}`));
+    card.append(el('h2', '', `🕴️ Forged manifesto for ${f.target}`));
     card.append(el('p', 'hint', `When ${f.target} dies, this is shown instead of their real manifesto. You can change it until then.`));
   }
   const ta = el('textarea', 'forge-text');
@@ -6878,10 +6878,10 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
-  const RE = /🐒|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
-  const ALWAYS = (e) => e === '🐒' || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
-  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
+  const PICS = { '🕴️': ['forge', 'Forge'], '🕴': ['forge', 'Forge'], '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|🕴️?|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
+  const ALWAYS = (e) => e === '🐒' || e.startsWith('🕴') || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
+  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || t.includes('🕴') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
@@ -6894,7 +6894,7 @@ setInterval(() => {
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
-      img.className = m[0] === '🥷' || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
+      img.className = m[0] === '🥷' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
       img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
       frag.append(img);
