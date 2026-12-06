@@ -5960,6 +5960,18 @@ document.addEventListener('click', (e) => {
   if ($('relicBar')) $('relicBar').dataset.sig = '';
   renderRelicUI();
 });
+// When a bar is redrawn, put the pictures that were already on screen back in place of the freshly made
+// ones. A picture that never leaves memory never blinks (iPads show a new one a moment late).
+const picsIn = (...roots) => roots.flatMap((c) => (c ? [...c.querySelectorAll('img')] : []));
+function keepPics(root, old) {
+  if (!root) return;
+  for (const img of root.querySelectorAll('img')) {
+    const i = old.findIndex((o) => o && o !== img && !o.isConnected && o.getAttribute('src') === img.getAttribute('src') && o.className === img.className);
+    if (i < 0) continue;
+    img.replaceWith(old[i]);
+    old[i] = null;
+  }
+}
 function renderRelicUI() {
   renderRelicPhone();
   const on = relicsLook() && !!state && !isPhone();
@@ -6010,6 +6022,7 @@ function renderRelicUI() {
   }
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
+  const oldPics = picsIn(bar, $('relicSide'), $('relicItems'));
   // top bar
   bar.innerHTML = '';
   const who = el('button', 'rb-me');
@@ -6056,6 +6069,7 @@ function renderRelicUI() {
   if (sickoMode()) right.append(pl, gear);
   else right.append(coin, pl, gear);
   bar.append(who, tabs, right);
+  keepPics(bar, oldPics);
   // day card
   const day = $('relicDay');
   const night = state.phase === 'night';
@@ -6113,6 +6127,7 @@ function renderRelicUI() {
     wb.onclick = () => socket.emit('wipe:vote');
     nav.append(wb);
   }
+  keepPics(nav, oldPics);
   // items box
   const box = $('relicItems');
   if (!box) return;
@@ -6142,6 +6157,7 @@ function renderRelicUI() {
     }
     box.append(row);
   }
+  keepPics(box, oldPics);
 }
 setInterval(() => {
   const t = $('relicTime');
@@ -6191,6 +6207,7 @@ function renderRelicPhone() {
   const sig = JSON.stringify([relicTab, channel, r, !!state.merchant, players, state.phase, state.nightNumber, state.gameState, state.me.role, me, alert, state.wipe, state.me.wiped, myCharacter(), !state.moderator]);
   if (top.dataset.sig === sig) return;
   top.dataset.sig = sig;
+  const oldPics = picsIn(top, tabs);
   top.innerHTML = '';
   const who = el('button', 'rb-me');
   who.type = 'button';
@@ -6222,6 +6239,7 @@ function renderRelicPhone() {
   const row2 = el('div', 'rph-row');
   row2.append(day, pl);
   top.append(row1, row2);
+  keepPics(top, oldPics);
   // the tab bar
   tabs.innerHTML = '';
   const tab = (icon, label, active, go, badge) => {
@@ -6243,6 +6261,7 @@ function renderRelicPhone() {
   if (!sickoMode()) tab('box', 'Items', relicTab === 'items', go('items'));
   if (!sickoMode()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
   tab('users', 'Players', relicTab === 'players', go('players'));
+  keepPics(tabs, oldPics);
 }
 // The pages behind the tabs. They slide in over the village; Lobby closes them.
 try { if (localStorage.getItem('ccNoPlayers')) document.body.classList.add('rl-noplayers'); } catch {}
