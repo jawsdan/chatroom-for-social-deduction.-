@@ -18,7 +18,7 @@ const MAX_HISTORY = 300;
 const ROLES = ['civilian', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman', 'dkjoker', 'harley', 'ivy', 'clayface'];
 // Game mode "The Dark Knight": Citizen, Thomas Wayne (doctor), The Batman (detective), Commissioner Gordon (officer)
 // against The Joker (the only killer), Harley Quinn (sidekick), Poison Ivy (poisons) and Clayface (disguise).
-let gameMode = 'classic'; // 'classic' | 'darkknight' | 'trials' (the Original roles at a card table with a pentagram)
+let gameMode = 'classic'; // 'classic' | 'darkknight' | 'relics' | 'blank' (the Relics look, no exploring or coins yet) | 'trials' (the Original roles at a card table with a pentagram)
 // Chosen by the moderator for everyone: the background (live pixel village or videos) and whether role filters are allowed.
 const display = { background: 'pixel', filters: true, batman: false };
 // Batman filter off (Original mode): the Mother becomes the Maniac instead of the Joker, the Son the Private Investigator instead of Batman.
@@ -3643,7 +3643,7 @@ io.on('connection', (socket) => {
 
   // ---- Game mode (only between games) ----
   socket.on('mode:set', (mode) => {
-    if (!isMod(socket) || !['classic', 'darkknight', 'trials', 'relics'].includes(mode) || mode === gameMode) return;
+    if (!isMod(socket) || !['classic', 'darkknight', 'trials', 'relics', 'blank'].includes(mode) || mode === gameMode) return;
     if (gameState !== 'waiting') return socket.emit('notice', 'End the game before changing the game mode.');
     gameMode = mode;
     tgStop();
@@ -3653,7 +3653,7 @@ io.on('connection', (socket) => {
     roles = new Map();
     disguises = new Map();
     announceRoleChanges(before);
-    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : gameMode === 'relics' ? '🧭 Game mode: Relics. The night hides more than wolves.' : '🏡 Game mode: Original.');
+    systemLobby(dk() ? '🦇 Game mode: The Dark Knight. Gotham needs you.' : gameMode === 'trials' ? '🕯️ Game mode: The Trials. Take your seat at the table.' : gameMode === 'relics' ? '🧭 Game mode: Relics. The night hides more than wolves.' : gameMode === 'blank' ? '✨ Game mode: New Mode.' : '🏡 Game mode: Original.');
     broadcastState();
   });
   // Clayface picks which role The Batman sees when investigating him.

@@ -100,7 +100,10 @@ function applyBatmanFilter(on) {
 // The Trials: the Original roles, played at a card table. No characters: your role card is your picture.
 const trialsMode = () => !!window.TRIALS;
 const relicsMode = () => !!window.RELICS;
-const modeName = () => (relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
+// The new mode borrows the Relics screens, without exploring, coins, items or the merchant.
+const blankMode = () => !!window.BLANK;
+const relicsLook = () => relicsMode() || blankMode();
+const modeName = () => (blankMode() ? 'New Mode' : relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
 // The Trials has its own four roles. They play like roles we already have, under their own names:
 // Villager (Civilian), Priest (Doctor), Witch (Werewolf) and the Demon.
 const TRIALS_SKIN = {
@@ -116,9 +119,11 @@ function trialsSkin(on) {
 }
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
-  if ((mode === 'relics') !== !!window.RELICS) {
+  if ((mode === 'relics') !== !!window.RELICS || (mode === 'blank') !== !!window.BLANK) {
     window.RELICS = mode === 'relics';
-    document.body.classList.toggle('mode-relics', window.RELICS);
+    window.BLANK = mode === 'blank';
+    document.body.classList.toggle('mode-relics', window.RELICS || window.BLANK);
+    document.body.classList.toggle('mode-blank', window.BLANK);
     document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
   }
   const wasTrials = !!window.TRIALS;
@@ -2551,7 +2556,7 @@ try {
 const filtersOn = () => myFilters && state?.display?.filters !== false;
 function renderRoleFx() {
   // The Trials has its own dark look: no role colours or decorations on top of it.
-  let raw = !state || amMod() || trialsMode() || relicsMode() ? null : state.me.role || null;
+  let raw = !state || amMod() || trialsMode() || relicsLook() ? null : state.me.role || null;
   // Killers (wolves, Serial Killer, the Joker and the Dark Knight villains) get red outlines, filters or not.
   document.body.classList.toggle('team-bad', !!raw && ['werewolf', 'serialkiller', 'joker', 'demon', 'crookedcop', 'stalker', 'watcher', 'watcher2', 'alien', 'alienspawn', ...DK_VILLAINS].includes(raw));
   document.body.classList.toggle('team-sk', raw === 'serialkiller');
@@ -4104,6 +4109,7 @@ const MENU_MODES = [
   ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
   ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
   ['relics', 'Relics', 'The Original game, with more to the night. Slip out to explore the forest, the graveyard or the haunted manor for coins and relics instead of using your ability.', 'mode-relics'],
+  ['blank', 'New Mode', 'A new game mode in the making. For now it plays like the Original game, with the Relics look.', 'mode-relics'],
   ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
 ];
 // A big menu button: icon, title and a small line under it.
@@ -4223,7 +4229,7 @@ function renderMainMenu() {
     }
     // 2. Moderator: everything that changes the game sits in Game settings. Players see the game mode.
     const modeIcon = el('img');
-    modeIcon.src = relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
+    modeIcon.src = relicsLook() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Game setup · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
@@ -4255,7 +4261,7 @@ function renderMainMenu() {
     const gArtBox = el('div', 'mm-gm-art gm-' + MENU_MODES[cur][0]);
     const gImg = el('img');
     // Every mode has a wide painting.
-    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
+    const gWide = { classic: 'img/mode-classic.webp?v=1', darkknight: 'img/mode-dk-wide.webp?v=1', relics: 'img/mode-relics-wide.webp?v=1', blank: 'img/mode-relics-wide.webp?v=1', trials: 'img/mode-trials-wide.webp?v=1' }[MENU_MODES[cur][0]];
     if (gWide) gArtBox.classList.add('gm-wide');
     gImg.src = gWide || ROLE_IMG[gArt] || `img/roles/${gArt}.webp`;
     gImg.alt = '';
@@ -4487,7 +4493,7 @@ function renderStartScreen() {
   modeRow.append(el('div', 'start-label', 'Game mode'));
   if (amMod()) {
     const seg = el('div', 'segmented');
-    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics']]) {
+    for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics'], ['blank', '✨ New Mode']]) {
       const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t);
       b.type = 'button';
       b.onclick = () => socket.emit('mode:set', m);
@@ -4667,7 +4673,7 @@ socket.on('ability:result', (e) => {
       card.append(art);
       card.append(el('div', 'role-kicker', `Night ${e.night} · your ability result`));
       card.append(el('h2', 'ability-text ' + (e.tone || ''), e.text));
-      card.append(el('p', 'hint', relicsMode() && !isPhone() ? 'Saved under Abilities at the top.' : 'Saved in the Ability results box on the left.'));
+      card.append(el('p', 'hint', relicsLook() && !isPhone() ? 'Saved under Abilities at the top.' : 'Saved in the Ability results box on the left.'));
       const actions = el('div', 'actions');
       actions.append(btn('btn-primary', 'Close', closeModal));
       card.append(actions);
@@ -5817,7 +5823,7 @@ document.addEventListener('click', (e) => {
 });
 function renderRelicUI() {
   renderRelicPhone();
-  const on = relicsMode() && !!state && !isPhone();
+  const on = relicsLook() && !!state && !isPhone();
   document.body.classList.toggle('relic-ui', on);
   let bar = $('relicBar');
   // the abilities drop down from the top bar here, so they can't live in the (hidden) profile box
@@ -5857,7 +5863,8 @@ function renderRelicUI() {
     n.id = 'relicSide';
     document.querySelector('#sideLeft .nav').after(n);
   }
-  if (!$('relicItems')) {
+  if (blankMode()) $('relicItems')?.remove();
+  else if (!$('relicItems')) {
     const it = el('section', 'card relic-items');
     it.id = 'relicItems';
     $('sideRight').append(it);
@@ -5891,8 +5898,8 @@ function renderRelicUI() {
     bar.dataset.sig = '';
     renderRelicUI();
   }, !!state.me.action && state.phase === 'night');
-  tab('box', 'Items', false, () => $('coinNav').onclick());
-  tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
+  if (!blankMode()) tab('box', 'Items', false, () => $('coinNav').onclick());
+  if (!blankMode()) tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
   const right = el('div', 'rb-right');
   const coin = el('button', 'rb-pill rb-coins');
   coin.type = 'button';
@@ -5907,7 +5914,8 @@ function renderRelicUI() {
   gear.innerHTML = relicIcon('gear');
   gear.setAttribute('aria-label', 'Menu');
   gear.onclick = openMainMenu;
-  right.append(coin, pl, gear);
+  if (blankMode()) right.append(pl, gear);
+  else right.append(coin, pl, gear);
   bar.append(who, tabs, right);
   // day card
   const day = $('relicDay');
@@ -5968,6 +5976,7 @@ function renderRelicUI() {
   }
   // items box
   const box = $('relicItems');
+  if (!box) return;
   box.innerHTML = '';
   const head = el('div', 'ri-head');
   head.innerHTML = relicIcon('box');
@@ -6005,7 +6014,7 @@ setInterval(() => {
 // Top: you and your coins, then the day and the player count. Bottom: a tab bar
 // (Lobby, Abilities, Items, Shop, Players). Everything the old button menu had is under Abilities.
 function renderRelicPhone() {
-  const on = relicsMode() && !!state && isPhone();
+  const on = relicsLook() && !!state && isPhone();
   document.body.classList.toggle('relic-phone', on);
   if (!on) {
     for (const id of ['relicPTop', 'relicTabs', 'relicPWipe', 'relicPage', 'relicSheet']) $(id)?.remove();
@@ -6013,6 +6022,7 @@ function renderRelicPhone() {
     document.body.classList.remove('relic-page');
     return;
   }
+  if (blankMode() && (relicTab === 'items' || relicTab === 'shop')) relicTab = 'lobby';
   let top = $('relicPTop');
   if (!top) {
     top = el('div', 'rp-top');
@@ -6055,7 +6065,8 @@ function renderRelicPhone() {
   coin.append(el('span', '', r ? String(r.coins) : '–'));
   coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
   const row1 = el('div', 'rph-row');
-  row1.append(who, coin);
+  if (blankMode()) row1.append(who);
+  else row1.append(who, coin);
   const day = el('div', 'rp-day' + (night ? ' night' : ''));
   const dt = el('div', 'rp-day-text');
   dt.append(el('b', '', state.gameState === 'running' ? (night ? 'Night ' : 'Day ') + ((state.nightNumber || 0) + (night ? 0 : 1)) : 'Waiting'), Object.assign(el('span', ''), { id: 'relicTime' }));
@@ -6090,8 +6101,8 @@ function renderRelicPhone() {
   };
   tab('home', 'Lobby', relicTab === 'lobby', go('lobby'));
   tab('star', 'Abilities', relicTab === 'abilities', go('abilities'), alert || !state.moderator);
-  tab('box', 'Items', relicTab === 'items', go('items'));
-  tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
+  if (!blankMode()) tab('box', 'Items', relicTab === 'items', go('items'));
+  if (!blankMode()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
   tab('users', 'Players', relicTab === 'players', go('players'));
 }
 // The pages behind the tabs. They slide in over the village; Lobby closes them.
