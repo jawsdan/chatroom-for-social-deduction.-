@@ -3548,3 +3548,7 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 /* Role overview: the Mafia, a third team */
 .ro-team.mob { border-color: color-mix(in srgb, #e0a23c 55%, var(--border)); background: color-mix(in srgb, #e0a23c 9%, transparent); }
 .ro-team.mob .ro-title { color: #e0a23c; }
+
+/* Shelf for the big role pictures while no pop-up is showing them: in the page, but out of sight. */
+.pic-park { position: fixed; left: -9999px; top: 0; width: 8px; height: 8px; overflow: hidden; opacity: 0.01; pointer-events: none; }
+.pic-park img { width: 8px; height: 8px; }

@@ -247,6 +247,7 @@ function openModal(build, locked = false) {
   modalLocked = locked;
   const card = $('modalCard');
   card.className = 'modal-card';
+  for (const im of card.querySelectorAll('img[data-keep]')) picPark().append(im); // kept pictures go back to their shelf
   card.innerHTML = '';
   build(card);
   $('modal').classList.remove('hidden');
@@ -540,13 +541,59 @@ socket.on('phase:changed', ({ phase, silent }) => {
 const TRIAL_ART = { civilian: 'villager', doctor: 'priest', werewolf: 'witch', serialkiller: 'witch', demon: 'demon' };
 const trialImg = (role, n) => (TRIAL_ART[role] && n != null ? `img/trials/${TRIAL_ART[role]}-${n}.webp?v=1` : null);
 let myLook = null;
+// Big role pictures are made once, decoded straight away and then kept in the page (parked out of
+// sight while unused). A picture built fresh for every pop-up showed up almost a second late on iPad.
+const ROLE_PICS = new Map();
+function picPark() {
+  let h = $('picPark');
+  if (!h) {
+    h = el('div', 'pic-park');
+    h.id = 'picPark';
+    h.setAttribute('aria-hidden', 'true');
+    document.body.append(h);
+  }
+  return h;
+}
+function rolePic(role) {
+  const src = ROLE_IMG[role];
+  let im = ROLE_PICS.get(role);
+  if (!im || im.dataset.src !== src) {
+    im?.remove();
+    im = new Image();
+    im.className = 'role-img';
+    im.alt = '';
+    im.draggable = false;
+    im.decoding = 'sync';
+    im.dataset.src = src;
+    im.dataset.keep = '1';
+    im.src = src;
+    im.decode?.().catch(() => {});
+    ROLE_PICS.set(role, im);
+    picPark().append(im);
+  }
+  return im;
+}
+// Warm them up a few at a time once the page has settled.
+setTimeout(() => {
+  const all = Object.keys(ROLE_IMG);
+  const step = () => {
+    for (const r of all.splice(0, 4)) rolePic(r);
+    if (all.length) setTimeout(step, 250);
+  };
+  step();
+}, 2500);
 function roleCard(card, role, preview = false) {
   const r = ROLE[role];
   const art = el('div', 'art role');
-  art.innerHTML = ART[role];
+  if (ROLE_IMG[role]) {
+    // The small picture (already on screen in lists) sits underneath, so there is never an empty gap.
+    art.style.background = `url("${ROLE_IMG[role].replace('/roles/', '/roles/sm/')}") center / contain no-repeat`;
+    art.append(rolePic(role));
+  } else art.innerHTML = ART[role];
   const own = !preview && trialsMode() && trialImg(role, myLook);
   if (own) {
     art.className = 'art role full-card';
+    art.style.background = '';
     art.innerHTML = `<img src="${own}" alt="" draggable="false">`;
   }
   card.append(art);
