@@ -1618,7 +1618,7 @@ function prophetDied(k, cause, day) {
   if (hardMode() && cause !== 'trial') return;
   prophetUsed.add(k);
   prophetRise.set(k, day + 3);
-  if (moderatorId) io.to(moderatorId).emit('notice', `✝️ ${userByName(k)?.name || k} is the ${roles.get(k) === 'dajjal' ? 'Dajjal (he will pass for the Prophet)' : 'Prophet'} and will rise again on day ${day + 3}.`);
+  if (moderatorId) io.to(moderatorId).emit('notice', `🪨 ${userByName(k)?.name || k} is the ${roles.get(k) === 'dajjal' ? 'Dajjal (he will pass for the Prophet)' : 'Prophet'} and will rise again on day ${day + 3}.`);
 }
 // At sunrise: a Prophet whose third day has come is alive again.
 function raiseProphets() {
@@ -1632,7 +1632,7 @@ function raiseProphets() {
     deathAt.delete(k);
     const name = userByName(k)?.name || k;
     // The Dajjal rises with the very same words as the Prophet: everyone is told he is the Prophet.
-    systemLobby(`✝️ On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
+    systemLobby(`🪨 On the third day after their death, ${name} has risen from the dead! ${name} is the Prophet, and walks among the living again.`);
     io.emit('prophet:risen', { name });
     sendAbilityResult(k, { kind: 'rise', text: roles.get(k) === 'dajjal' ? 'On the third day after your death you rose from the dead, and everyone was told you are the Prophet. Play along. This was your second life: if you die again, it is for good.' : 'On the third day after your death you rose from the dead. This was your second life: if you die again, it is for good.', tone: 'good' });
   }
@@ -1841,7 +1841,7 @@ function cupidLink(cupidName, aName, bName) {
   lovers = { a: key(a), b: key(b), by: k };
   sendAbilityResult(k, { kind: 'love', text: `You connected ${a} and ${b}. If one of them dies, the other dies of a broken heart.`, tone: 'neutral' });
   for (const [me, other] of [[a, b], [b, a]]) sendAbilityResult(key(me), { kind: 'love', text: `Cupid's arrow hit you: you are in love with ${other}. If one of you dies, the other dies of a broken heart.`, tone: 'good', target: other });
-  if (moderatorId) io.to(moderatorId).emit('notice', `💘 Cupid connected ${a} and ${b}.`);
+  if (moderatorId) io.to(moderatorId).emit('notice', `🏹 Cupid connected ${a} and ${b}.`);
   return null;
 }
 // A lover died: the other one dies of a broken heart (once).
@@ -3730,7 +3730,7 @@ io.on('connection', (socket) => {
     if (!u || roles.get(key(u.name)) !== 'clayface' || !CLAY_OPTIONS.includes(role)) return;
     if (isDeadKey(key(u.name))) return socket.emit('notice', 'You can no longer change your disguise.');
     disguises.set(key(u.name), role);
-    socket.emit('notice', `🎭 Disguise set: The Batman will see you as ${DK_LABEL[role]}.`);
+    socket.emit('notice', `🥸 Disguise set: The Batman will see you as ${DK_LABEL[role]}.`);
     broadcastState();
   });
 

@@ -3567,3 +3567,7 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 
 /* Cut-out pictures used in place of an emoji (stalk, blackmail): no round crop, a little bigger */
 .paw-ico.pic-ico { border-radius: 0; width: 1.7em; height: 1.7em; vertical-align: -0.5em; margin: -0.25em -0.05em; object-fit: contain; }
+
+/* The shop picture where the cart line-icon used to be */
+.rb-pic { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; margin: -4px 0; }
+.rp-tab .rb-pic { width: 32px; height: 32px; margin: -3px 0; }

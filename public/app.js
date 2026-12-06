@@ -2505,7 +2505,7 @@ function appendMessage(m, live = true) {
   if (m.clue) {
     // The note itself is pinned top right; the chat just says it was found.
     const c = m.clue;
-    node = el('div', 'msg-system clue-note', c.kind === 'interrogate' ? `🦇 Batman exposed ${c.about} as a villain — pinned top right` : c.kind === 'card' ? `🃏 A calling card was found with ${c.about} — pinned top right` : `📜 ${c.about}'s manifesto was revealed — pinned top right`);
+    node = el('div', 'msg-system clue-note', c.kind === 'interrogate' ? `🔦 Batman exposed ${c.about} as a villain — pinned top right` : c.kind === 'card' ? `🃏 A calling card was found with ${c.about} — pinned top right` : `📜 ${c.about}'s manifesto was revealed — pinned top right`);
     node.onclick = () => showClue(c, false);
     lastRendered = null;
   } else if (m.system) {
@@ -3619,7 +3619,7 @@ function buildCupidBox(card) {
     const on = cupidPicks.includes(n);
     const row = el('button', 'db-row' + (on ? ' on' : ''));
     row.type = 'button';
-    row.append(avatar(n, 'sm'), el('span', 'db-name', n + (key(n) === key(me) ? ' (you)' : '')), el('span', 'db-state', on ? '💘' : ''));
+    row.append(avatar(n, 'sm'), el('span', 'db-name', n + (key(n) === key(me) ? ' (you)' : '')), el('span', 'db-state', on ? '🏹' : ''));
     row.onclick = () => {
       cupidPicks = on ? cupidPicks.filter((x) => x !== n) : [...cupidPicks, n].slice(-2);
       buildCupidBox(card);
@@ -3628,7 +3628,7 @@ function buildCupidBox(card) {
   }
   card.append(list);
   const actions = el('div', 'actions');
-  const go = btn('btn-primary', cupidPicks.length === 2 ? `💘 Connect ${cupidPicks[0]} and ${cupidPicks[1]}` : `Pick ${2 - cupidPicks.length} more`, () => {
+  const go = btn('btn-primary', cupidPicks.length === 2 ? `🏹 Connect ${cupidPicks[0]} and ${cupidPicks[1]}` : `Pick ${2 - cupidPicks.length} more`, () => {
     socket.emit('cupid:link', { a: cupidPicks[0], b: cupidPicks[1] });
     closeModal();
   });
@@ -3710,7 +3710,7 @@ function openDisguisePicker() {
   closeDrawers();
   openModal((card) => {
     card.classList.add('role-picker', 'disguise-picker');
-    card.append(el('h2', '', '🎭 Your disguise'));
+    card.append(el('h2', '', '🥸 Your disguise'));
     card.append(el('p', 'hint', 'When The Batman investigates you, he sees this role instead of Clayface.'));
     const grid = el('div', 'disguise-grid');
     for (const r of d.options) {
@@ -3851,7 +3851,7 @@ function clueCard(clue, inChat) {
   }
   const isCard = clue.kind === 'card';
   const d = el('div', 'clue-card ' + (clue.kind === 'blackmail' ? 'card blackmail' : clue.kind) + (inChat ? ' in-chat' : ''));
-  d.append(el('div', 'clue-kicker', clue.kind === 'blackmail' ? '✉️ Blackmail · only you can see this' : clue.kind === 'interrogate' ? '🦇 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
+  d.append(el('div', 'clue-kicker', clue.kind === 'blackmail' ? '✉️ Blackmail · only you can see this' : clue.kind === 'interrogate' ? '🔦 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
   d.append(el('div', 'clue-text', clue.text));
   if (inChat) d.onclick = () => showClue(clue, false);
   return d;
@@ -3900,7 +3900,7 @@ function showClue(clue, fresh) {
   }
   openModal((card) => {
     card.classList.add('note-modal');
-    const ni = el('div', 'note-icon', clue.kind === 'interrogate' ? '🦇' : clue.kind === 'card' ? '' : '📜');
+    const ni = el('div', 'note-icon', clue.kind === 'interrogate' ? '🔦' : clue.kind === 'card' ? '' : '📜');
     if (clue.kind === 'card') ni.innerHTML = '<img class="card-emblem" src="img/calling-card.webp" alt="">';
     card.append(ni);
     card.append(el('h2', '', clue.kind === 'interrogate' ? `${clue.about} is a villain!` : clue.kind === 'card' ? (fresh ? 'A calling card was found' : 'Calling card') : `${clue.about}'s manifesto`));
@@ -3952,7 +3952,7 @@ function renderCluesBar() {
   for (const c of list) {
     const t = el('button', 'tile ' + c.kind + (c.kind === 'check' ? ' ' + c.result : '') + (known.has(String(c.id)) ? '' : ' new'));
     t.type = 'button';
-    const kicker = c.kind === 'blackmail' ? '✉️ Blackmail · for you' : c.kind === 'interrogate' ? `🦇 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
+    const kicker = c.kind === 'blackmail' ? '✉️ Blackmail · for you' : c.kind === 'interrogate' ? `🔦 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
     t.append(el('div', 'tile-kicker', kicker), el('div', 'tile-text', c.text));
     t.title = 'Click to read';
     t.onclick = () => showClue(c, false);
@@ -4783,7 +4783,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '💘', possess: '🌫️', rise: '✝️', interrogate: '🦇', arrest: '🚔', arrested: '🚔',  kill: '🗡️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
+const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '🏹', possess: '🌫️', rise: '🪨', interrogate: '🔦', arrest: '🚔', arrested: '🚔',  kill: '🗡️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -4841,7 +4841,7 @@ function renderSideBox() {
   const list = el('div', 'side-box-list');
   for (const e of [...log].reverse()) {
     const row = el('div', 'ab-row ' + (e.tone || 'neutral') + (e.pending ? ' pending' : '') + (e.id === freshAbilityId ? ' fresh' : ''));
-    row.append(el('div', 'ab-night', e.kind === 'rise' ? '✝️ Day ' + (e.night + 1) : `${ABILITY_ICON[e.kind] || '🔮'} Night ${e.night}`));
+    row.append(el('div', 'ab-night', e.kind === 'rise' ? '🪨 Day ' + (e.night + 1) : `${ABILITY_ICON[e.kind] || '🔮'} Night ${e.night}`));
     row.append(el('div', 'ab-text', e.text));
     if (e.pending) row.append(el('div', 'ab-sub', 'Waiting for the moderator…'));
     list.append(row);
@@ -5163,11 +5163,11 @@ function renderPhoneDock() {
   if (state.me.blackmail) items.push({ id: 'blackmail', icon: '✉️', label: 'Blackmail', badge: state.me.blackmail.used ? '✓' : '', go: openBlackmailBox });
   if (state.me.cover?.night && (state.me.cover.left || state.me.cover.armed)) items.push({ id: 'cover', icon: '🕶️', label: 'Cover up', badge: state.me.cover.armed ? '✓' : '', go: openCoverBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
-  if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '💘', label: 'Connect', badge: '!', go: openCupidBox });
+  if (state.me.cupid?.can) items.push({ id: 'cupid', icon: '🏹', label: 'Connect', badge: '!', go: openCupidBox });
   if (state.me.mayorVote) items.push({ id: 'mayor', icon: '🗳️', label: 'Mayor', badge: state.me.mayorVote.my ? '✓' : '!', go: openMayorBox });
   if (state.me.canCard) items.push({ id: 'card', img: 'card', label: 'Card', go: () => openNoteEditor('card') });
   if (!amMod()) items.push({ id: 'manifesto', icon: '📜', label: 'Will', go: () => openNoteEditor('manifesto') });
-  if (state.me.disguise) items.push({ id: 'disguise', icon: '🎭', label: 'Disguise', go: openDisguisePicker });
+  if (state.me.disguise) items.push({ id: 'disguise', icon: '🥸', label: 'Disguise', go: openDisguisePicker });
   if (!amMod() && (state.me.action || state.me.abilityLog?.length || state.me.role === 'batman')) items.push({ id: 'results', icon: '🔮', label: 'Results', on: resultsOpen, go: toggleResultsPop });
   if (amMod()) items.push({ id: 'abilities', icon: '💬', label: 'Chats', go: () => openPanel('left') });
   if (amMod()) {
@@ -5370,7 +5370,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 // ---------- Phone: night action window (Kill / Protect / Investigate) ----------
-const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['🌫️', 'Possess'], visit: ['🛏️', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🦇', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['⛑️', 'Protect'], investigate: ['🪪', 'Investigate'], vigil: ['🗡️', 'Kill'] };
+const PHONE_ACT = { hit: ['🗡️', 'Kill'], stalk: ['🥷', 'Follow'], possess: ['🌫️', 'Possess'], visit: ['🛏️', 'Stay with'], poison: ['🌿', 'Poison'], interrogate: ['🔦', 'Interrogate'], arrest: ['🚔', 'Arrest'], kill: ['🗡️', 'Kill'], heal: ['⛑️', 'Protect'], investigate: ['🪪', 'Investigate'], vigil: ['🗡️', 'Kill'] };
 let actionOpen = false;
 function toggleActionPop() {
   actionOpen = !actionOpen;
@@ -5944,7 +5944,7 @@ const RELIC_SVG = {
   users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M16 5a3.300 3.300 0 0 1 0 6.400M18 14.800c2 .700 3.200 2.400 3.600 5.200"/>',
   gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"/>',
 };
-const relicIcon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
+const relicIcon = (n) => n === 'cart' ? '<img class="rb-pic" src="img/relics/shop.webp" alt="">' : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELIC_SVG[n]}</svg>`;
 let relicLastChat = 'mod';
 document.addEventListener('click', (e) => {
   if (!document.body.classList.contains('relic-abil')) return;
@@ -6878,10 +6878,10 @@ setInterval(() => {
 // ---------- Items that have their own picture show it everywhere, instead of an emoji ----------
 // The paw always; coins, key and cross while playing Relics (where they are items).
 (() => {
-  const PICS = { '⛑️': ['heal', 'Protect'], '⛑': ['heal', 'Protect'], '🪪': ['investigate', 'Investigate'], '🕴️': ['forge', 'Forge'], '🕴': ['forge', 'Forge'], '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
-  const RE = /🐒|⛑️?|🪪|🕴️?|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
-  const ALWAYS = (e) => e === '🐒' || e.startsWith('⛑') || e === '🪪' || e.startsWith('🕴') || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
-  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || t.includes('⛑') || t.includes('🪪') || t.includes('🕴') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
+  const PICS = { '🛒': ['shop', 'Shop'], '🕶️': ['cover', 'Cover up'], '🕶': ['cover', 'Cover up'], '🗳️': ['vote', 'Vote'], '🗳': ['vote', 'Vote'], '🏹': ['cupid', 'Connect'], '🔦': ['interrogate', 'Interrogate'], '🪨': ['rise', 'Rise'], '🥸': ['disguise', 'Disguise'], '⛑️': ['heal', 'Protect'], '⛑': ['heal', 'Protect'], '🪪': ['investigate', 'Investigate'], '🕴️': ['forge', 'Forge'], '🕴': ['forge', 'Forge'], '🚔': ['arrest', 'Arrest'], '📜': ['manifesto', 'Manifesto'], '🛏️': ['visit', 'Stay with'], '🛏': ['visit', 'Stay with'], '🌫️': ['possess', 'Possess'], '🌫': ['possess', 'Possess'], '💰': ['collect', 'Collect'], '🥷': ['stalk', 'Stalk'], '✉️': ['blackmail', 'Blackmail'], '✉': ['blackmail', 'Blackmail'], '☕': ['coffee', 'Coffee'], '🗡️': ['kill', 'Kill'], '🗡': ['kill', 'Kill'], '🧭': ['explore', 'Explore'], '📓': ['grimoire', 'Grimoire'], '📕': ['book', 'Book of the Dead'], '🐒': ['paw', "Monkey's Paw"], '🪙': ['coins-few', 'Coins'], '🗝️': ['key', 'Manor key'], '🗝': ['key', 'Manor key'], '✝️': ['cross', 'Cross'], '✝': ['cross', 'Cross'] };
+  const RE = /🐒|🛒|🕶️?|🗳️?|🏹|🔦|🪨|🥸|⛑️?|🪪|🕴️?|🚔|📜|🛏️?|🌫️?|💰|🥷|✉️?|☕|🗡️?|🪙|🗝️?|✝️?|🧭|📓|📕/gu;
+  const ALWAYS = (e) => e === '🐒' || /^(🕶|🗳|🏹|🔦|🪨|🥸|🛒)/u.test(e) || e.startsWith('⛑') || e === '🪪' || e.startsWith('🕴') || e === '🚔' || e === '📜' || e.startsWith('🌫') || e.startsWith('🛏') || e === '💰' || e === '🥷' || e.startsWith('✉') || e.startsWith('🗡');
+  const has = (t) => t.includes('🐒') || t.includes('🗡') || t.includes('🥷') || t.includes('🌫') || t.includes('📜') || /🕶|🗳|🏹|🔦|🪨|🥸|🛒/u.test(t) || t.includes('⛑') || t.includes('🪪') || t.includes('🕴') || t.includes('🚔') || t.includes('🛏') || t.includes('💰') || t.includes('✉') || (window.RELICS && /☕|🪙|🗝|✝|🧭|📓|📕/u.test(t));
   const swap = (node) => {
     const p = node.parentElement;
     if (!p || p.closest('textarea, input, script, style, [contenteditable]')) return;
@@ -6894,7 +6894,7 @@ setInterval(() => {
       hit = true;
       if (m.index > at) frag.append(document.createTextNode(text.slice(at, m.index)));
       const img = document.createElement('img');
-      img.className = m[0] === '🥷' || m[0].startsWith('⛑') || m[0] === '🪪' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
+      img.className = m[0] === '🥷' || /^(🕶|🗳|🏹|🔦|🪨|🥸|🛒)/u.test(m[0]) || m[0].startsWith('⛑') || m[0] === '🪪' || m[0].startsWith('🕴') || m[0] === '🚔' || m[0] === '📜' || m[0].startsWith('🌫') || m[0].startsWith('🛏') || m[0] === '💰' || m[0].startsWith('✉') ? 'paw-ico pic-ico' : m[0] === '🧭' ? 'paw-ico paw-ico-sq' : m[0].startsWith('🗡') ? 'paw-ico kill-ico' : 'paw-ico';
       img.src = `img/relics/${m[0] === '🐒' ? myPawPic() : PICS[m[0]][0]}.webp`;
       img.alt = PICS[m[0]][1];
       frag.append(img);
