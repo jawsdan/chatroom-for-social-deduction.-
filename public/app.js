@@ -665,7 +665,7 @@ const TEAM_LOGO = { good: 'team-good', bad: 'team-bad', solo: 'team-sicko' };
 function teamLogo(side) {
   if (!TEAM_LOGO[side]) return null;
   const im = el('img', 'team-logo');
-  im.src = `img/${TEAM_LOGO[side]}.webp?v=1`;
+  im.src = `img/${TEAM_LOGO[side]}.webp?v=2`;
   im.alt = '';
   im.decoding = 'sync';
   im.draggable = false;
