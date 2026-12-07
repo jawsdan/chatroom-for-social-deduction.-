@@ -3929,7 +3929,10 @@ function renderCluesBar() {
   // Sit just below whatever banners are showing above the messages.
   // On phones they stack under the players panel in the top right.
   const pp = $('phonePlayers');
-  box.style.top = (isPhone() ? pp.offsetTop + pp.offsetHeight + 8 : $('messages').offsetTop + 10) + 'px';
+  // In the Relics look on phones they sit under the top bar (name, coins, day, players).
+  const rTop = isPhone() && $('relicPTop');
+  const under = rTop && box.offsetParent ? rTop.getBoundingClientRect().bottom - box.offsetParent.getBoundingClientRect().top + 8 : 0;
+  box.style.top = (under > 0 ? under : isPhone() ? pp.offsetTop + pp.offsetHeight + 8 : $('messages').offsetTop + 10) + 'px';
   const sig = list.map((c) => c.id).join(',') + '|' + tilesCollapsed;
   if (box.dataset.sig === sig) return;
   const known = new Set((box.dataset.sig || '').split('|')[0].split(','));
