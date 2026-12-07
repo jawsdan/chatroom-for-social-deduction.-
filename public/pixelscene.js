@@ -1434,7 +1434,7 @@
     const root = back.parentElement;
     W = root.clientWidth || innerWidth;
     H = root.clientHeight || innerHeight;
-    q = Math.min(window.devicePixelRatio || 1, W > 1300 ? 1 : 2);
+    q = Math.min(window.devicePixelRatio || 1, W > 1300 ? 1 : 2, 1920 / W);
     const key = [mode, W, H, q, plaza.cx | 0, plaza.cy | 0, plaza.rx | 0, plaza.ry | 0].join(',');
     if (key === buildKey && bg) return;
     buildKey = key;
