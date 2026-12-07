@@ -660,6 +660,17 @@ function roleCard(card, role, preview = false) {
   card.append(actions);
 }
 // Every role in the current game mode, by team, for the role overview.
+// The logos of the good team, the bad team and the Sicko team.
+const TEAM_LOGO = { good: 'team-good', bad: 'team-bad', solo: 'team-sicko' };
+function teamLogo(side) {
+  if (!TEAM_LOGO[side]) return null;
+  const im = el('img', 'team-logo');
+  im.src = `img/${TEAM_LOGO[side]}.webp?v=1`;
+  im.alt = '';
+  im.decoding = 'sync';
+  im.draggable = false;
+  return im;
+}
 function roleTeams() {
   if (dkMode()) return [['good', '🦇 Good team · Gotham', ['civilian', 'doctor', 'detective', 'officer']], ['bad', '🃏 Bad team · Villains', DK_VILLAINS]];
   if (sickoMode()) return [['good', '🏡 Good team · Village', ['civilian', 'investigator', 'doctor', 'detective', 'officer']], ['bad', '🌀 Bad team · The Sicko', ['sicko']]];
@@ -2125,7 +2136,10 @@ function buildGameSetup(page) {
     const t = el('div', 'gs-team-text');
     t.append(el('b', '', name), el('small', '', sub));
     const n = el('span', 'gs-team-n');
-    h.append(el('span', 'gs-team-ico', icon), t, n);
+    const ico = el('span', 'gs-team-ico', icon);
+    const logo = teamLogo(cls.split(' ')[0]);
+    if (logo) ico.replaceChildren(logo), ico.classList.add('has-logo');
+    h.append(ico, t, n);
     const grid = el('div', 'gs-grid');
     box.append(h, grid);
     teams.append(box);
@@ -4605,7 +4619,11 @@ function renderMainMenu() {
     page.append(el('p', 'mm-note', 'Tap a role to see what it does.'));
     for (const [side, team, roles] of roleTeams()) {
       const sec = el('div', 'ro-team ' + side);
-      sec.append(el('div', 'ro-title', team));
+      const title = el('div', 'ro-title', team);
+      const logo = teamLogo(side);
+      // the team's logo stands in for the emoji at the start of its name
+      if (logo) title.replaceChildren(logo, document.createTextNode(team.replace(/^\S+\s/, '')));
+      sec.append(title);
       const grid = el('div', 'ro-grid');
       for (const r of roles) {
         const b = el('button', 'ro-role');

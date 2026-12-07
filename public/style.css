@@ -3587,3 +3587,10 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .task-box .task-verdict { display: flex; gap: 8px; flex-wrap: wrap; }
 .task-box .task-verdict button { flex: 1; }
 .task-box .task-verdict button.on { outline: 2px solid #fbbf24; outline-offset: 1px; }
+
+/* Team logos (good, bad, Sicko) */
+.team-logo { width: 2.2em; height: 2.2em; object-fit: contain; vertical-align: middle; margin-right: 0.45em; flex-shrink: 0; }
+.gs-team-ico.has-logo { background: none !important; border: none !important; box-shadow: none !important; padding: 0; }
+.gs-team-ico.has-logo .team-logo { width: 100%; height: 100%; margin: 0; display: block; }
+.ro-title .team-logo { width: 38px; height: 38px; }
+#mainMenu .gs-team-ico.has-logo { width: 46px; height: 46px; }
