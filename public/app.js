@@ -329,6 +329,7 @@ socket.on('connect', () => {
 });
 
 // ---------- Server events ----------
+let appliedMode, lazyModeFor = null, lazyModeTimer = 0;
 socket.on('state', (s) => {
   state = s;
   // The moderator's test seat: while looking through it, "me" is that player.
@@ -337,7 +338,26 @@ socket.on('state', (s) => {
   // The server's clock decides when the phase started, so everyone's timer matches.
   clockOffset = s.serverNow - Date.now();
   tickPhaseTimer();
-  applyGameMode(s.mode);
+  // Changing mode redraws the whole game behind the menu (roles, background, every panel). While the
+  // moderator is flipping through modes in the menu, that heavy part waits until the clicking stops,
+  // so the menu itself answers at once.
+  if (appliedMode !== undefined && s.mode !== appliedMode && s.gameState === 'waiting' && document.body.classList.contains('menu-open')) {
+    if (lazyModeFor !== s.mode) {
+      lazyModeFor = s.mode;
+      clearTimeout(lazyModeTimer);
+      lazyModeTimer = setTimeout(() => {
+        lazyModeFor = null;
+        appliedMode = state.mode;
+        applyGameMode(state.mode);
+        renderAll();
+      }, 450);
+    }
+  } else {
+    clearTimeout(lazyModeTimer);
+    lazyModeFor = null;
+    appliedMode = s.mode;
+    applyGameMode(s.mode);
+  }
   applyBatmanFilter(s.display?.batman !== false);
   // The moderator picks the background for everyone.
   const wantPix = s.display?.background !== 'video';
