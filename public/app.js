@@ -120,7 +120,7 @@ const TRIALS_BASE = Object.fromEntries(Object.keys(TRIALS_SKIN).map((k) => [k, {
 function trialsSkin(on) {
   for (const [k, skin] of Object.entries(TRIALS_SKIN)) ROLE[k] = on ? { ...TRIALS_BASE[k], ...skin } : { ...TRIALS_BASE[k] };
 }
-const SICKO_OWN = 'You are the only villain, alone against the whole village. Stay hidden. You know who the Investigator is, and you cannot kill him. A Detective sees you as evil.';
+const SICKO_OWN = 'You are the only villain, alone against the whole village. Stay hidden. You know who the Investigator is, and you cannot kill him.';
 const SICKO_SOLO = 'You are on your own team, against everyone. You do not kill with your own hands: each night, pick a player and give them a task. They get it in the morning. If you decide they failed it, they die the next night. You win when all your rivals are gone: the village, the wolves and the Mafia. A Detective sees you as evil.';
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
@@ -673,7 +673,8 @@ function teamLogo(side) {
 }
 function roleTeams() {
   if (dkMode()) return [['good', '🦇 Good team · Gotham', ['civilian', 'doctor', 'detective', 'officer']], ['bad', '🃏 Bad team · Villains', DK_VILLAINS]];
-  if (sickoMode()) return [['good', '🏡 Good team · Village', ['civilian', 'investigator', 'doctor', 'detective', 'officer']], ['bad', '🌀 Bad team · The Sicko', ['sicko']]];
+  // Sicko mode has no bad team: the heroes against the Sicko.
+  if (sickoMode()) return [['good', '🏡 Heroes', ['civilian', 'investigator']], ['solo', '🌀 The Sicko', ['sicko']]];
   if (trialsMode()) return [['good', '🕯️ Good team · Village', ['civilian', 'doctor']], ['bad', '🧙 Bad team · Evil', ['werewolf', 'demon']]];
   // The Mafia shows up as a third team while the moderator has it switched on (the Crooked Cop is theirs then).
   const mob = relicsMode() && !!state?.mafia;
@@ -876,7 +877,7 @@ $('removeBotsBtn').onclick = () => socket.emit('bots:remove');
 
 // ---------- Roles ----------
 // The role picker: a small box with the roles in two columns, village side and wolf side.
-const pickVillage = () => (sickoMode() ? ['civilian', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
+const pickVillage = () => (sickoMode() ? ['civilian', 'investigator'] : trialsMode() ? ['civilian', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer'] : ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son']);
 const pickWolf = () => (sickoMode() ? ['sicko'] : dkMode() ? DK_VILLAINS : trialsMode() ? ['werewolf', 'demon'] : ['werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'sicko', 'psychopath']);
 const badName = () => (sickoMode() ? '🌀 The Sicko' : dkMode() ? '🃏 Villains' : trialsMode() ? '🧙 Evil' : '🐺 Wolves');
 const PICK_LATER = ['vigilante', 'batman', 'joker'];
@@ -1489,7 +1490,7 @@ const MAFIA_ROLES = ['mafioso', 'godfather', 'mossad', 'bagman', 'dajjal'];
 const mafiaCount = (cfg) => (relicsMode() && cfg.mafia ? MAFIA_ROLES.reduce((n, r) => n + (r === 'godfather' ? Math.min(1, cfg[r] || 0) : cfg[r] || 0), 0) : 0);
 function specialCount(cfg, fam) {
   if (trialsMode()) return cfg.werewolf + cfg.doctor + (cfg.demon || 0);
-  if (sickoMode()) return 2 + cfg.doctor + cfg.detective + cfg.officer;
+  if (sickoMode()) return 2;
   return cfg.werewolf + cfg.doctor + cfg.detective + cfg.officer + (cfg.prostitute || 0) + (cfg.prophet || 0) + (cfg.demon || 0) + (cfg.cupid || 0) + (cfg.crookedcop || 0) + (cfg.stalker || 0) + Math.min(1, cfg.alien || 0) + (fam ? 3 : 0) + mafiaCount(cfg) + Math.min(1, cfg.sicko || 0) + Math.min(1, cfg.psychopath || 0);
 }
 function familyOn(cfg, players) {
@@ -1568,9 +1569,6 @@ function renderRolesCard() {
     return;
   }
   if (sickoMode()) {
-    row('doctor', 'Doctors');
-    row('detective', 'Detectives');
-    row('officer', 'Officers');
     const sm = el('div', 'role-summary' + (special > players ? ' warn' : ''));
     sm.textContent = special > players ? `You picked ${special} special roles but only ${players} player${players === 1 ? ' is' : 's are'} here.` : `One Sicko, one Investigator and ${civilians} Civilian${civilians === 1 ? '' : 's'}.`;
     box.append(sm);
@@ -1932,13 +1930,10 @@ function buildRoleSetup(box) {
     }
   } else if (sickoMode()) {
     special = specialCount(cfg, false);
-    const good = section('good', '🏡 Good team · Village');
+    const good = section('good', '🏡 Heroes');
     row(good, 'investigator', 'The Investigator', 1, null, null, 'always one');
-    stepper(good, 'doctor', 'Doctors', 'doctor');
-    stepper(good, 'detective', 'Detectives', 'detective');
-    stepper(good, 'officer', 'Officers', 'officer');
     row(good, 'civilian', 'Civilians', Math.max(players - special, 0), null, null, 'everyone else');
-    const bad = section('bad', '🌀 Bad team · The Sicko');
+    const bad = section('bad', '🌀 The Sicko');
     row(bad, 'sicko', 'The Sicko', 1, null, null, 'always one');
   } else if (trialsMode()) {
     special = specialCount(cfg, false);
@@ -1990,7 +1985,7 @@ function buildRoleSetup(box) {
 function testRoles() {
   if (dkMode()) return ['civilian', 'doctor', 'detective', 'officer', 'dkjoker', 'harley', 'ivy', 'clayface'];
   if (trialsMode()) return ['civilian', 'doctor', 'werewolf', 'demon'];
-  if (sickoMode()) return ['civilian', 'investigator', 'doctor', 'detective', 'officer', 'sicko'];
+  if (sickoMode()) return ['civilian', 'investigator', 'sicko'];
   return ['civilian', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'mother', 'father', 'son', 'vigilante', 'batman', 'werewolf', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'joker', 'sicko', 'psychopath', ...(relicsMode() && state.modView?.roleConfig?.mafia ? MAFIA_ROLES : [])];
 }
 function openTestBox() {
@@ -2162,13 +2157,10 @@ function buildGameSetup(page) {
     }
   } else if (sickoMode()) {
     special = specialCount(cfg, false);
-    good = team('good', '🛡️', 'Good Team', 'The village');
+    good = team('good', '🛡️', 'Heroes', 'Everyone but the Sicko');
     tile(good, 'investigator', 'The Investigator', 1, null, null, 'always one');
-    stepper(good, 'doctor', 'Doctors', 'doctor');
-    stepper(good, 'detective', 'Detectives', 'detective');
-    stepper(good, 'officer', 'Officers', 'officer');
     tile(good, 'civilian', 'Civilians', Math.max(players - special, 0), null, null, 'everyone else');
-    bad = team('bad', '🌀', 'Bad Team – The Sicko', 'One villain, all alone');
+    bad = team('solo', '🌀', 'The Sicko', 'All alone against the heroes');
     tile(bad, 'sicko', 'The Sicko', 1, null, null, 'always one');
   } else if (trialsMode()) {
     special = specialCount(cfg, false);
@@ -5030,7 +5022,7 @@ function roleTakenByOther(role, name) {
   if (!UNIQUE_ROLES.includes(role)) return false;
   return Object.entries(state.modView?.roles || {}).some(([k, r]) => r === role && k !== key(name));
 }
-const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator', 'doctor', 'detective', 'officer'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son', 'sicko', 'psychopath']);
+const assignRoles = () => (sickoMode() ? ['civilian', 'sicko', 'investigator'] : trialsMode() ? ['civilian', 'werewolf', 'demon', 'doctor'] : dkMode() ? ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS] : ['civilian', 'werewolf', 'doctor', 'detective', 'officer', 'prostitute', 'prophet', 'cupid', 'demon', 'crookedcop', 'stalker', 'alien', 'mother', 'father', 'son', 'sicko', 'psychopath']);
 // How far the role strips are slid sideways (kept when the list redraws).
 let assignScroll = 0;
 function renderAssigning(card, players) {

@@ -26,7 +26,7 @@ const famName = (r) => (display.batman ? { joker: 'Joker', batman: 'Batman' } : 
 const dk = () => gameMode === 'darkknight';
 const DK_VILLAINS = ['dkjoker', 'harley', 'ivy', 'clayface'];
 const sickoGame = () => gameMode === 'sicko';
-const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'doctor', 'detective', 'officer', 'sicko', 'investigator'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
+const roleList = () => (dk() ? DK_ROLES : sickoGame() ? ['civilian', 'sicko', 'investigator'] : gameMode === 'trials' ? ['civilian', 'doctor', 'werewolf', 'demon'] : CLASSIC_ROLES);
 const DK_ROLES = ['civilian', 'doctor', 'detective', 'officer', ...DK_VILLAINS];
 const CLASSIC_ROLES = ['civilian', 'sicko', 'psychopath', 'mafioso', 'godfather', 'mossad', 'bagman', 'dajjal', 'prostitute', 'prophet', 'demon', 'crookedcop', 'stalker', 'alien', 'alienspawn', 'cupid', 'werewolf', 'doctor', 'detective', 'officer', 'mother', 'father', 'son', 'joker', 'vigilante', 'batman'];
 const DK_LABEL = { civilian: 'Citizen', doctor: 'Thomas Wayne', detective: 'The Batman', officer: 'Commissioner Gordon', dkjoker: 'The Joker', harley: 'Harley Quinn', ivy: 'Poison Ivy', clayface: 'Clayface' };
@@ -2160,7 +2160,8 @@ function randomizeRoles(quiet = false) {
   // The family (Mother, Father, Son) is dealt with 20+ players, or when switched on.
   // The Trials only has Villagers, Priests (doctor), Witches (werewolf) and Demons.
   const trials = gameMode === 'trials';
-  const only = (n) => (trials ? 0 : n);
+  const only = (n) => (trials || sickoGame() ? 0 : n);
+  const docs = sickoGame() ? 0 : roleConfig.doctor; // Sicko mode has only the Sicko, the Investigator and Civilians
   // Sicko: one villain (the Sicko) against the village. Only Doctors, Detectives and Officers besides.
   const sk = sickoGame();
   const withFamily = !dk() && !trials && !sk && familyInPlay(players.length);
@@ -2175,10 +2176,10 @@ function randomizeRoles(quiet = false) {
   const aliens = dk() || trials || sk ? 0 : Math.min(1, roleConfig.alien || 0);
   const solo = !dk() && !trials && !sk ? ['sicko', 'psychopath'].filter((r) => roleConfig[r]) : [];
   const mob = mafiaOn() ? MAFIA_ROLES.flatMap((r) => Array(r === 'godfather' ? Math.min(1, roleConfig[r] || 0) : roleConfig[r] || 0).fill(r)) : [];
-  const special = solo.length + mob.length + villains.length + roleConfig.doctor + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
+  const special = solo.length + mob.length + villains.length + docs + only(roleConfig.detective) + only(roleConfig.officer) + pros + prophets + demons + cupids + cops + stalkers + aliens + (withFamily ? 3 : 0);
   if (players.length === 0) return 'There are no players to give roles to.';
   if (special > players.length) return `Not enough players: you picked ${special} special roles but there are only ${players.length} players.`;
-  const deck = [...solo, ...mob, ...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(roleConfig.doctor).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
+  const deck = [...solo, ...mob, ...villains, ...Array(pros).fill('prostitute'), ...Array(prophets).fill('prophet'), ...Array(demons).fill('demon'), ...Array(cupids).fill('cupid'), ...Array(cops).fill('crookedcop'), ...Array(stalkers).fill('stalker'), ...Array(aliens).fill('alien'), ...Array(docs).fill('doctor'), ...Array(only(roleConfig.detective)).fill('detective'), ...Array(only(roleConfig.officer)).fill('officer'), ...(withFamily ? FAMILY : [])];
   while (deck.length < players.length) deck.push('civilian');
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
