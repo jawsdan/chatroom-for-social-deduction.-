@@ -4418,7 +4418,15 @@ function renderMainMenu() {
       b.type = 'button';
       b.setAttribute('aria-label', label);
       b.disabled = !canPick;
-      b.onclick = () => canPick && socket.emit('mode:set', MENU_MODES[(cur + d + MENU_MODES.length) % MENU_MODES.length][0]);
+      b.onclick = () => {
+        if (!canPick) return;
+        const next = MENU_MODES[(cur + d + MENU_MODES.length) % MENU_MODES.length][0];
+        socket.emit('mode:set', next);
+        // show the new mode at once; the server's answer follows and agrees
+        state.mode = next;
+        $('mainMenu').dataset.sig = '';
+        renderMainMenu();
+      };
       return b;
     };
     const dots = el('div', 'mm-gm-dots');
