@@ -3281,7 +3281,9 @@ body.menu-open .merchant-lane { display: none; }
   }
   .shop-sign { top: 1.5%; } .modal-card.shop-stall .shop-sign h2 { font-size: 1.9em; }
   .shop-x { right: 8px; top: 8px; }
-  .shop-guy { left: 24%; bottom: auto; top: calc(var(--sw) * 0.235); width: 20%; transform: translateY(-100%); margin-top: calc(var(--sw) * 0.2); }
+  /* he leans on the top edge of his speech box, like on his counter */
+  .shop-guy { left: 24%; bottom: auto; top: calc(var(--sw) * 0.47 + 5px); width: 20%; transform: translateY(-100%); margin-top: 0; z-index: 0; }
+  .shop-say { z-index: 1; }
   .shop-say, .shop-panel, .shop-close { position: static; transform: none; }
   .shop-say { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
   .shop-say::before { display: none; }
@@ -3571,3 +3573,8 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 /* The shop picture where the cart line-icon used to be */
 .rb-pic { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; margin: -4px 0; }
 .rp-tab .rb-pic { width: 32px; height: 32px; margin: -3px 0; }
+
+/* Relics look on phones: the slide-in panels (moderator tools, players) start under the top bar and end above the tab bar */
+@media (max-width: 760px) {
+  body.relic-phone .side-left.open, body.relic-phone .side-right.open { padding-top: calc(136px + env(safe-area-inset-top)); padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}

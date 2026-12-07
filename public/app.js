@@ -990,6 +990,8 @@ function renderAll(redrawMessages = true) {
   renderResultsPop();
   renderActionPop();
   renderCluesBar();
+  // the merchant stands in the village, so he is only drawn over the Main Lobby, never over a private chat
+  $('merchantLane').style.visibility = channel === 'lobby' ? '' : 'hidden';
   renderStartScreen();
   renderMainMenu();
   renderModOverview();
@@ -3917,6 +3919,15 @@ let tilesCollapsed = false;
 try {
   tilesCollapsed = localStorage.getItem('tilesCollapsed') === '1';
 } catch {}
+// Relics look on phones: where a box must start to sit just under the top bar (name, coins, day, players).
+// 0 when that bar is not showing.
+function underRelicTop(box) {
+  const rTop = isPhone() && $('relicPTop');
+  if (!rTop) return 0;
+  const parent = box.offsetParent || box.parentElement;
+  const y = rTop.getBoundingClientRect().bottom - (getComputedStyle(box).position === 'fixed' ? 0 : parent.getBoundingClientRect().top) + 8;
+  return y > 0 ? y : 0;
+}
 function renderCluesBar() {
   const box = $('clueTiles');
   // Public clues plus this player's private investigation results, newest first.
@@ -3930,8 +3941,7 @@ function renderCluesBar() {
   // On phones they stack under the players panel in the top right.
   const pp = $('phonePlayers');
   // In the Relics look on phones they sit under the top bar (name, coins, day, players).
-  const rTop = isPhone() && $('relicPTop');
-  const under = rTop && box.offsetParent ? rTop.getBoundingClientRect().bottom - box.offsetParent.getBoundingClientRect().top + 8 : 0;
+  const under = underRelicTop(box);
   box.style.top = (under > 0 ? under : isPhone() ? pp.offsetTop + pp.offsetHeight + 8 : $('messages').offsetTop + 10) + 'px';
   const sig = list.map((c) => c.id).join(',') + '|' + tilesCollapsed;
   if (box.dataset.sig === sig) return;
@@ -5339,7 +5349,7 @@ function renderResultsPop() {
   pop.classList.toggle('hidden', !show);
   if (!show) return;
   const dock = $('phoneDock');
-  pop.style.top = dock.offsetTop + dock.offsetHeight + 6 + 'px';
+  pop.style.top = (underRelicTop(pop) || dock.offsetTop + dock.offsetHeight + 6) + 'px';
   const log = state.me.abilityLog || [];
   const sig = JSON.stringify(log.map((e) => [e.id, e.text, e.pending]));
   if (pop.dataset.sig === sig) return;
@@ -5396,7 +5406,7 @@ function toggleActionPop() {
 function placeActionPop(pop) {
   if (isPhone()) {
     const dock = $('phoneDock');
-    pop.style.top = dock.offsetTop + dock.offsetHeight + 6 + 'px';
+    pop.style.top = (underRelicTop(pop) || dock.offsetTop + dock.offsetHeight + 6) + 'px';
     pop.style.left = '';
     return;
   }
