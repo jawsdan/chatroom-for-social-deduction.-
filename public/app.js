@@ -661,7 +661,7 @@ function roleCard(card, role, preview = false) {
 }
 // Every role in the current game mode, by team, for the role overview.
 // The logos of the good team, the bad team and the Sicko team.
-const TEAM_LOGO = { good: 'team-good', bad: 'team-bad', solo: 'team-sicko' };
+const TEAM_LOGO = { good: 'team-good', bad: 'team-bad', solo: 'team-sicko', mob: 'team-mafia' };
 function teamLogo(side) {
   if (!TEAM_LOGO[side]) return null;
   const im = el('img', 'team-logo');
