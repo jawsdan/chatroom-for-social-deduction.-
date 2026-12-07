@@ -121,7 +121,7 @@ function trialsSkin(on) {
   for (const [k, skin] of Object.entries(TRIALS_SKIN)) ROLE[k] = on ? { ...TRIALS_BASE[k], ...skin } : { ...TRIALS_BASE[k] };
 }
 const SICKO_OWN = 'You are the only villain, alone against the whole village. Stay hidden. You know who the Investigator is, and you cannot kill him. A Detective sees you as evil.';
-const SICKO_SOLO = 'You are on your own team, against everyone. Each night, choose a victim with Kill. You win when all your rivals are gone: the village, the wolves and the Mafia. A Detective sees you as evil.';
+const SICKO_SOLO = 'You are on your own team, against everyone. You do not kill with your own hands: each night, pick a player and give them a task. They get it in the morning. If you decide they failed it, they die the next night. You win when all your rivals are gone: the village, the wolves and the Mafia. A Detective sees you as evil.';
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
   if ((mode === 'relics') !== !!window.RELICS || (mode === 'sicko') !== !!window.SICKO) {
@@ -1067,6 +1067,8 @@ function renderNav() {
   document.querySelector('#wolfNav .nav-label').textContent = mafiaDen() ? 'Mafia chat' : dkMode() ? 'Amusement Mile' : trialsMode() ? 'The coven' : 'Wolf den';
   document.querySelector('#wolfNav .ri').src = (ROLE_IMG[mafiaDen() ? 'godfather' : dkMode() ? 'dkjoker' : 'werewolf'] || '').replace('/roles/', '/roles/sm/');
   $('cardNav').classList.toggle('hidden', !state.me.canCard);
+  $('taskNav').classList.toggle('hidden', !state.me.sickoTask);
+  $('taskMeta').textContent = state.me.sickoTask?.open && !state.me.sickoTask.open.verdict ? '!' : state.me.sickoTask?.pick ? '✓' : '';
   $('blackmailNav').classList.toggle('hidden', !state.me.blackmail);
   $('blackmailMeta').textContent = state.me.blackmail?.used ? '✓' : '';
   const rl = state.me.relic;
@@ -3013,6 +3015,66 @@ function buildBagBox(card) {
   card.append(actions);
 }
 // Mossad (Easy): cover up tonight's Mafia kill.
+// The Sicko's tasks: judge the one handed out this morning, and (at night) write the next one.
+function openTaskBox() {
+  const st = state.me.sickoTask;
+  if (!st) return;
+  closeDrawers();
+  openModal((card) => {
+    card.classList.add('desk-box', 'blackmail-box', 'task-box');
+    card.append(el('h2', '', '🌀 Tasks'));
+    card.append(el('p', 'hint', 'Each night, give one player a task. They get it in the morning and have the day to do it. If you decide they failed, they die at the end of the next night.'));
+    if (st.open) {
+      const o = st.open;
+      const box = el('div', 'task-open');
+      box.append(el('div', 'task-kicker', `${o.to}'s task`), el('div', 'task-text', `"${o.text}"`));
+      const row = el('div', 'task-verdict');
+      const pick = (v, label, cls) => {
+        const b = btn(cls + (o.verdict === v ? ' on' : ''), label, () => {
+          socket.emit('task:judge', o.verdict === v ? null : v);
+          closeModal();
+        });
+        row.append(b);
+      };
+      pick('pass', 'They did it', 'btn-ghost');
+      pick('fail', 'They failed · dies', 'btn-danger');
+      box.append(row, el('p', 'hint', o.verdict === 'fail' ? `${o.to} dies at the end of the night. Tap again to take it back.` : o.verdict === 'pass' ? `${o.to} lives. Tap again to take it back.` : 'No verdict means they live.'));
+      card.append(box);
+    }
+    if (!st.night) {
+      card.append(el('p', '', state.phase === 'night' ? 'You were arrested today, so you cannot give a task tonight.' : 'You can give the next task tonight.'));
+      const a = el('div', 'actions');
+      a.append(btn('btn-primary', 'Close', closeModal));
+      return card.append(a);
+    }
+    const sel = el('select', 'bm-to');
+    sel.setAttribute('aria-label', 'Who gets the task');
+    for (const n of st.targets) {
+      const o = el('option', '', n);
+      o.value = n;
+      sel.append(o);
+    }
+    const ta = el('textarea', 'bm-text');
+    ta.maxLength = st.max;
+    ta.rows = 4;
+    ta.placeholder = 'For example: vote for Anna today. Or: make the village believe you are the Doctor.';
+    if (st.pick) {
+      sel.value = st.pick.to;
+      ta.value = st.pick.text;
+    }
+    const count = el('div', 'bm-count', `${ta.value.length} / ${st.max}`);
+    ta.oninput = () => (count.textContent = `${ta.value.length} / ${st.max}`);
+    card.append(el('label', 'bm-label', "Tonight's task goes to"), sel, el('label', 'bm-label', 'The task'), ta, count);
+    const actions = el('div', 'actions');
+    actions.append(btn('btn-ghost', 'Cancel', closeModal), btn('btn-danger', st.pick ? 'Change task' : 'Give task', () => {
+      if (!ta.value.trim()) return toast('Write the task first.');
+      socket.emit('task:give', { to: sel.value, text: ta.value });
+      closeModal();
+    }));
+    card.append(actions);
+  });
+}
+$('taskNav').onclick = () => openTaskBox();
 // The Psychopath's blackmail: an unsigned note for one player.
 function openBlackmailBox() {
   const bm = state.me.blackmail;
@@ -3872,8 +3934,8 @@ function clueCard(clue, inChat) {
     return d;
   }
   const isCard = clue.kind === 'card';
-  const d = el('div', 'clue-card ' + (clue.kind === 'blackmail' ? 'card blackmail' : clue.kind) + (inChat ? ' in-chat' : ''));
-  d.append(el('div', 'clue-kicker', clue.kind === 'blackmail' ? '✉️ Blackmail · only you can see this' : clue.kind === 'interrogate' ? '🔦 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
+  const d = el('div', 'clue-card ' + (clue.kind === 'blackmail' || clue.kind === 'task' ? 'card blackmail' : clue.kind) + (inChat ? ' in-chat' : ''));
+  d.append(el('div', 'clue-kicker', clue.kind === 'task' ? '🌀 A task from the Sicko · only you can see this' : clue.kind === 'blackmail' ? '✉️ Blackmail · only you can see this' : clue.kind === 'interrogate' ? '🔦 Batman\'s interrogation' : isCard ? `🃏 Calling card · found with ${clue.about}` : `📜 Manifesto of ${clue.about}`));
   d.append(el('div', 'clue-text', clue.text));
   if (inChat) d.onclick = () => showClue(clue, false);
   return d;
@@ -3902,6 +3964,19 @@ function showClue(clue, fresh) {
       card.append(el('h2', '', fresh ? 'Investigation result' : 'Your investigation'));
       card.append(clueCard(clue, false));
       card.append(el('p', 'hint', 'Saved in your clues bar. Nobody else can see it.'));
+      const actions = el('div', 'actions');
+      actions.append(btn('btn-primary', 'Close', closeModal));
+      card.append(actions);
+    });
+  }
+  if (clue.kind === 'task') {
+    return openModal((card) => {
+      card.classList.add('note-modal');
+      card.append(el('div', 'note-icon', '🌀'));
+      card.append(el('h2', '', fresh ? 'The Sicko has a task for you' : 'Your task'));
+      card.append(el('p', '', 'Do it today. If the Sicko decides you failed, you die tonight.'));
+      card.append(clueCard(clue, false));
+      card.append(el('p', 'hint', 'Saved in your clues. Nobody else can see it.'));
       const actions = el('div', 'actions');
       actions.append(btn('btn-primary', 'Close', closeModal));
       card.append(actions);
@@ -3985,7 +4060,7 @@ function renderCluesBar() {
   for (const c of list) {
     const t = el('button', 'tile ' + c.kind + (c.kind === 'check' ? ' ' + c.result : '') + (known.has(String(c.id)) ? '' : ' new'));
     t.type = 'button';
-    const kicker = c.kind === 'blackmail' ? '✉️ Blackmail · for you' : c.kind === 'interrogate' ? `🔦 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
+    const kicker = c.kind === 'task' ? '🌀 Your task' : c.kind === 'blackmail' ? '✉️ Blackmail · for you' : c.kind === 'interrogate' ? `🔦 Interrogation · ${c.about}` : c.kind === 'card' ? `🃏 Calling card · ${c.about}` : c.kind === 'check' ? `🔒 Your investigation` : `📜 ${c.about}`;
     t.append(el('div', 'tile-kicker', kicker), el('div', 'tile-text', c.text));
     t.title = 'Click to read';
     t.onclick = () => showClue(c, false);
@@ -4833,7 +4908,7 @@ socket.on('ability:result', (e) => {
     return showNextClue();
   }
   // Blackmail has its own pop-up.
-  if (e.kind === 'blackmail' && e.clue) {
+  if ((e.kind === 'blackmail' || e.kind === 'task') && e.clue) {
     clueQueue.push({ __result: () => showClue(e.clue, true) });
     return showNextClue();
   }
@@ -5201,6 +5276,7 @@ function renderPhoneDock() {
   if (state.me.relic && state.me.relic.night && !state.me.relic.dead) items.push({ id: 'explore', icon: '🧭', label: 'Explore', badge: state.me.relic.explore ? '✓' : '', go: openRelicBox });
   if (state.me.infect && !state.me.infect.dead && state.me.infect.night && state.me.infect.left > 0) items.push({ id: 'alien', icon: '👽', pic: 'img/alien-turn.webp', label: 'Turn', badge: state.me.infect.target ? '✓' : '', go: openAlienBox });
   if (state.me.bag?.night) items.push({ id: 'bag', icon: '💰', label: 'Collect', badge: state.me.bag.targets.length ? '✓' : '', go: openBagBox });
+  if (state.me.sickoTask) items.push({ id: 'task', icon: '🌀', label: 'Tasks', badge: state.me.sickoTask.open && !state.me.sickoTask.open.verdict ? '!' : state.me.sickoTask.pick ? '✓' : '', go: openTaskBox });
   if (state.me.blackmail) items.push({ id: 'blackmail', icon: '✉️', label: 'Blackmail', badge: state.me.blackmail.used ? '✓' : '', go: openBlackmailBox });
   if (state.me.cover?.night && (state.me.cover.left || state.me.cover.armed)) items.push({ id: 'cover', icon: '🕶️', label: 'Cover up', badge: state.me.cover.armed ? '✓' : '', go: openCoverBox });
   if (state.me.forge && !state.me.forge.dead && !state.me.forge.used) items.push({ id: 'forge', icon: '🕴️', label: 'Forge', badge: state.me.forge.target ? '' : '!', go: openForgeBox });
@@ -6323,6 +6399,7 @@ const RELIC_ABOUT = {
   bag: 'Take coins from up to three players.',
   cover: "Hide what tonight's Mafia victim was.",
   blackmail: 'Send an unsigned note to one player.',
+  task: 'Give a player a task, and judge if they did it.',
   disguise: 'Choose what others see when they check you.',
   abilities: 'Every private chat with a player.',
   game: 'Day and night, trials, roles and bots.',

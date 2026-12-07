@@ -3579,3 +3579,11 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 @media (max-width: 760px) {
   body.relic-phone .side-left.open, body.relic-phone .side-right.open { padding-top: calc(136px + env(safe-area-inset-top)); padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* The Sicko's tasks */
+.task-box .task-open { margin: 10px 0 14px; padding: 12px; border-radius: 12px; background: rgba(127, 29, 29, 0.18); border: 1px solid rgba(248, 113, 113, 0.35); text-align: left; }
+.task-box .task-kicker { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.task-box .task-text { margin: 6px 0 10px; font-style: italic; line-height: 1.4; }
+.task-box .task-verdict { display: flex; gap: 8px; flex-wrap: wrap; }
+.task-box .task-verdict button { flex: 1; }
+.task-box .task-verdict button.on { outline: 2px solid #fbbf24; outline-offset: 1px; }

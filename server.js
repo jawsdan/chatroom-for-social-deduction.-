@@ -333,6 +333,7 @@ function broadcastState() {
       dead: killedNames.has(key(u.name)) || mutedNames.has(key(u.name)),
       canCard: myRole === 'serialkiller' || myRole === 'psychopath',
       blackmail: blackmailView(key(u.name)),
+      sickoTask: sickoTaskView(key(u.name)),
       callingCard: myRole === 'serialkiller' || myRole === 'psychopath' ? callingCards.get(key(u.name)) || '' : null,
       manifesto: id === moderatorId ? null : manifestos.get(key(u.name)) || '',
       privateClues: privateClues.get(key(u.name)) || [],
@@ -690,7 +691,7 @@ function actionKindFor(name) {
   const r = roles.get(key(name));
   if (r === 'batman') return canInterrogate(key(name)) ? 'interrogate' : null;
   // Outside his own mode the Sicko is a lone killer with a kill of his own each night.
-  if (r === 'sicko') return sickoGame() ? null : 'vigil';
+  if (r === 'sicko') return null; // he kills through tasks, not with a night pick (see sickoTaskView)
   if (r === 'psychopath') return 'vigil'; // the Psychopath: another lone killer
   return ACTION_FOR_ROLE[r] || null;
 }
@@ -1684,7 +1685,7 @@ function abilityResults(outcome, vig = []) {
           out.push([k, { kind: 'interrogate', text: `You interrogated ${q.target}: they are innocent. You can no longer interrogate.`, tone: 'good', target: q.target }]);
         }
       }
-    } else if (r === 'vigilante' || r === 'sicko' || r === 'psychopath') {
+    } else if (r === 'vigilante' || r === 'psychopath' || (r === 'sicko' && sickoGame())) {
       const mine = vig.find((v) => v.actor === k);
       if (nightActions.get(k)?.skip) out.push([k, { kind: 'vigil', text: 'You chose not to kill anyone last night.', tone: 'neutral' }]);
       else if (!mine) out.push([k, { kind: 'vigil', text: 'You did not choose anyone last night.', tone: 'neutral' }]);
@@ -2055,6 +2056,76 @@ function blackmailSend(k, to, text) {
   if (moderatorId) io.to(moderatorId).emit('notice', `✉️ The Psychopath sent blackmail to ${t.name}: "${body}"`);
   return null;
 }
+// ---- The Sicko's tasks (every mode but his own) ----
+// He does not kill with his own hands. Each night he picks one player and writes them a task. They get it
+// in the morning and have the day to do it. The Sicko then judges: failed means they die at the end of the
+// next night (a Doctor can still save them); done, or no verdict, means they live.
+let sickoPick = new Map(); // sicko key -> { to, text }: tonight's choice, can be changed until morning
+let sickoOpen = new Map(); // sicko key -> { to, text, verdict }: the task handed out this morning
+function sickoTaskView(k) {
+  if (roles.get(k) !== 'sicko' || sickoGame() || gameState !== 'running' || isDeadKey(k)) return null;
+  const open = sickoOpen.get(k);
+  return {
+    night: phase === 'night' && arrestedTonight !== k,
+    max: CARD_MAX,
+    targets: [...users.values()].filter((x) => x.id !== moderatorId && roles.has(key(x.name)) && key(x.name) !== k && !isDeadKey(key(x.name))).map((x) => x.name),
+    pick: sickoPick.get(k) || null,
+    open: open && !isDeadKey(key(open.to)) ? open : null,
+  };
+}
+function sickoTaskGive(k, to, text) {
+  const v = sickoTaskView(k);
+  if (!v) return 'You cannot give a task right now.';
+  if (phase !== 'night') return 'You hand out tasks at night.';
+  if (!v.night) return 'You were arrested today, so you cannot give a task tonight.';
+  const t = userByName(String(to || ''));
+  if (!t || !v.targets.includes(t.name)) return 'Pick a living player.';
+  const body = typeof text === 'string' ? text.trim().slice(0, CARD_MAX) : '';
+  if (!body) return 'Write the task first.';
+  sickoPick.set(k, { to: t.name, text: body });
+  const su = userByName(k);
+  if (su) io.to(su.id).emit('notice', `🌀 ${t.name} gets your task in the morning. You can change it until then.`);
+  return null;
+}
+function sickoTaskJudge(k, verdict) {
+  const v = sickoTaskView(k);
+  if (!v?.open || !['pass', 'fail', null].includes(verdict)) return 'There is no task to judge.';
+  sickoOpen.get(k).verdict = verdict;
+  return null;
+}
+// Morning: yesterday's task is settled, tonight's is handed out. Returns the names that die.
+function sickoTasksAtDawn() {
+  const dead = [];
+  for (const [k, o] of sickoOpen) {
+    sickoOpen.delete(k);
+    const su = userByName(k);
+    if (isDeadKey(k) || roles.get(k) !== 'sicko' || !userByName(o.to) || killedNames.has(key(o.to))) continue;
+    if (o.verdict !== 'fail') {
+      if (moderatorId) io.to(moderatorId).emit('notice', `🌀 The Sicko let ${o.to} live (${o.verdict === 'pass' ? 'task done' : 'no verdict'}).`);
+      continue;
+    }
+    if (isHealed(o.to)) {
+      if (su) io.to(su.id).emit('notice', `🌀 ${o.to} failed your task, but someone protected them tonight.`);
+      if (moderatorId) io.to(moderatorId).emit('notice', `🌀 The Sicko wanted ${o.to} dead for failing a task, but they were protected.`);
+      continue;
+    }
+    dead.push(o.to);
+    if (moderatorId) io.to(moderatorId).emit('notice', `🌀 ${o.to} failed the Sicko's task and died.`);
+  }
+  for (const [k, p] of sickoPick) {
+    sickoPick.delete(k);
+    if (isDeadKey(k) || roles.get(k) !== 'sicko' || arrestedTonight === k) continue;
+    const t = userByName(p.to);
+    if (!t || killedNames.has(key(t.name)) || dead.some((d) => key(d) === key(t.name))) continue;
+    sickoOpen.set(k, { to: t.name, text: p.text, verdict: null });
+    const clue = { id: nextClueId++, kind: 'task', about: t.name, text: p.text, ts: now(), private: true };
+    sendAbilityResult(key(t.name), { kind: 'task', text: `🌀 The Sicko gave you a task: "${p.text}"`, tone: 'bad', clue });
+    const su = userByName(k);
+    if (su) io.to(su.id).emit('notice', `🌀 ${t.name} got your task. Watch them today, then decide if they did it.`);
+    if (moderatorId) io.to(moderatorId).emit('notice', `🌀 The Sicko gave ${t.name} a task: "${p.text}"`);
+  }
+  return dead;
+}
 // The Serial Killer's calling card is left if the victim is the one they picked tonight.
 function callingCardFor(victimName) {
   for (const [k, a] of nightActions) {
@@ -2133,6 +2204,8 @@ function randomizeRoles(quiet = false) {
   startWolves = 0;
   sickoWon = false;
   blackmailSent = new Map();
+  sickoPick = new Map();
+  sickoOpen = new Map();
   syncFamily();
   if (!quiet) {
     announceRoleChanges(before, true);
@@ -2829,6 +2902,12 @@ function setPhaseServer(p) {
       list.push({ victim: v.target, card: vCard });
       if (moderatorId) io.to(moderatorId).emit('notice', `🎯 The ${{ sicko: 'Sicko', psychopath: 'Psychopath' }[roles.get(v.actor)] || 'Vigilante'} killed ${v.target}.`);
     }
+    // The Sicko: whoever failed yesterday's task dies, and tonight's task is handed out.
+    for (const name of sickoTasksAtDawn()) {
+      if (list.some((r) => key(r.victim) === key(name))) continue;
+      killPlayer(name, nightNumber);
+      list.push({ victim: name, card: null });
+    }
     // The Mafia's victim.
     if (lastHit.victim) {
       if (list.some((r) => key(r.victim) === key(lastHit.victim))) lastHit = { victim: null, reason: 'dead', target: lastHit.victim };
@@ -3330,6 +3409,21 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 
+  // The Sicko's tasks.
+  socket.on('task:give', ({ to, text } = {}) => {
+    const u = me();
+    if (!u) return;
+    const err = sickoTaskGive(key(u.name), to, text);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+  socket.on('task:judge', (verdict) => {
+    const u = me();
+    if (!u) return;
+    const err = sickoTaskJudge(key(u.name), verdict === 'pass' || verdict === 'fail' ? verdict : null);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
   // The Psychopath's blackmail: an unsigned note that goes to one player only.
   socket.on('blackmail:send', ({ to, text } = {}) => {
     const u = me();
