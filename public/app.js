@@ -6095,10 +6095,12 @@ const camSound = (() => {
         }
         loop = setInterval(() => {
           tock = !tock;
-          if (!clockBuf) return tick(c, tock); // not loaded (yet): the made-up tick instead
+          if (!clockBuf) return; // not loaded yet
           const n = c.createBufferSource();
           n.buffer = clockBuf;
-          n.connect(c.destination);
+          const g = c.createGain();
+          g.gain.value = 0.3; // low-key: it sits in the background
+          n.connect(g).connect(c.destination);
           n.start(0, tock ? 0 : 0.995, 0.5);
         }, 1000);
       } else if (kind === 'buzz') {
@@ -6132,33 +6134,20 @@ const camSound = (() => {
         loop = setTimeout(crackle, 300);
       }
     },
-    // the clock strikes: a real chime (audio/chime.mp3). If it cannot be played, twelve made-up bells.
+    // the clock strikes, once: a real chime (audio/chime.mp3)
     midnight() {
       stop();
       const c = ac();
       if (!c) return;
-      const bells = () => {
-        for (let i = 0; i < 12; i++) {
-          const t = c.currentTime + 0.1 + i * 0.55;
-          for (const [hz, vol] of [[196, 0.22], [392, 0.12], [587, 0.07], [784, 0.04]]) {
-            const o = c.createOscillator();
-            o.frequency.value = hz;
-            const g = c.createGain();
-            g.gain.setValueAtTime(0.0001, t);
-            g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-            o.connect(g).connect(c.destination);
-            o.start(t);
-            o.stop(t + 1.7);
-            nodes.push(o);
-          }
-        }
+      const ring = () => {
+        const n = c.createBufferSource();
+        n.buffer = chimeBuf;
+        n.connect(c.destination);
+        n.start(); // it rings out even if you switch camera
       };
-      if (!chimeBuf) return bells();
-      const n = c.createBufferSource();
-      n.buffer = chimeBuf;
-      n.connect(c.destination);
-      n.start(); // it rings out even if you switch camera
+      if (chimeBuf) return ring();
+      // not loaded yet: fetch it now and ring as soon as it is here
+      fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => { chimeBuf = buf; ring(); }).catch(() => {});
     },
     // fetch the sounds ahead of time, so the first click is not silent
     load() {
