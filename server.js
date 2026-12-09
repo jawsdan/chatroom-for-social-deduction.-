@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0 } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)) } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -977,6 +977,7 @@ const RELIC_ITEMS = {
   book: { name: 'Book of the Dead', icon: '📕', price: 4500, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Ask a dead player one question and receive their answer privately. On hard difficulty it can show a dead player\'s role instead. It burns up when used.' },
   grimoire: { name: 'Grimoire', icon: '📓', price: 350, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
   coffee: { name: 'Coffee', icon: '☕', price: 300, usable: true, rarity: 'Common', kind: 'Active, one use', desc: 'Drink it to stay awake for one night. In the morning you learn who came to your house, but not why. It does not protect you.' },
+  eye: { name: 'All-Knowing Eye', icon: '👁️', price: 9999, noShop: true, rarity: 'Mythic', kind: 'Passive', desc: 'Every morning it shows you who everyone visited in the night, and where the explorers went. It cannot be bought: it can only be found.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -1131,6 +1132,49 @@ function nightVisitors(k, outcome, vig) {
   for (const [b, picks] of bagPicks) if (picks.includes(k) && roles.get(b) === 'bagman' && !isDeadKey(b) && b !== arrestedTonight && !explore.has(b) && !names.some((n) => key(n) === b)) names.push(userByName(b)?.name || b);
   for (const v of vig) if (key(v.target) === k && !names.some((n) => key(n) === v.actor)) names.push(userByName(v.actor)?.name || v.actor);
   return names;
+}
+// ---------- Relics: the manor's secret ----------
+// Inside the Haunted manor is an old camera system. One camera room hides five symbols; a player who
+// finds them all can, on a later visit, see the dead camera's red room and take the All-Knowing Eye.
+const MANOR_SYMBOLS = 5;
+let manorFound = new Map(); // player key -> Set of symbols found
+let manorDone = new Map(); // player key -> the night they found the last one
+let eyeTaken = new Set(); // player keys who took the Eye from the red room
+let visitLog = []; // [{ night, text }]: who went where, every night of this game
+const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
+const manorOpen = (k) => manorDone.has(k) && manorDone.get(k) < nightNumber;
+const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k) });
+function manorSymbol(name, n) {
+  const k = key(name);
+  if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_SYMBOLS) return;
+  if (!manorFound.has(k)) manorFound.set(k, new Set());
+  manorFound.get(k).add(n);
+  if (manorFound.get(k).size === MANOR_SYMBOLS && !manorDone.has(k)) manorDone.set(k, nightNumber);
+}
+function manorTakeEye(name) {
+  const k = key(name);
+  if (!inManorTonight(k) || !manorOpen(k)) return 'The box will not open.';
+  if (eyeTaken.has(k)) return 'The box is empty.';
+  eyeTaken.add(k);
+  giveItem(k, 'eye');
+  const past = visitLog.map((v) => `Night ${v.night}: ${v.text}`).join(' ');
+  sendAbilityResult(k, { kind: 'eye', text: `👁️ You took the All-Knowing Eye. From now on it shows you every morning who everyone visited.${past ? ' It also remembers: ' + past : ''}`, tone: 'neutral' });
+  return null;
+}
+// What the Eye saw tonight: every visit and every trip. Told to whoever carries it.
+function eyeResults(outcome, vig) {
+  if (gameMode !== 'relics') return [];
+  const lines = [];
+  for (const k of roles.keys()) {
+    const nm = userByName(k)?.name || k;
+    if (explore.has(k)) lines.push(`${nm} went to the ${RELIC_LOCS[explore.get(k)].name}.`);
+    for (const v of nightVisitors(k, outcome, vig)) lines.push(`${v} visited ${nm}.`);
+  }
+  const text = lines.length ? lines.join(' ') + ' Everyone else stayed home.' : 'Nobody left their house.';
+  visitLog.push({ night: nightNumber, text });
+  const out = [];
+  for (const [k, inv] of inventory) if (inv.eye > 0 && !isDeadKey(k)) out.push([k, { kind: 'eye', text: `👁️ The All-Knowing Eye saw last night: ${text}`, tone: 'neutral' }]);
+  return out;
 }
 function coffeeResults(outcome, vig) {
   const out = [];
@@ -1416,6 +1460,10 @@ function relicReset() {
   shopCount = new Map();
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
+  manorFound = new Map();
+  manorDone = new Map();
+  eyeTaken = new Set();
+  visitLog = [];
   prison = new Map();
   clearAutoPhase();
   explore = new Map();
@@ -2927,8 +2975,9 @@ function setPhaseServer(p) {
     }
     coverArmed = new Set();
     if (mafiaOn() && moderatorId && lastHit.reason !== 'off' && lastHit.reason !== 'nokiller') io.to(moderatorId).emit('notice', `🎩 Mafia: ${lastHit.reason === 'killed' ? lastHit.victim + ' will die' : lastHit.reason === 'saved' ? lastHit.target + ' was attacked but saved' : lastHit.reason === 'away' ? lastHit.target + ' was not home' : lastHit.reason === 'dead' ? 'same victim as the wolves (' + lastHit.target + '), so only that one player dies' : 'no kill (' + lastHit.reason + ')'}.`);
-    const coffee = coffeeResults(outcome, vig); // before anyone's night action is forgotten
-    const results = [...abilityResults(outcome, vig), ...coffee, ...bagSettle()];
+    const eyes = eyeResults(outcome, vig); // before anyone's night action is forgotten
+    const coffee = coffeeResults(outcome, vig);
+    const results = [...abilityResults(outcome, vig), ...coffee, ...eyes, ...bagSettle()];
     // Relics: a cross burns up when the Demon tries to possess its carrier, and the Demon is shunned
     // for the rest of this night and all of the next.
     for (const [dk, r] of roles) {
@@ -3680,6 +3729,21 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     const err = pawWish(u.name, String(d?.wish || ''), d?.target ? String(d.target) : null);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  // The manor's secret: a symbol found on the cameras, and the box in the red room.
+  socket.on('relic:symbol', (n) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    manorSymbol(u.name, Number(n));
+    broadcastState();
+  });
+  socket.on('relic:eye', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = manorTakeEye(u.name);
     if (err) return socket.emit('notice', err);
     broadcastState();
   });

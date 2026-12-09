@@ -3142,7 +3142,7 @@ function buildCoverBox(card) {
 }
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee'];
+const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee', 'eye'];
 const useRelicItem = (id) => (id === 'coffee' ? openCoffeeBox() : id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
 // Coffee: a small "are you sure" box, since drinking it uses it up.
@@ -3588,7 +3588,7 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee' };
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee', eye: 'eye' };
       const ic = el('span', 'give-ico');
       if (pics[it.id]) ic.innerHTML = `<img decoding="sync" src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
@@ -4909,7 +4909,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '🏹', possess: '🌫️', rise: '🪨', interrogate: '🔦', arrest: '🚔', arrested: '🚔',  kill: '🗡️', poison: '⚗️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
+const ABILITY_ICON = { eye: '👁️', hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '🏹', possess: '🌫️', rise: '🪨', interrogate: '🔦', arrest: '🚔', arrested: '🚔',  kill: '🗡️', poison: '⚗️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -6011,6 +6011,140 @@ const RELIC_LIGHTS = {
   manor: { dim: 0.3, storm: true, lamps: [[50, 8, 22, '255, 200, 120']] },
   graveyard: { storm: true, lamps: [] },
 };
+// ---------- Relics: the manor's camera system (a secret) ----------
+// Four cameras. Something watches from the dark in the first three. The library hides five symbols;
+// the fourth camera is dead until you have found them all and come back another night.
+const MANOR_CAMS = [
+  { name: 'HALLWAY', img: 'cam-hall', hide: [[52.6, 21.5, 3], [75, 42, 5], [24.5, 49, 5]] },
+  { name: 'CELLAR', img: 'cam-cellar', hide: [[83, 27, 6], [66, 20, 4], [38, 26, 4], [85, 67, 6]] },
+  { name: 'LIBRARY', img: 'cam-library', hide: [[36.8, 46, 5], [73.7, 29, 4], [30, 36, 4]], symbols: [[47.4, 28], [44.7, 9], [6.5, 33], [52.6, 67], [80, 65]] },
+  { name: 'NO SIGNAL', dead: true },
+];
+const MANOR_GLYPHS = [
+  '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5M12 18v5"/>',
+  '<path d="M12 3 21 20H3Z"/><path d="M12 9v11M7 20l5-7 5 7"/>',
+  '<path d="M16 4a8 8 0 1 0 0 16 6 6 0 1 1 0-16Z"/><path d="M3 12h7"/>',
+  '<path d="M4 4 20 20M20 4 4 20"/><circle cx="12" cy="12" r="4"/>',
+  '<path d="M12 2v20M6 6h12M4 16c3-4 13-4 16 0"/><circle cx="12" cy="20" r="1.500"/>',
+];
+function openManorCams(scene) {
+  if (scene.querySelector('.cam-ui')) return;
+  const mine = () => state.me?.relic?.manor || { found: [], open: false, taken: false };
+  const found = new Set(mine().found);
+  let taken = mine().taken;
+  const ui = el('div', 'cam-ui');
+  const pic = el('div', 'cam-pic');
+  const layer = el('div', 'cam-layer');
+  const noise = document.createElement('canvas');
+  noise.className = 'cam-noise';
+  noise.width = 120;
+  noise.height = 80;
+  const label = el('span', 'cam-name');
+  const clock = el('span', 'cam-clock');
+  const hud = el('div', 'cam-hud');
+  hud.append(el('span', 'cam-rec', '● REC'), label, clock);
+  const bar = el('div', 'cam-bar');
+  ui.append(pic, layer, noise, el('div', 'cam-lines'), hud, bar);
+  ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
+  let cur = 0, stalker = null, lurkT = null;
+  // the snow on the screen: a little on every camera, all of it on a dead one
+  const g = noise.getContext('2d');
+  const snow = () => {
+    if (!ui.isConnected) return clearTimeout(lurkT);
+    setTimeout(snow, 80);
+    const d = g.createImageData(120, 80);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const v = Math.random() * 255;
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+      d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    const t = new Date();
+    clock.textContent = [t.getHours(), t.getMinutes(), t.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+  };
+  // The watcher: sometimes there, sometimes not, never in the same place for long.
+  const place = () => {
+    const spots = MANOR_CAMS[cur].hide;
+    const [x, y, size] = spots[Math.floor(Math.random() * spots.length)];
+    stalker = el('i', 'cam-stalker');
+    stalker.style.cssText = `left:${x}%;top:${y}%;width:${size}%`;
+    stalker.innerHTML = '<b></b><b></b>';
+    stalker.style.setProperty('--blink', (3 + Math.random() * 3).toFixed(1) + 's');
+    layer.append(stalker);
+  };
+  const lurk = () => {
+    clearTimeout(lurkT);
+    lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
+    if (!MANOR_CAMS[cur].hide) return;
+    if (stalker) {
+      const gone = stalker;
+      stalker = null;
+      gone.classList.add('gone');
+      setTimeout(() => gone.remove(), 600);
+    } else if (Math.random() < 0.45) place();
+  };
+  const show = (n) => {
+    cur = n;
+    const c = MANOR_CAMS[n];
+    const open = c.dead && mine().open;
+    layer.textContent = '';
+    stalker = null;
+    ui.classList.toggle('static', !!c.dead && !open);
+    ui.classList.toggle('red', open);
+    ui.classList.remove('switch');
+    void ui.offsetWidth;
+    ui.classList.add('switch'); // a burst of snow as the picture changes
+    pic.style.backgroundImage = c.dead ? (open ? 'url(img/relics/cam-red.webp)' : 'none') : `url(img/relics/${c.img}.webp)`;
+    label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
+    [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
+    if (c.hide && Math.random() < 0.4) place();
+    lurkT && clearTimeout(lurkT);
+    lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
+    (c.symbols || []).forEach(([x, y], i) => {
+      if (found.has(i)) return;
+      const sy = el('button', 'cam-sym');
+      sy.type = 'button';
+      sy.setAttribute('aria-label', 'A strange symbol');
+      sy.style.cssText = `left:${x}%;top:${y}%;animation-delay:${(i * 0.7).toFixed(1)}s`;
+      sy.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${MANOR_GLYPHS[i]}</svg>`;
+      sy.onclick = () => {
+        if (found.has(i)) return;
+        found.add(i);
+        socket.emit('relic:symbol', i);
+        sy.classList.add('gone'); // it evaporates
+        setTimeout(() => sy.remove(), 1000);
+        if (found.size === c.symbols.length) {
+          // no count, no message: the screen just shudders
+          ui.classList.add('wake');
+          setTimeout(() => ui.classList.remove('wake'), 1400);
+        }
+      };
+      layer.append(sy);
+    });
+    if (open) {
+      const box = el('button', 'cam-box' + (taken ? ' empty' : ''));
+      box.type = 'button';
+      box.setAttribute('aria-label', 'The box');
+      const note = el('div', 'cam-note', taken ? 'The box is empty.' : '');
+      box.onclick = () => {
+        if (taken) return;
+        taken = true;
+        socket.emit('relic:eye');
+        box.classList.add('empty');
+        const prize = el('div', 'cam-eye');
+        prize.innerHTML = '<img src="img/relics/eye.webp" alt="">';
+        layer.append(prize);
+        note.innerHTML = '<b>The All-Knowing Eye</b>Every morning it shows you who everyone visited in the night.';
+      };
+      layer.append(box, note);
+    }
+  };
+  MANOR_CAMS.forEach((c, n) => bar.append(btn('cam-btn', `CAM ${n + 1}`, () => show(n))));
+  bar.append(btn('cam-btn cam-off', '✕', () => { clearTimeout(lurkT); ui.remove(); }));
+  scene.append(ui);
+  snow();
+  show(0);
+}
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
@@ -6059,6 +6193,19 @@ function exploreScene(x) {
       if (lights.storm) pan.append(el('i', 'ex-bolt'));
     }
     let look = 0.5, turn = 0, lastT = 0, dragX = null, dragged = 0;
+    if (roomLoc === 'manor') {
+      // An old monitor on the floor: the manor's camera system. Nothing says it can be clicked.
+      const cam = el('button', 'ex-cam');
+      cam.type = 'button';
+      cam.setAttribute('aria-label', 'An old monitor');
+      cam.innerHTML = '<i></i>';
+      cam.onclick = () => {
+        if (room.classList.contains('picked') || dragged > 10) return;
+        turn = 0;
+        openManorCams(scene);
+      };
+      pan.append(cam);
+    }
     const arrows = [-1, 1].map((d) => {
       const a = el('button', 'ex-look ' + (d < 0 ? 'left' : 'right'), d < 0 ? '‹' : '›');
       a.type = 'button';
