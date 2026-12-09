@@ -6176,6 +6176,33 @@ const camSound = (() => {
       o.start();
       o.stop(c.currentTime + 1.1);
     },
+    // the fright: a short, harsh shriek
+    scream() {
+      const c = ac();
+      if (!c) return;
+      const out = c.createGain();
+      out.gain.setValueAtTime(0.0001, c.currentTime);
+      out.gain.exponentialRampToValueAtTime(0.4, c.currentTime + 0.03);
+      out.gain.setValueAtTime(0.4, c.currentTime + 0.6);
+      out.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.95);
+      out.connect(c.destination);
+      for (const hz of [415, 466, 622, 880]) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(hz, c.currentTime);
+        o.frequency.linearRampToValueAtTime(hz * 1.35, c.currentTime + 0.9);
+        const g = c.createGain();
+        g.gain.value = 0.25;
+        o.connect(g).connect(out);
+        o.start();
+        o.stop(c.currentTime + 1);
+      }
+      const n = noise(c, 1);
+      const ng = c.createGain();
+      ng.gain.value = 0.5;
+      n.connect(ng).connect(out);
+      n.start();
+    },
     // a globe turns: a soft creak
     creak() {
       const c = ac();
@@ -6539,6 +6566,18 @@ function exploreScene(x) {
         const s0 = scene.getBoundingClientRect();
         room.style.transformOrigin = `${((r.left + r.width / 2 - s0.left) / s0.width) * 100}% ${((r.top + r.height / 2 - s0.top) / s0.height) * 100}%`;
         setTimeout(() => room.classList.add('leave'), 650);
+        // The manor, the first search after its puzzle is done: as you lean in, the watcher is right there.
+        if (roomLoc === 'manor' && state.me?.relic?.manor?.scare) {
+          socket.emit('relic:scared');
+          setTimeout(() => {
+            const scare = el('div', 'ex-scare');
+            scare.innerHTML = '<i><b></b><b></b></i>';
+            scene.append(scare);
+            camSound.scream();
+            setTimeout(() => scare.classList.add('gone'), 850);
+            setTimeout(() => scare.remove(), 1300);
+          }, 900);
+        }
         setTimeout(() => {
           room.remove();
           scene.classList.remove('picking');

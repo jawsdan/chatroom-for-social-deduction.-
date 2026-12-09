@@ -3773,3 +3773,14 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .ex-pan.loc-hut { bottom: -14%; } /* show the shelves along the top of the hut */
 .ex-shelf:focus, .ex-shelf:focus-visible, .ex-vasekey:focus { outline: none; }
 .cam-lampglow.synced { animation: none; } /* the light follows the lamp's sound instead */
+
+/* the manor's fright: the watcher, suddenly right in front of you */
+.ex-scare { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #7a0a0a, #1c0000 75%); animation: exScareBg 0.09s steps(2) infinite; transition: opacity 0.4s; }
+.ex-scare.gone { opacity: 0; }
+.ex-scare i { position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 0.8; background: radial-gradient(ellipse 40% 30% at 50% 30%, #000 75%, transparent 100%), radial-gradient(ellipse 70% 50% at 50% 95%, #000 65%, transparent 100%); animation: exScare 0.85s cubic-bezier(0.1, 0.9, 0.2, 1) both, exScareShake 0.07s steps(2) infinite; }
+.ex-scare b { position: absolute; top: 23%; left: 36%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 0 30px 10px rgba(255, 255, 255, 0.85); }
+.ex-scare b + b { left: 55%; }
+@keyframes exScare { 0% { transform: translate(-50%, -28%) scale(0.25); } 18% { transform: translate(-50%, -28%) scale(1.25); } 100% { transform: translate(-50%, -27%) scale(1.5); } }
+@keyframes exScareShake { 50% { margin: -1.2% 0 0 1.4%; } }
+@keyframes exScareBg { 50% { background-color: #300; filter: brightness(1.6); } }
+@media (prefers-reduced-motion: reduce) { .ex-scare, .ex-scare i { animation: none; } .ex-scare i { transform: translate(-50%, -40%) scale(1.3); } }

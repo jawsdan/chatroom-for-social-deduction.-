@@ -1144,12 +1144,13 @@ let manorVisits = new Map(); // player key -> how many times they have entered t
 let manorDone = new Map(); // player key -> the visit on which they finished the puzzle
 let hutSpilled = new Set(); // player keys whose vase in the Witch hut has tipped over
 let chestKey = new Set(); // player keys who picked up the chest key
+let manorScared = new Set(); // player keys who have had the fright that follows the puzzle
 let eyeTaken = new Set(); // player keys who opened the chest
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
 const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
 const manorOpen = (k) => manorDone.has(k);
 const inHutTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'hut';
-const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k), spilled: hutSpilled.has(k), key: chestKey.has(k) });
+const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k), spilled: hutSpilled.has(k), key: chestKey.has(k), scare: manorDone.has(k) && !manorScared.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
   if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_PARTS) return;
@@ -1479,6 +1480,7 @@ function relicReset() {
   manorVisits = new Map();
   hutSpilled = new Set();
   chestKey = new Set();
+  manorScared = new Set();
   manorDone = new Map();
   eyeTaken = new Set();
   visitLog = [];
@@ -3777,6 +3779,12 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     manorSymbol(u.name, Number(n));
+    broadcastState();
+  });
+  socket.on('relic:scared', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    if (manorDone.has(key(u.name))) manorScared.add(key(u.name));
     broadcastState();
   });
   socket.on('relic:vase', (take) => {
