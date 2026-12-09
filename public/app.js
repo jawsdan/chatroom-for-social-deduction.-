@@ -3532,7 +3532,7 @@ function buildRelicBox(card) {
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
-  card.append(el('p', 'hint', r.free ? '🧪 Test player: no limits. Go anywhere, as many times as you like.' : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
+  card.append(el('p', 'hint', r.free ? '🧪 Test player: no limits. Go anywhere, as many times as you like.' : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place to look inside. You can still turn back until you search something there. Exploring replaces your ability tonight, and you can only search one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
   const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380], ruins: [520, 720, 440, 290] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
@@ -3562,8 +3562,10 @@ function buildRelicBox(card) {
     b.onmouseenter = () => say(L);
     b.onmouseleave = () => say(current);
     b.onclick = () => {
-      socket.emit('relic:explore', L.id);
       closeModal();
+      // a real place: look inside first. Nothing counts until you search something there.
+      if (L.id && !on) exploreScene({ loc: L.id, name: L.name, pending: true });
+      else socket.emit('relic:explore', L.id);
     };
     map.append(b);
   }
@@ -4929,6 +4931,7 @@ socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
   if (e.explore) {
+    if (exploreWaiting) return exploreWaiting(e.explore); // you were already standing in the room
     clueQueue.push({ __result: () => exploreScene(e.explore) });
     return showNextClue();
   }
@@ -6029,7 +6032,7 @@ const RELIC_LIGHTS = {
 // ---------- Relics: the manor's camera system (a secret) ----------
 // Four cameras. Something watches from the dark in the first three. A puzzle is spread over them:
 // the hallway clock, the cellar lamp and both globes in the library. The fourth camera is dead until
-// you have done all of it and come back on another visit.
+// you have done all of it. Its chest is locked: the key is in the Witch hut (see the shelf in exploreScene).
 // hide: where the watcher can be [x, y, size in %, which side of him is hidden behind something]
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
@@ -6245,7 +6248,7 @@ function openManorCams(scene) {
   const show = (n) => {
     cur = n;
     const c = MANOR_CAMS[n];
-    const open = c.dead && mine().open;
+    const open = c.dead && (mine().open || found.size >= 4); // the dead camera wakes as soon as the puzzle is done
     layer.textContent = '';
     stalker = null;
     ui.classList.toggle('static', !!c.dead && !open);
@@ -6289,7 +6292,7 @@ function openManorCams(scene) {
       const note = el('div', 'cam-note', taken ? 'The chest is empty.' : '');
       box.onclick = () => {
         if (taken) return;
-        if (!(state.me?.relic?.keys > 0)) return void (note.textContent = '🔒 The chest is locked. You need a key.');
+        if (!mine().key) return void (note.textContent = '🔒 The chest is locked. You need its key.');
         taken = true;
         socket.emit('relic:eye');
         box.classList.add('empty');
@@ -6308,8 +6311,11 @@ function openManorCams(scene) {
   snow();
   show(0);
 }
+// x.pending: you are only looking in. Nothing has happened yet, and you can still go back to the map;
+// the trip counts (and the loot is decided) the moment you search a spot or touch one of the secrets.
+let exploreWaiting = null;
 function exploreScene(x) {
-  const finds = x.finds.map((f) =>
+  const toFinds = (list) => list.map((f) =>
     f.type === 'coins'
       ? { img: f.n >= 1000 ? 'coins-fortune' : f.n >= 200 ? 'coins-many' : 'coins-few', title: `${f.n} coin${f.n === 1 ? '' : 's'}`, sub: f.n >= 1000 ? 'A fortune!' : f.n >= 200 ? 'A heavy purse!' : 'A few coins.' }
       : f.type === 'key'
@@ -6322,6 +6328,7 @@ function exploreScene(x) {
           ? { img: 'book', title: 'A Book of the Dead', sub: 'Ask a dead player one question. Use it from Items.' }
           : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
   );
+  const finds = x.pending ? [] : toFinds(x.finds);
   for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
   openModal((card) => {
     card.classList.add('explore-card');
@@ -6339,12 +6346,43 @@ function exploreScene(x) {
     const hint = el('div', 'ex-hint', 'Look left and right. Tap a spot to search it');
     // First you look around the room and choose one spot. Behind it waits the chest.
     const room = el('div', 'ex-room');
+    // Still only looking in? Then there is a way back. enter() makes the trip real, once.
+    let entered = !x.pending;
+    const back = x.pending
+      ? btn('ex-back', '← Back to the map', () => {
+          if (exploreWaiting) return;
+          closeModal();
+          openRelicBox();
+        })
+      : null;
+    const enter = (then) => {
+      if (entered) return then();
+      if (exploreWaiting) return;
+      back.remove();
+      const giveUp = setTimeout(() => {
+        if (!exploreWaiting) return;
+        exploreWaiting = null; // the game said no (the night ended, perhaps)
+        if (scene.isConnected) closeModal();
+      }, 3000);
+      exploreWaiting = (ex) => {
+        clearTimeout(giveUp);
+        exploreWaiting = null;
+        if (!scene.isConnected) return exploreScene(ex);
+        entered = true;
+        Object.assign(x, ex, { pending: false });
+        finds.push(...toFinds(ex.finds));
+        for (const f of finds) new Image().src = `img/relics/${f.img}.webp`;
+        then();
+      };
+      socket.emit('relic:explore', x.loc);
+    };
     // The room is twice as wide as the screen. You stand still and turn your head: move the mouse to the
     // left or right edge, drag with a finger, or hold an arrow.
     const pan = el('div', 'ex-pan');
     room.append(pan);
     const roomLoc = RELIC_SPOTS[x.loc] ? x.loc : 'warehouse';
     pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
+    pan.classList.add('loc-' + roomLoc);
     const lights = RELIC_LIGHTS[roomLoc];
     if (lights) {
       if (lights.dim) { const d = el('i', 'ex-dim'); d.style.setProperty('--dim', lights.dim); pan.append(d); }
@@ -6356,6 +6394,49 @@ function exploreScene(x) {
       if (lights.storm) pan.append(el('i', 'ex-bolt'));
     }
     let look = 0.5, turn = 0, lastT = 0, dragX = null, dragged = 0;
+    if (roomLoc === 'hut') {
+      // The shelf on the right shifts a little when you tap it: just a secret. But once the manor's
+      // puzzle is done, the third tap tips the vase over, and the chest's key falls out of it.
+      const m = () => state.me?.relic?.manor || {};
+      let spilled = !!m().spilled, taps = 0;
+      const hutPic = () => (pan.style.backgroundImage = `url(img/relics/room-hut${spilled ? '-vase' : ''}.webp)`);
+      new Image().src = 'img/relics/room-hut-vase.webp';
+      const shelf = el('button', 'ex-shelf');
+      shelf.type = 'button';
+      shelf.setAttribute('aria-label', 'A shelf');
+      const keyBtn = el('button', 'ex-vasekey hidden');
+      keyBtn.type = 'button';
+      keyBtn.setAttribute('aria-label', 'A small key');
+      keyBtn.innerHTML = '<img src="img/relics/key.webp" alt="">';
+      const showKey = () => keyBtn.classList.toggle('hidden', !(spilled && !m().key && !m().taken) || keyBtn.classList.contains('got'));
+      const dress = () => {
+        hutPic();
+        // the loose piece of the picture that jiggles: only while the shelf is still as painted
+        shelf.style.backgroundImage = spilled ? 'none' : 'url(img/relics/room-hut.webp)';
+        showKey();
+      };
+      shelf.onclick = () => {
+        if (room.classList.contains('picked') || dragged > 10) return;
+        shelf.classList.remove('nudge');
+        void shelf.offsetWidth;
+        shelf.classList.add('nudge');
+        if (spilled || !m().open || ++taps < 3) return;
+        spilled = true;
+        enter(() => socket.emit('relic:vase', false));
+        pan.classList.add('jolt');
+        setTimeout(() => pan.classList.remove('jolt'), 500);
+        dress();
+      };
+      keyBtn.onclick = () => {
+        if (room.classList.contains('picked') || dragged > 10) return;
+        enter(() => socket.emit('relic:vase', true));
+        keyBtn.classList.add('got');
+        hint.textContent = 'A small old key. It must open something.';
+        setTimeout(() => keyBtn.remove(), 1200);
+      };
+      pan.append(shelf, keyBtn);
+      dress();
+    }
     if (roomLoc === 'manor') {
       // An old monitor on the floor: the manor's camera system. Nothing says it can be clicked.
       const cam = el('button', 'ex-cam');
@@ -6365,7 +6446,7 @@ function exploreScene(x) {
       cam.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return;
         turn = 0;
-        openManorCams(scene);
+        enter(() => openManorCams(scene));
       };
       pan.append(cam);
     }
@@ -6417,6 +6498,7 @@ function exploreScene(x) {
       sp.append(tag);
       sp.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return; // a drag to look around is not a tap
+        enter(() => {
         room.classList.add('picked');
         sp.classList.add('opened');
         hint.classList.add('hidden');
@@ -6431,6 +6513,7 @@ function exploreScene(x) {
           hint.textContent = `${found}: a chest. Tap it`;
           hint.classList.remove('hidden');
         }, 1250);
+        });
       };
       pan.append(sp);
     });
@@ -6438,6 +6521,7 @@ function exploreScene(x) {
     const flash = el('div', 'ex-flash');
     scene.classList.add('picking');
     scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), room, place, chest, item, text, hint, next, flash);
+    if (back) scene.append(back);
     // Sparks (and a few coins) thrown up out of the chest.
     const burst = (n, coins) => {
       for (let k = 0; k < n; k++) {
@@ -6455,13 +6539,14 @@ function exploreScene(x) {
     };
     card.append(scene);
     let i = -1;
-    const notes = [x.others.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tomorrow night.' : ''].filter(Boolean).join(' ');
+    const notesOf = () => [x.others?.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tomorrow night.' : ''].filter(Boolean).join(' ');
     const end = () => {
       next.textContent = 'Back to the village';
       next.onclick = closeModal;
     };
     const step = () => {
       i++;
+      const notes = notesOf();
       const f = finds[i];
       item.classList.remove('up');
       text.classList.remove('pop');

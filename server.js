@@ -1136,16 +1136,20 @@ function nightVisitors(k, outcome, vig) {
 // ---------- Relics: the manor's secret ----------
 // Inside the Haunted manor is an old camera system, and a puzzle: stop the clock in the hallway, bring
 // down the lamp in the cellar, and spin both globes in the library. A player who has done all four can,
-// on their next visit, see the dead camera's red room. Its chest needs a key, and holds the All-Knowing Eye.
+// see the dead camera's red room. Its chest is locked. The key is in the Witch hut: once the puzzle is
+// done, three taps on the hut's shelf tip a vase over, and the key falls out. The chest holds the All-Knowing Eye.
 const MANOR_PARTS = 4; // 0 clock, 1 lamp, 2 floor globe, 3 small globe
 let manorFound = new Map(); // player key -> Set of parts done
 let manorVisits = new Map(); // player key -> how many times they have entered the manor
 let manorDone = new Map(); // player key -> the visit on which they finished the puzzle
+let hutSpilled = new Set(); // player keys whose vase in the Witch hut has tipped over
+let chestKey = new Set(); // player keys who picked up the chest key
 let eyeTaken = new Set(); // player keys who opened the chest
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
 const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
-const manorOpen = (k) => manorDone.has(k) && (manorVisits.get(k) || 0) > manorDone.get(k); // not at once: on a later visit
-const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k) });
+const manorOpen = (k) => manorDone.has(k);
+const inHutTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'hut';
+const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k), spilled: hutSpilled.has(k), key: chestKey.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
   if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_PARTS) return;
@@ -1157,13 +1161,20 @@ function manorTakeEye(name) {
   const k = key(name);
   if (!inManorTonight(k) || !manorOpen(k)) return 'The chest will not open.';
   if (eyeTaken.has(k)) return 'The chest is empty.';
-  if (!(relicKeys.get(k) > 0)) return 'The chest is locked. You need a key.';
-  relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up in the lock
+  if (!chestKey.has(k)) return 'The chest is locked. You need its key.';
+  chestKey.delete(k); // the key stays in the lock
   eyeTaken.add(k);
   giveItem(k, 'eye');
   const past = visitLog.map((v) => `Night ${v.night}: ${v.text}`).join(' ');
   sendAbilityResult(k, { kind: 'eye', text: `👁️ You took the All-Knowing Eye. From now on it shows you every morning who everyone visited.${past ? ' It also remembers: ' + past : ''}`, tone: 'neutral' });
   return null;
+}
+// The Witch hut's shelf: the vase tips over (only once the manor's puzzle is done), then the key is taken.
+function hutVase(name, take) {
+  const k = key(name);
+  if (!inHutTonight(k) || !manorDone.has(k)) return;
+  if (!take) hutSpilled.add(k);
+  else if (hutSpilled.has(k) && !eyeTaken.has(k)) chestKey.add(k);
 }
 // What the Eye saw tonight: every visit and every trip. Told to whoever carries it.
 function eyeResults(outcome, vig) {
@@ -1466,6 +1477,8 @@ function relicReset() {
   noExplore = new Map();
   manorFound = new Map();
   manorVisits = new Map();
+  hutSpilled = new Set();
+  chestKey = new Set();
   manorDone = new Map();
   eyeTaken = new Set();
   visitLog = [];
@@ -3764,6 +3777,12 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     manorSymbol(u.name, Number(n));
+    broadcastState();
+  });
+  socket.on('relic:vase', (take) => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    hutVase(u.name, !!take);
     broadcastState();
   });
   socket.on('relic:eye', () => {

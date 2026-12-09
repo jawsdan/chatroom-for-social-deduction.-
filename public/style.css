@@ -3754,3 +3754,21 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .test-gifts .btn-ghost { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 0; font-size: 0.85rem; }
 .test-gifts .give-ico img { width: 22px; height: 22px; display: block; }
 @keyframes camSym { 50% { opacity: 0.28; } }
+
+/* the Witch hut's shelf: a loose piece of the picture that shifts when tapped, and the key from the vase */
+.ex-shelf { position: absolute; left: 67%; top: 8%; width: 19%; height: 18%; padding: 0; min-height: 0; border: none; background: none 0 0 / 526.316% 555.556% no-repeat; background-position: 82.716% 9.756%; cursor: default; -webkit-tap-highlight-color: transparent; }
+.ex-shelf.nudge { animation: exShelf 0.45s ease-out; }
+@keyframes exShelf { 0% { transform: none; } 25% { transform: translate(1.6%, 0.5%) rotate(0.9deg); } 55% { transform: translate(-0.8%, 0) rotate(-0.5deg); } 100% { transform: none; } }
+.ex-pan.jolt { animation: exJolt 0.5s linear; }
+@keyframes exJolt { 0%, 100% { margin-left: 0; } 20% { margin-left: -0.5%; } 40% { margin-left: 0.5%; } 60% { margin-left: -0.3%; } 80% { margin-left: 0.2%; } }
+.ex-vasekey { position: absolute; left: 69.6%; top: 14.2%; width: 2.6%; aspect-ratio: 1; padding: 0; min-height: 0; border: none; background: none; cursor: pointer; filter: drop-shadow(0 0 5px rgba(255, 210, 110, 0.9)); animation: exKeyDrop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; -webkit-tap-highlight-color: transparent; }
+.ex-vasekey img { display: block; width: 100%; transform: rotate(35deg); }
+.ex-vasekey.got { animation: exKeyGot 1.1s ease-out forwards; pointer-events: none; }
+.ex-room.picked .ex-shelf, .ex-room.picked .ex-vasekey { pointer-events: none; }
+@keyframes exKeyDrop { from { opacity: 0; transform: translateY(-60%); } }
+@keyframes exKeyGot { 0% { transform: scale(1); opacity: 1; } 40% { transform: translateY(120%) scale(4); opacity: 1; } 100% { transform: translateY(160%) scale(5); opacity: 0; } }
+
+/* still only looking in: the way back to the map */
+.ex-back { position: absolute; left: 10px; top: 10px; z-index: 6; min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 214, 120, 0.55); background: rgba(10, 8, 20, 0.82); color: #ffe2a6; font-weight: 700; font-size: clamp(0.7rem, 1.7vw, 0.9rem); cursor: pointer; }
+.ex-pan.loc-hut { bottom: -14%; } /* show the shelves along the top of the hut */
+.ex-shelf:focus, .ex-shelf:focus-visible, .ex-vasekey:focus { outline: none; }
