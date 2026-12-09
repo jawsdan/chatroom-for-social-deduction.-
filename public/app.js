@@ -6043,7 +6043,7 @@ const MANOR_CAMS = [
 ];
 // The sounds of the cameras, made on the spot (no sound files).
 const camSound = (() => {
-  let ctx = null, loop = null, nodes = [], lampBuf = null, lampLoading = false, onFlick = null;
+  let ctx = null, loop = null, nodes = [], lampBuf = null, lampLoading = false, clockBuf = null, clockLoading = false, onFlick = null;
   const ac = () => {
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -6087,8 +6087,20 @@ const camSound = (() => {
       const c = ac();
       if (!c || !kind) return;
       if (kind === 'tick') {
-        let high = false;
-        loop = setInterval(() => tick(c, (high = !high)), 1000);
+        // an old clock, from a real recording (audio/clock.wav): its tick, then its tock, once a second
+        let tock = false;
+        if (!clockBuf && !clockLoading) {
+          clockLoading = true;
+          fetch('audio/clock.wav?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (clockBuf = buf)).catch(() => (clockLoading = false));
+        }
+        loop = setInterval(() => {
+          tock = !tock;
+          if (!clockBuf) return tick(c, tock); // not loaded (yet): the made-up tick instead
+          const n = c.createBufferSource();
+          n.buffer = clockBuf;
+          n.connect(c.destination);
+          n.start(0, tock ? 0 : 0.995, 0.5);
+        }, 1000);
       } else if (kind === 'buzz') {
         // A failing lamp, cut from a real recording (audio/lamp.wav) into its separate crackles. They
         // are played in a random order: bursts of quick flicker, then calmer stretches.
