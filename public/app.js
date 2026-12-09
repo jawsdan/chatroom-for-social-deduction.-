@@ -6003,6 +6003,14 @@ const RELIC_SPOTS = {
   manor: [[1, 6, 15, 82, 'Behind the door', 'Behind the door'], [42, 24, 16, 43, 'The boarded cabinet', 'In the boarded-up cabinet'], [66, 64, 33, 32, 'Under the rug', 'Under the floorboards']],
   ruins: [[5, 20, 19, 54, 'Behind the planks', 'Behind the planks'], [38, 50, 22, 32, 'In the cracked urn', 'In the cracked urn'], [73, 34, 27, 58, 'Under the rubble', 'Under the rubble']],
 };
+// Lights in the room pictures that flicker. lamps: [x, y in % of the picture, size in % of its width, colour];
+// dim: how dark the whole room gets when the flame sputters; storm: lightning now and then.
+const RELIC_LIGHTS = {
+  hut: { dim: 0.42, lamps: [[36.6, 23, 22, '255, 170, 70'], [43.5, 42, 26, '255, 190, 80'], [47, 13.5, 7, '90, 255, 140']] },
+  warehouse: { dim: 0.45, lamps: [[30, 63, 34, '255, 170, 60'], [14, 55, 30, '255, 160, 60']] },
+  manor: { dim: 0.3, storm: true, lamps: [[50, 8, 22, '255, 200, 120']] },
+  graveyard: { storm: true, lamps: [] },
+};
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
@@ -6040,6 +6048,16 @@ function exploreScene(x) {
     room.append(pan);
     const roomLoc = RELIC_SPOTS[x.loc] ? x.loc : 'warehouse';
     pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
+    const lights = RELIC_LIGHTS[roomLoc];
+    if (lights) {
+      if (lights.dim) { const d = el('i', 'ex-dim'); d.style.setProperty('--dim', lights.dim); pan.append(d); }
+      for (const [lx, ly, size, rgb] of lights.lamps) {
+        const lamp = el('i', 'ex-light');
+        lamp.style.cssText = `left:${lx}%;top:${ly}%;width:${size}%;--rgb:${rgb}`;
+        pan.append(lamp);
+      }
+      if (lights.storm) pan.append(el('i', 'ex-bolt'));
+    }
     let look = 0.5, turn = 0, lastT = 0, dragX = null, dragged = 0;
     const arrows = [-1, 1].map((d) => {
       const a = el('button', 'ex-look ' + (d < 0 ? 'left' : 'right'), d < 0 ? '‹' : '›');
