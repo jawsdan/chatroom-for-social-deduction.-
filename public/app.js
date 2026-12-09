@@ -5993,6 +5993,15 @@ socket.on('trials:event', (e) => {
 // found rises out of it, one thing at a time.
 // The part of the map behind you in each place (above its name label), in the scene's 3:2 shape.
 const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180], hut: [1210, 150, 300, 200], warehouse: [20, 530, 345, 230], manor: [1130, 470, 360, 240], ruins: [540, 740, 400, 260] };
+// The room you stand in: three spots to search, by place. [what it looks like, its name, what the hint says after]
+const RELIC_SPOTS = {
+  forest: [['bush', 'In the bushes', 'Deep in the bushes'], ['dirt', 'Under the leaves', 'Under the leaves'], ['rock', 'Under a rock', 'Under the rock']],
+  graveyard: [['grave', 'Behind a headstone', 'Behind the headstone'], ['door', 'The crypt door', 'Inside the crypt'], ['dirt', 'In fresh earth', 'In the fresh earth']],
+  hut: [['door', 'Behind the door', 'Behind the door'], ['barrel', 'In the barrel', 'At the bottom of the barrel'], ['floor', 'Under the floor', 'Under the floorboards']],
+  warehouse: [['planks', 'Behind the planks', 'Behind the planks'], ['barrel', 'In a barrel', 'At the bottom of the barrel'], ['crate', 'In a crate', 'Inside the crate']],
+  manor: [['door', 'Behind the door', 'Behind the door'], ['planks', 'A boarded-up nook', 'In the boarded-up nook'], ['floor', 'Under the floor', 'Under the floorboards']],
+  ruins: [['planks', 'Behind the planks', 'Behind the planks'], ['dirt', 'In the dust', 'In the dust'], ['rock', 'Under the rubble', 'Under the rubble']],
+};
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
     f.type === 'coins'
@@ -6021,10 +6030,82 @@ function exploreScene(x) {
     chest.innerHTML = '<span class="ex-shadow"></span><span class="ex-rays"></span><span class="ex-glow"></span><span class="ex-inside"></span><span class="ex-lid"><i></i></span><span class="ex-box"><i></i></span>';
     const item = el('div', 'ex-item');
     const text = el('div', 'ex-text');
-    const hint = el('div', 'ex-hint', 'Tap the chest to search it');
+    const hint = el('div', 'ex-hint', 'Look left and right. Tap a spot to search it');
+    // First you look around the room and choose one spot. Behind it waits the chest.
+    const room = el('div', 'ex-room');
+    // The room is twice as wide as the screen. You stand still and turn your head: move the mouse to the
+    // left or right edge, drag with a finger, or hold an arrow.
+    const pan = el('div', 'ex-pan');
+    room.append(pan);
+    pan.append(el('div', 'ex-ground' + (['hut', 'warehouse', 'manor'].includes(x.loc) ? ' indoors' : '')));
+    let look = 0.5, turn = 0, lastT = 0, dragX = null, dragged = 0;
+    const arrows = [-1, 1].map((d) => {
+      const a = el('button', 'ex-look ' + (d < 0 ? 'left' : 'right'), d < 0 ? '‹' : '›');
+      a.type = 'button';
+      a.setAttribute('aria-label', d < 0 ? 'Look left' : 'Look right');
+      a.onpointerdown = (e) => { e.stopPropagation(); turn = d * 1.2; };
+      a.onpointerup = a.onpointercancel = () => (turn = 0);
+      a.onpointerleave = (e) => e.pointerType !== 'mouse' && (turn = 0);
+      a.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (look = Math.max(0, Math.min(1, look + d * 0.5)));
+      room.append(a);
+      return a;
+    });
+    const looking = (t) => {
+      if (!room.isConnected) return;
+      requestAnimationFrame(looking);
+      const dt = Math.min(0.05, (t - (lastT || t)) / 1000);
+      lastT = t;
+      if (!room.classList.contains('picked')) look = Math.max(0, Math.min(1, look + turn * dt));
+      scene.style.setProperty('--pan', look.toFixed(4));
+      arrows[0].classList.toggle('end', look <= 0.01);
+      arrows[1].classList.toggle('end', look >= 0.99);
+    };
+    requestAnimationFrame(looking);
+    room.onpointermove = (e) => {
+      const r = scene.getBoundingClientRect();
+      if (dragX !== null) {
+        look = Math.max(0, Math.min(1, look - (e.clientX - dragX) / r.width));
+        dragged += Math.abs(e.clientX - dragX);
+        dragX = e.clientX;
+      } else if (e.pointerType === 'mouse') {
+        const f = (e.clientX - r.left) / r.width;
+        turn = f < 0.28 ? -(0.28 - f) / 0.28 : f > 0.72 ? (f - 0.72) / 0.28 : 0;
+      }
+    };
+    room.onpointerdown = (e) => {
+      if (e.pointerType !== 'mouse') { dragX = e.clientX; dragged = 0; }
+    };
+    room.onpointerup = room.onpointercancel = () => (dragX = null);
+    room.onpointerleave = (e) => { if (e.pointerType === 'mouse') turn = 0; dragX = null; };
+    (RELIC_SPOTS[x.loc] || RELIC_SPOTS.warehouse).forEach(([type, label, found], n) => {
+      const sp = el('button', `ex-spot sp-${type} slot-${'abc'[n]}`);
+      sp.type = 'button';
+      sp.setAttribute('aria-label', label);
+      sp.innerHTML = '<span class="sp-art"><span class="sp-hole"></span><span class="sp-cover"><i></i></span></span>';
+      sp.append(el('span', 'sp-label', label));
+      sp.onclick = () => {
+        if (room.classList.contains('picked') || dragged > 10) return; // a drag to look around is not a tap
+        room.classList.add('picked');
+        sp.classList.add('opened');
+        hint.classList.add('hidden');
+        // lean in towards the spot, then the chest is in front of you
+        const r = sp.getBoundingClientRect();
+        const s0 = scene.getBoundingClientRect();
+        room.style.transformOrigin = `${((r.left + r.width / 2 - s0.left) / s0.width) * 100}% ${((r.top + r.height / 2 - s0.top) / s0.height) * 100}%`;
+        setTimeout(() => room.classList.add('leave'), 850);
+        setTimeout(() => {
+          room.remove();
+          scene.classList.remove('picking');
+          hint.textContent = `${found}: a chest. Tap it`;
+          hint.classList.remove('hidden');
+        }, 1450);
+      };
+      pan.append(sp);
+    });
     const next = btn('btn-primary ex-next hidden', 'Next', () => step());
     const flash = el('div', 'ex-flash');
-    scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), place, chest, item, text, hint, next, flash);
+    scene.classList.add('picking');
+    scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), room, place, chest, item, text, hint, next, flash);
     // Sparks (and a few coins) thrown up out of the chest.
     const burst = (n, coins) => {
       for (let k = 0; k < n; k++) {
