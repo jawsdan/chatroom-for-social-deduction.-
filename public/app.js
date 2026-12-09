@@ -6246,6 +6246,16 @@ function openManorCams(scene) {
     clearTimeout(lurkT);
     camSound.stop();
     ui.remove();
+    // You unlocked the secret camera, and now you look up from the monitor: the watcher is right there. Once.
+    if (found.size >= 4 && mine().scare) {
+      socket.emit('relic:scared');
+      const scare = el('div', 'ex-scare');
+      scare.innerHTML = '<i><b></b><b></b></i>';
+      scene.append(scare);
+      camSound.scream();
+      setTimeout(() => scare.classList.add('gone'), 850);
+      setTimeout(() => scare.remove(), 1300);
+    }
   };
   // the snow on the screen: a little on every camera, all of it on a dead one
   const g = noise.getContext('2d');
@@ -6566,18 +6576,6 @@ function exploreScene(x) {
         const s0 = scene.getBoundingClientRect();
         room.style.transformOrigin = `${((r.left + r.width / 2 - s0.left) / s0.width) * 100}% ${((r.top + r.height / 2 - s0.top) / s0.height) * 100}%`;
         setTimeout(() => room.classList.add('leave'), 650);
-        // The manor, the first search after its puzzle is done: as you lean in, the watcher is right there.
-        if (roomLoc === 'manor' && state.me?.relic?.manor?.scare) {
-          socket.emit('relic:scared');
-          setTimeout(() => {
-            const scare = el('div', 'ex-scare');
-            scare.innerHTML = '<i><b></b><b></b></i>';
-            scene.append(scare);
-            camSound.scream();
-            setTimeout(() => scare.classList.add('gone'), 850);
-            setTimeout(() => scare.remove(), 1300);
-          }, 900);
-        }
         setTimeout(() => {
           room.remove();
           scene.classList.remove('picking');
