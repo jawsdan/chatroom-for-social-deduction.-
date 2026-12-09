@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)) } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID, catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -1142,7 +1142,7 @@ let manorDone = new Map(); // player key -> the night they found the last one
 let eyeTaken = new Set(); // player keys who took the Eye from the red room
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
 const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
-const manorOpen = (k) => manorDone.has(k) && manorDone.get(k) < nightNumber;
+const manorOpen = (k) => manorDone.has(k) && (manorDone.get(k) < nightNumber || k === key(users.get(TEST_ID)?.name || '')); // the test seat need not wait a night
 const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
@@ -1498,23 +1498,30 @@ function wolfPlanView(k) {
   const pack = livingWolves();
   return { my: wolfPlan.votes.get(k) || null, kill: pack.filter((w) => wolfPlan.votes.get(w) === 'kill').length, explore: pack.filter((w) => wolfPlan.votes.get(w) === 'explore').length, total: pack.length, result: wolfPlan.result };
 }
-function relicExplore(name, loc) {
+function relicExplore(name, loc, free = false) {
+  // free: the moderator's test seat. No limits: any place, as often as they like.
   const k = key(name);
   if (gameMode !== 'relics' || gameState !== 'running') return 'There is nothing to explore right now.';
   if (phase !== 'night') return 'You can only explore at night.';
   if (isDeadKey(k)) return 'The dead stay where they are.';
-  if (explore.has(k)) return 'You have already been out tonight.';
+  if (explore.has(k) && !free) return 'You have already been out tonight.';
   if (!loc || loc === 'village') return null;
   const L = RELIC_LOCS[loc];
   if (!L) return 'Unknown place.';
+  if (free) return relicSearch(name, loc, true);
   if (tiredTonight.has(k)) return 'You are exhausted from last night and must stay in the village tonight.';
   if (L.needsKey && !(relicKeys.get(k) > 0)) return `The ${L.name} is locked. You need a key to get in.`;
   if (arrestedTonight === k) return 'You were arrested today and cannot leave the village tonight.';
   if (groundedWhy(k)) return groundedWhy(k);
   if (isWolfRole(roles.get(k)) && wolfPlan.result !== 'explore') return wolfPlan.result ? 'The pack voted to stay and kill tonight.' : 'The pack has to vote first: kill or explore.';
+  return relicSearch(name, loc, false);
+}
+function relicSearch(name, loc, free) {
+  const k = key(name);
+  const L = RELIC_LOCS[loc];
   // Exploring replaces your ability for the night. You go there, and search, right away.
-  if (nightActions.has(k)) setNightAction(name, null);
-  if (L.needsKey) relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up getting in
+  if (nightActions.has(k) && !free) setNightAction(name, null);
+  if (L.needsKey && !free) relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up getting in
   const me = userByName(k)?.name || name;
   const there = [...explore].filter(([o, l]) => o !== k && l === loc && !isDeadKey(o)).map(([o]) => o);
   const others = there.map((o) => userByName(o)?.name || o);
@@ -1554,11 +1561,11 @@ function relicExplore(name, loc) {
     finds.push({ type: 'paw' });
   }
   if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
-  if (L.tiring) {
+  if (L.tiring && !free) {
     tired.add(k);
     text += ' You are exhausted and cannot explore tomorrow night.';
   }
-  sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral', explore: { loc, name: L.name, finds, others, tired: !!L.tiring } });
+  sendAbilityResult(k, { kind: 'explore', text, tone: 'neutral', explore: { loc, name: L.name, finds, others, tired: !!L.tiring && !free } });
   // Those who were already there see the newcomer arrive.
   for (const o of there) {
     addAbilityResult(o, { kind: 'explore', text: `While you were at the ${L.name}, you saw ${me} arrive.`, tone: 'neutral' });
@@ -3660,7 +3667,7 @@ io.on('connection', (socket) => {
   socket.on('relic:explore', (loc) => {
     const u = me();
     if (!u || isMod(socket)) return;
-    const err = relicExplore(u.name, loc ? String(loc) : null);
+    const err = relicExplore(u.name, loc ? String(loc) : null, u.id === TEST_ID);
     if (err) return socket.emit('notice', err);
     broadcastState();
   });
@@ -3730,6 +3737,19 @@ io.on('connection', (socket) => {
     if (!u || isMod(socket)) return;
     const err = pawWish(u.name, String(d?.wish || ''), d?.target ? String(d.target) : null);
     if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  // The test seat can hand itself any item, or coins.
+  socket.on('test:give', (item) => {
+    const u = me();
+    if (!u || u.id !== TEST_ID || gameMode !== 'relics' || gameState !== 'running') return;
+    const k = key(u.name);
+    const id = String(item || '');
+    if (id === 'coins') coins.set(k, (coins.get(k) || 0) + 500);
+    else if (RELIC_ITEMS[id]) giveItem(k, id);
+    else return;
+    socket.emit('notice', id === 'coins' ? '🪙 You gave yourself 500 coins.' : `🎁 You gave yourself: ${RELIC_ITEMS[id].name}.`);
     broadcastState();
   });
 

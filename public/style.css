@@ -3750,3 +3750,8 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .ex-room.picked .ex-spot:not(.opened) { opacity: 0; pointer-events: none; }
 @media (max-width: 760px) { .ex-look { width: 36px; height: 58px; margin-top: -29px; } }
 .ex-hint { z-index: 5; pointer-events: none; }
+
+/* test player: give yourself items */
+.test-gifts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.test-gifts .btn-ghost { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 0; font-size: 0.85rem; }
+.test-gifts .give-ico img { width: 22px; height: 22px; display: block; }

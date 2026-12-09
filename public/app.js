@@ -2017,6 +2017,21 @@ function openTestBox() {
       ph.append(btn('btn-ghost', '☀️ Make it day', () => (socket.emit('mod:playAs', { phase: 'day' }), closeModal())), btn('btn-ghost', '🌙 Make it night', () => (socket.emit('mod:playAs', { phase: 'night' }), closeModal())));
       card.append(ph);
     }
+    if (testing && state.me.relic?.catalog) {
+      // Relics: hand yourself anything, to try it out.
+      card.append(el('p', 'hint', 'Give yourself an item:'));
+      const gifts = el('div', 'test-gifts');
+      for (const it of [{ id: 'coins', icon: '🪙', name: '500 coins' }, ...state.me.relic.catalog]) {
+        const g = btn('btn-ghost', '', () => socket.emit('test:give', it.id));
+        const ic = el('span', 'give-ico');
+        const picName = it.id === 'coins' ? 'coins-few' : it.id === 'key' ? 'key' : RELIC_PICS.includes(it.id) ? it.id : null;
+        if (picName) ic.innerHTML = `<img decoding="sync" src="img/relics/${picName}.webp" alt="">`;
+        else ic.textContent = it.icon;
+        g.append(ic, document.createTextNode(' ' + it.name));
+        gifts.append(g);
+      }
+      card.append(gifts);
+    }
     const row = el('div', 'actions');
     if (testing) row.append(btn('btn-primary', '🛡️ Back to moderator', () => (socket.emit('mod:playAs', { back: true }), closeModal())));
     else if (seat) row.append(btn('btn-primary', `▶ Play as ${seat.name}`, () => (socket.emit('mod:playAs', {}), closeModal())));
@@ -3517,7 +3532,7 @@ function buildRelicBox(card) {
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
-  card.append(el('p', 'hint', r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
+  card.append(el('p', 'hint', r.free ? '🧪 Test player: no limits. Go anywhere, as many times as you like.' : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place and you go there right away. Exploring replaces your ability tonight, and you can only go to one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
   const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380], ruins: [520, 720, 440, 290] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
@@ -3532,8 +3547,8 @@ function buildRelicBox(card) {
   for (const L of opts) {
     const [x, y, w, h] = SPOTS[L.id];
     const on = current === L;
-    const locked = L.needsKey && !r.keys;
-    const off = (!!L.id && (r.exhausted || !!r.grounded)) || locked || (!!r.explore && !on);
+    const locked = L.needsKey && !r.keys && !r.free;
+    const off = !r.free && ((!!L.id && (r.exhausted || !!r.grounded)) || locked || (!!r.explore && !on));
     const b = el('button', 'relic-spot' + (on ? ' on' : '') + (off ? ' off' : ''));
     b.type = 'button';
     b.disabled = off;
