@@ -3725,13 +3725,11 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .cam-stalker b + b { left: 55%; }
 @keyframes camLurk { from { opacity: 0; } }
 @keyframes camBlink { 0%, 91%, 97%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.05); } }
-/* the five symbols in the library */
-.cam-sym { position: absolute; width: 4.2%; min-width: 24px; aspect-ratio: 1; padding: 0; min-height: 0; transform: translate(-50%, -50%); border: none; background: none; color: #c9f3ff; opacity: 0.5; cursor: pointer; filter: drop-shadow(0 0 3px rgba(140, 220, 255, 0.9)); animation: camSym 3.6s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
-.cam-sym svg { display: block; width: 100%; height: 100%; }
-.cam-sym:hover { opacity: 0.95; }
-.cam-sym.gone { animation: camVapor 1s ease-out forwards; pointer-events: none; }
-@keyframes camSym { 50% { opacity: 0.28; } }
-@keyframes camVapor { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: drop-shadow(0 0 6px #fff) blur(0); } 100% { opacity: 0; transform: translate(-50%, -260%) scale(2.2, 3); filter: drop-shadow(0 0 10px #fff) blur(7px); } }
+/* the puzzle: unmarked things to click, and the cellar lamp's sputtering light */
+.cam-hot { position: absolute; padding: 0; min-height: 0; border: none; background: none; cursor: default; -webkit-tap-highlight-color: transparent; }
+.cam-lampglow { position: absolute; left: 50%; top: 17%; width: 26%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 200, 90, 0.5), rgba(255, 180, 70, 0.15) 40%, transparent 70%); mix-blend-mode: screen; animation: camLamp 1.7s steps(1) infinite; }
+@keyframes camLamp { 0%, 22%, 30%, 55%, 61%, 66%, 100% { opacity: 1; } 20%, 26%, 58% { opacity: 0.15; } 53%, 63% { opacity: 0.5; } }
+.cam-stalker.cut-l { clip-path: inset(0 0 0 30%); } .cam-stalker.cut-r { clip-path: inset(0 30% 0 0); } .cam-stalker.cut-b { clip-path: inset(0 0 58% 0); }
 /* the red room's box, and what is inside it */
 .cam-box { position: absolute; left: 40%; top: 38%; width: 21%; height: 22%; padding: 0; min-height: 0; border: none; background: none; border-radius: 30%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cam-box::before { content: ''; position: absolute; inset: 0; border-radius: 40%; background: radial-gradient(ellipse, rgba(255, 210, 120, 0.45), transparent 70%); mix-blend-mode: screen; animation: camSym 2.2s ease-in-out infinite; }
@@ -3755,3 +3753,4 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .test-gifts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
 .test-gifts .btn-ghost { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 0; font-size: 0.85rem; }
 .test-gifts .give-ico img { width: 22px; height: 22px; display: block; }
+@keyframes camSym { 50% { opacity: 0.28; } }

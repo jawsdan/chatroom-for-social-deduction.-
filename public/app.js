@@ -6027,21 +6027,147 @@ const RELIC_LIGHTS = {
   graveyard: { storm: true, lamps: [] },
 };
 // ---------- Relics: the manor's camera system (a secret) ----------
-// Four cameras. Something watches from the dark in the first three. The library hides five symbols;
-// the fourth camera is dead until you have found them all and come back another night.
+// Four cameras. Something watches from the dark in the first three. A puzzle is spread over them:
+// the hallway clock, the cellar lamp and both globes in the library. The fourth camera is dead until
+// you have done all of it and come back on another visit.
+// hide: where the watcher can be [x, y, size in %, which side of him is hidden behind something]
+// hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
-  { name: 'HALLWAY', img: 'cam-hall', hide: [[52.6, 21.5, 3], [75, 42, 5], [24.5, 49, 5]] },
-  { name: 'CELLAR', img: 'cam-cellar', hide: [[83, 27, 6], [66, 20, 4], [38, 26, 4], [85, 67, 6]] },
-  { name: 'LIBRARY', img: 'cam-library', hide: [[36.8, 46, 5], [73.7, 29, 4], [30, 36, 4]], symbols: [[47.4, 28], [44.7, 9], [6.5, 33], [52.6, 67], [80, 65]] },
+  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', hot: [[0, 23, 23, 10, 55]], hide: [[34.2, 40, 4, 'l'], [73.2, 36, 4, 'r'], [52.6, 21, 2.4, 'r'], [9, 36.5, 5, 'b'], [69.6, 29, 2.4, 'r']] },
+  { name: 'CELLAR', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [[85, 30, 5, ''], [66.5, 13.5, 3.4, 'b'], [38.6, 29, 3, 'l'], [89, 60, 4.5, 'b']] },
+  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], hide: [[38.5, 43.5, 4, 'b'], [93, 25, 4, ''], [25.6, 30, 3.4, 'l'], [82.5, 31, 3.4, ''], [97, 55, 4, 'b']] },
   { name: 'NO SIGNAL', dead: true },
 ];
-const MANOR_GLYPHS = [
-  '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5M12 18v5"/>',
-  '<path d="M12 3 21 20H3Z"/><path d="M12 9v11M7 20l5-7 5 7"/>',
-  '<path d="M16 4a8 8 0 1 0 0 16 6 6 0 1 1 0-16Z"/><path d="M3 12h7"/>',
-  '<path d="M4 4 20 20M20 4 4 20"/><circle cx="12" cy="12" r="4"/>',
-  '<path d="M12 2v20M6 6h12M4 16c3-4 13-4 16 0"/><circle cx="12" cy="20" r="1.500"/>',
-];
+// The sounds of the cameras, made on the spot (no sound files).
+const camSound = (() => {
+  let ctx = null, loop = null, nodes = [];
+  const ac = () => {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume?.();
+    } catch {}
+    return ctx;
+  };
+  const noise = (c, secs) => {
+    const buf = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * secs)), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = c.createBufferSource();
+    n.buffer = buf;
+    return n;
+  };
+  const stop = () => {
+    clearInterval(loop);
+    loop = null;
+    for (const n of nodes) try { n.stop(); } catch {}
+    nodes = [];
+  };
+  const tick = (c, high) => {
+    const n = noise(c, 0.03);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = high ? 2600 : 1900;
+    f.Q.value = 6;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.5, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.03);
+    n.connect(f).connect(g).connect(c.destination);
+    n.start();
+  };
+  return {
+    stop,
+    // the room's own sound, for as long as you watch it
+    room(kind) {
+      stop();
+      const c = ac();
+      if (!c || !kind) return;
+      if (kind === 'tick') {
+        let high = false;
+        loop = setInterval(() => tick(c, (high = !high)), 1000);
+      } else if (kind === 'buzz') {
+        // a failing lamp: a mains hum that cuts in and out, with crackles
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = 100;
+        const f = c.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = 900;
+        f.Q.value = 0.8;
+        const g = c.createGain();
+        g.gain.value = 0.02;
+        o.connect(f).connect(g).connect(c.destination);
+        o.start();
+        nodes.push(o);
+        loop = setInterval(() => {
+          g.gain.setTargetAtTime(Math.random() < 0.3 ? 0.002 : 0.015 + Math.random() * 0.03, c.currentTime, 0.01);
+          if (Math.random() < 0.18) {
+            const n = noise(c, 0.04);
+            const ng = c.createGain();
+            ng.gain.value = 0.12;
+            n.connect(ng).connect(c.destination);
+            n.start();
+          }
+        }, 90);
+      }
+    },
+    // the clock strikes midnight: twelve bells
+    midnight() {
+      stop();
+      const c = ac();
+      if (!c) return;
+      for (let i = 0; i < 12; i++) {
+        const t = c.currentTime + 0.1 + i * 0.55;
+        for (const [hz, vol] of [[196, 0.22], [392, 0.12], [587, 0.07], [784, 0.04]]) {
+          const o = c.createOscillator();
+          o.frequency.value = hz;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+          o.connect(g).connect(c.destination);
+          o.start(t);
+          o.stop(t + 1.7);
+          nodes.push(o);
+        }
+      }
+    },
+    // the camera bugs out, and something heavy hits the floor
+    glitch() {
+      const c = ac();
+      if (!c) return;
+      const n = noise(c, 0.9);
+      const g = c.createGain();
+      for (let i = 0; i < 9; i++) g.gain.setValueAtTime(Math.random() < 0.3 ? 0.02 : 0.16, c.currentTime + i * 0.1);
+      n.connect(g).connect(c.destination);
+      n.start();
+      const o = c.createOscillator();
+      o.frequency.setValueAtTime(90, c.currentTime + 0.45);
+      o.frequency.exponentialRampToValueAtTime(35, c.currentTime + 0.9);
+      const og = c.createGain();
+      og.gain.setValueAtTime(0.0001, c.currentTime);
+      og.gain.setValueAtTime(0.5, c.currentTime + 0.45);
+      og.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1);
+      o.connect(og).connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + 1.1);
+    },
+    // a globe turns: a soft creak
+    creak() {
+      const c = ac();
+      if (!c) return;
+      const o = c.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(420, c.currentTime);
+      o.frequency.linearRampToValueAtTime(260, c.currentTime + 0.5);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.05, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.55);
+      o.connect(g).connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + 0.6);
+    },
+  };
+})();
 function openManorCams(scene) {
   if (scene.querySelector('.cam-ui')) return;
   const mine = () => state.me?.relic?.manor || { found: [], open: false, taken: false };
@@ -6061,11 +6187,18 @@ function openManorCams(scene) {
   const bar = el('div', 'cam-bar');
   ui.append(pic, layer, noise, el('div', 'cam-lines'), hud, bar);
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
+  for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
   let cur = 0, stalker = null, lurkT = null;
+  const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp)` : 'none');
+  const leave = () => {
+    clearTimeout(lurkT);
+    camSound.stop();
+    ui.remove();
+  };
   // the snow on the screen: a little on every camera, all of it on a dead one
   const g = noise.getContext('2d');
   const snow = () => {
-    if (!ui.isConnected) return clearTimeout(lurkT);
+    if (!ui.isConnected) return void (clearTimeout(lurkT), camSound.stop());
     setTimeout(snow, 80);
     const d = g.createImageData(120, 80);
     for (let i = 0; i < d.data.length; i += 4) {
@@ -6077,11 +6210,12 @@ function openManorCams(scene) {
     const t = new Date();
     clock.textContent = [t.getHours(), t.getMinutes(), t.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   };
-  // The watcher: sometimes there, sometimes not, never in the same place for long.
+  // The watcher: sometimes there, sometimes not, never in the same place for long. He hides behind
+  // things, so part of him is cut off by what he stands behind.
   const place = () => {
     const spots = MANOR_CAMS[cur].hide;
-    const [x, y, size] = spots[Math.floor(Math.random() * spots.length)];
-    stalker = el('i', 'cam-stalker');
+    const [x, y, size, cut] = spots[Math.floor(Math.random() * spots.length)];
+    stalker = el('i', 'cam-stalker' + (cut ? ' cut-' + cut : ''));
     stalker.style.cssText = `left:${x}%;top:${y}%;width:${size}%`;
     stalker.innerHTML = '<b></b><b></b>';
     stalker.style.setProperty('--blink', (3 + Math.random() * 3).toFixed(1) + 's');
@@ -6098,6 +6232,16 @@ function openManorCams(scene) {
       setTimeout(() => gone.remove(), 600);
     } else if (Math.random() < 0.45) place();
   };
+  // the picture breaks up for a second, and is different afterwards
+  const bugOut = (then) => {
+    camSound.glitch();
+    ui.classList.remove('wake');
+    void ui.offsetWidth;
+    ui.classList.add('wake');
+    setTimeout(then, 450);
+    setTimeout(() => ui.classList.remove('wake'), 1400);
+  };
+  const roomSound = (c) => camSound.room(c.sound === 'tick' && found.has(0) ? null : c.sound === 'buzz' && found.has(1) ? null : c.sound);
   const show = (n) => {
     cur = n;
     const c = MANOR_CAMS[n];
@@ -6109,43 +6253,47 @@ function openManorCams(scene) {
     ui.classList.remove('switch');
     void ui.offsetWidth;
     ui.classList.add('switch'); // a burst of snow as the picture changes
-    pic.style.backgroundImage = c.dead ? (open ? 'url(img/relics/cam-red.webp)' : 'none') : `url(img/relics/${c.img}.webp)`;
+    setPic(c.dead ? (open ? (taken ? 'cam-red-open' : 'cam-red') : null) : c.img(found));
     label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
     [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
+    roomSound(c);
     if (c.hide && Math.random() < 0.4) place();
-    lurkT && clearTimeout(lurkT);
+    clearTimeout(lurkT);
     lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
-    (c.symbols || []).forEach(([x, y], i) => {
-      if (found.has(i)) return;
-      const sy = el('button', 'cam-sym');
-      sy.type = 'button';
-      sy.setAttribute('aria-label', 'A strange symbol');
-      sy.style.cssText = `left:${x}%;top:${y}%;animation-delay:${(i * 0.7).toFixed(1)}s`;
-      sy.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${MANOR_GLYPHS[i]}</svg>`;
-      sy.onclick = () => {
-        if (found.has(i)) return;
-        found.add(i);
-        socket.emit('relic:symbol', i);
-        sy.classList.add('gone'); // it evaporates
-        setTimeout(() => sy.remove(), 1000);
-        if (found.size === c.symbols.length) {
-          // no count, no message: the screen just shudders
-          ui.classList.add('wake');
-          setTimeout(() => ui.classList.remove('wake'), 1400);
-        }
+    if (n === 1 && !found.has(1)) layer.append(el('i', 'cam-lampglow'));
+    // the puzzle: nothing marks these, you have to try them
+    for (const [part, x, y, w, h] of c.hot || []) {
+      if (found.has(part)) continue;
+      const hot = el('button', 'cam-hot');
+      hot.type = 'button';
+      hot.setAttribute('aria-label', 'Something in the room');
+      hot.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+      hot.onclick = () => {
+        if (found.has(part)) return;
+        found.add(part);
+        socket.emit('relic:symbol', part);
+        hot.remove();
+        if (part === 0) camSound.midnight(); // twelve strokes, then the clock is silent for good
+        else if (part === 1) {
+          camSound.stop();
+          bugOut(() => { layer.querySelector('.cam-lampglow')?.remove(); setPic(c.img(found)); });
+        } else if (found.has(2) && found.has(3)) bugOut(() => setPic(c.img(found)));
+        else camSound.creak();
       };
-      layer.append(sy);
-    });
+      layer.append(hot);
+    }
     if (open) {
       const box = el('button', 'cam-box' + (taken ? ' empty' : ''));
       box.type = 'button';
-      box.setAttribute('aria-label', 'The box');
-      const note = el('div', 'cam-note', taken ? 'The box is empty.' : '');
+      box.setAttribute('aria-label', 'The chest');
+      const note = el('div', 'cam-note', taken ? 'The chest is empty.' : '');
       box.onclick = () => {
         if (taken) return;
+        if (!(state.me?.relic?.keys > 0)) return void (note.textContent = '🔒 The chest is locked. You need a key.');
         taken = true;
         socket.emit('relic:eye');
         box.classList.add('empty');
+        setPic('cam-red-open');
         const prize = el('div', 'cam-eye');
         prize.innerHTML = '<img src="img/relics/eye.webp" alt="">';
         layer.append(prize);
@@ -6155,7 +6303,7 @@ function openManorCams(scene) {
     }
   };
   MANOR_CAMS.forEach((c, n) => bar.append(btn('cam-btn', `CAM ${n + 1}`, () => show(n))));
-  bar.append(btn('cam-btn cam-off', '✕', () => { clearTimeout(lurkT); ui.remove(); }));
+  bar.append(btn('cam-btn cam-off', '✕', leave));
   scene.append(ui);
   snow();
   show(0);

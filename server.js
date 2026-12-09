@@ -1134,27 +1134,31 @@ function nightVisitors(k, outcome, vig) {
   return names;
 }
 // ---------- Relics: the manor's secret ----------
-// Inside the Haunted manor is an old camera system. One camera room hides five symbols; a player who
-// finds them all can, on a later visit, see the dead camera's red room and take the All-Knowing Eye.
-const MANOR_SYMBOLS = 5;
-let manorFound = new Map(); // player key -> Set of symbols found
-let manorDone = new Map(); // player key -> the night they found the last one
-let eyeTaken = new Set(); // player keys who took the Eye from the red room
+// Inside the Haunted manor is an old camera system, and a puzzle: stop the clock in the hallway, bring
+// down the lamp in the cellar, and spin both globes in the library. A player who has done all four can,
+// on their next visit, see the dead camera's red room. Its chest needs a key, and holds the All-Knowing Eye.
+const MANOR_PARTS = 4; // 0 clock, 1 lamp, 2 floor globe, 3 small globe
+let manorFound = new Map(); // player key -> Set of parts done
+let manorVisits = new Map(); // player key -> how many times they have entered the manor
+let manorDone = new Map(); // player key -> the visit on which they finished the puzzle
+let eyeTaken = new Set(); // player keys who opened the chest
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
 const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
-const manorOpen = (k) => manorDone.has(k) && (manorDone.get(k) < nightNumber || k === key(users.get(TEST_ID)?.name || '')); // the test seat need not wait a night
+const manorOpen = (k) => manorDone.has(k) && (manorVisits.get(k) || 0) > manorDone.get(k); // not at once: on a later visit
 const manorView = (k) => ({ found: [...(manorFound.get(k) || [])], open: manorOpen(k), taken: eyeTaken.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
-  if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_SYMBOLS) return;
+  if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_PARTS) return;
   if (!manorFound.has(k)) manorFound.set(k, new Set());
   manorFound.get(k).add(n);
-  if (manorFound.get(k).size === MANOR_SYMBOLS && !manorDone.has(k)) manorDone.set(k, nightNumber);
+  if (manorFound.get(k).size === MANOR_PARTS && !manorDone.has(k)) manorDone.set(k, manorVisits.get(k) || 0);
 }
 function manorTakeEye(name) {
   const k = key(name);
-  if (!inManorTonight(k) || !manorOpen(k)) return 'The box will not open.';
-  if (eyeTaken.has(k)) return 'The box is empty.';
+  if (!inManorTonight(k) || !manorOpen(k)) return 'The chest will not open.';
+  if (eyeTaken.has(k)) return 'The chest is empty.';
+  if (!(relicKeys.get(k) > 0)) return 'The chest is locked. You need a key.';
+  relicKeys.set(k, relicKeys.get(k) - 1); // the key is used up in the lock
   eyeTaken.add(k);
   giveItem(k, 'eye');
   const past = visitLog.map((v) => `Night ${v.night}: ${v.text}`).join(' ');
@@ -1461,6 +1465,7 @@ function relicReset() {
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
   manorFound = new Map();
+  manorVisits = new Map();
   manorDone = new Map();
   eyeTaken = new Set();
   visitLog = [];
@@ -1526,6 +1531,7 @@ function relicSearch(name, loc, free) {
   const there = [...explore].filter(([o, l]) => o !== k && l === loc && !isDeadKey(o)).map(([o]) => o);
   const others = there.map((o) => userByName(o)?.name || o);
   explore.set(k, loc);
+  if (loc === 'manor') manorVisits.set(k, (manorVisits.get(k) || 0) + 1);
   let text;
   const finds = [];
   // The fortune: 1000 coins at once. The rarest cash find, and only in the rare places.
