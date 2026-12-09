@@ -6043,7 +6043,7 @@ const MANOR_CAMS = [
 ];
 // The sounds of the cameras, made on the spot (no sound files).
 const camSound = (() => {
-  let ctx = null, loop = null, nodes = [], lampBuf = null, lampLoading = false, clockBuf = null, clockLoading = false, onFlick = null;
+  let ctx = null, loop = null, nodes = [], lampBuf = null, lampLoading = false, clockBuf = null, clockLoading = false, chimeBuf = null, chimeLoading = false, onFlick = null;
   const ac = () => {
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -6132,26 +6132,40 @@ const camSound = (() => {
         loop = setTimeout(crackle, 300);
       }
     },
-    // the clock strikes midnight: twelve bells
+    // the clock strikes: a real chime (audio/chime.mp3). If it cannot be played, twelve made-up bells.
     midnight() {
       stop();
       const c = ac();
       if (!c) return;
-      for (let i = 0; i < 12; i++) {
-        const t = c.currentTime + 0.1 + i * 0.55;
-        for (const [hz, vol] of [[196, 0.22], [392, 0.12], [587, 0.07], [784, 0.04]]) {
-          const o = c.createOscillator();
-          o.frequency.value = hz;
-          const g = c.createGain();
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-          o.connect(g).connect(c.destination);
-          o.start(t);
-          o.stop(t + 1.7);
-          nodes.push(o);
+      const bells = () => {
+        for (let i = 0; i < 12; i++) {
+          const t = c.currentTime + 0.1 + i * 0.55;
+          for (const [hz, vol] of [[196, 0.22], [392, 0.12], [587, 0.07], [784, 0.04]]) {
+            const o = c.createOscillator();
+            o.frequency.value = hz;
+            const g = c.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+            o.connect(g).connect(c.destination);
+            o.start(t);
+            o.stop(t + 1.7);
+            nodes.push(o);
+          }
         }
-      }
+      };
+      if (!chimeBuf) return bells();
+      const n = c.createBufferSource();
+      n.buffer = chimeBuf;
+      n.connect(c.destination);
+      n.start(); // it rings out even if you switch camera
+    },
+    // fetch the sounds ahead of time, so the first click is not silent
+    load() {
+      const c = ac();
+      if (!c || chimeBuf || chimeLoading) return;
+      chimeLoading = true;
+      fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (chimeBuf = buf)).catch(() => (chimeLoading = false));
     },
     // the camera bugs out, and something heavy hits the floor
     glitch() {
@@ -6336,6 +6350,7 @@ function openManorCams(scene) {
   MANOR_CAMS.forEach((c, n) => bar.append(btn('cam-btn', `CAM ${n + 1}`, () => show(n))));
   bar.append(btn('cam-btn cam-off', '✕', leave));
   scene.append(ui);
+  camSound.load();
   snow();
   show(0);
 }
