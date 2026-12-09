@@ -6043,7 +6043,7 @@ const MANOR_CAMS = [
 ];
 // The sounds of the cameras, made on the spot (no sound files).
 const camSound = (() => {
-  let ctx = null, loop = null, nodes = [];
+  let ctx = null, loop = null, nodes = [], lampBuf = null, lampLoading = false, onFlick = null;
   const ac = () => {
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -6060,8 +6060,9 @@ const camSound = (() => {
     return n;
   };
   const stop = () => {
-    clearInterval(loop);
+    clearInterval(loop); // (also stops a timeout)
     loop = null;
+    onFlick = null;
     for (const n of nodes) try { n.stop(); } catch {}
     nodes = [];
   };
@@ -6079,38 +6080,44 @@ const camSound = (() => {
   };
   return {
     stop,
-    // the room's own sound, for as long as you watch it
-    room(kind) {
+    // the room's own sound, for as long as you watch it. flick(ms) is called at every lamp crackle.
+    room(kind, flick) {
       stop();
+      onFlick = flick || null;
       const c = ac();
       if (!c || !kind) return;
       if (kind === 'tick') {
         let high = false;
         loop = setInterval(() => tick(c, (high = !high)), 1000);
       } else if (kind === 'buzz') {
-        // a failing lamp: a mains hum that cuts in and out, with crackles
-        const o = c.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = 100;
-        const f = c.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = 900;
-        f.Q.value = 0.8;
-        const g = c.createGain();
-        g.gain.value = 0.02;
-        o.connect(f).connect(g).connect(c.destination);
-        o.start();
-        nodes.push(o);
-        loop = setInterval(() => {
-          g.gain.setTargetAtTime(Math.random() < 0.3 ? 0.002 : 0.015 + Math.random() * 0.03, c.currentTime, 0.01);
-          if (Math.random() < 0.18) {
-            const n = noise(c, 0.04);
-            const ng = c.createGain();
-            ng.gain.value = 0.12;
-            n.connect(ng).connect(c.destination);
-            n.start();
-          }
-        }, 90);
+        // A failing lamp, cut from a real recording (audio/lamp.wav) into its separate crackles. They
+        // are played in a random order: bursts of quick flicker, then calmer stretches.
+        const SLICES = [[0.02, 0.11], [0.31, 0.06], [0.39, 0.07], [0.45, 0.06], [0.39, 0.2]];
+        let busy = 0;
+        const crackle = () => {
+          if (!lampBuf) return void (loop = setTimeout(crackle, 200)); // still loading
+          const [at, len] = SLICES[Math.floor(Math.random() * SLICES.length)];
+          const rate = 0.85 + Math.random() * 0.35;
+          const n = c.createBufferSource();
+          n.buffer = lampBuf;
+          n.playbackRate.value = rate;
+          const g = c.createGain();
+          g.gain.value = 0.25 + Math.random() * 0.45;
+          n.connect(g).connect(c.destination);
+          n.start(0, at, len);
+          nodes.push(n);
+          if (nodes.length > 12) nodes.splice(0, 6);
+          onFlick?.((len / rate) * 1000);
+          // a flurry of 3-9 crackles close together, then a pause of up to a couple of seconds
+          if (busy <= 0 && Math.random() < 0.4) busy = 3 + Math.floor(Math.random() * 7);
+          const wait = busy-- > 0 ? 40 + Math.random() * 180 : 500 + Math.random() * 1900;
+          loop = setTimeout(crackle, (len / rate) * 1000 + wait);
+        };
+        if (!lampBuf && !lampLoading) {
+          lampLoading = true;
+          fetch('audio/lamp.wav?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (lampBuf = buf)).catch(() => (lampLoading = false));
+        }
+        loop = setTimeout(crackle, 300);
       }
     },
     // the clock strikes midnight: twelve bells
@@ -6244,7 +6251,16 @@ function openManorCams(scene) {
     setTimeout(then, 450);
     setTimeout(() => ui.classList.remove('wake'), 1400);
   };
-  const roomSound = (c) => camSound.room(c.sound === 'tick' && found.has(0) ? null : c.sound === 'buzz' && found.has(1) ? null : c.sound);
+  // the lamp's light drops out exactly when it crackles
+  const lampFlick = (ms) => {
+    const glow = layer.querySelector('.cam-lampglow');
+    if (!glow) return;
+    glow.classList.add('synced');
+    glow.style.opacity = (0.05 + Math.random() * 0.3).toFixed(2);
+    pic.style.opacity = '0.8';
+    setTimeout(() => { glow.style.opacity = '1'; pic.style.opacity = ''; }, ms);
+  };
+  const roomSound = (c) => camSound.room(c.sound === 'tick' && found.has(0) ? null : c.sound === 'buzz' && found.has(1) ? null : c.sound, lampFlick);
   const show = (n) => {
     cur = n;
     const c = MANOR_CAMS[n];

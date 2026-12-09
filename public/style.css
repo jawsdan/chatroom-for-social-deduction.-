@@ -3772,3 +3772,4 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 .ex-back { position: absolute; left: 10px; top: 10px; z-index: 6; min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 214, 120, 0.55); background: rgba(10, 8, 20, 0.82); color: #ffe2a6; font-weight: 700; font-size: clamp(0.7rem, 1.7vw, 0.9rem); cursor: pointer; }
 .ex-pan.loc-hut { bottom: -14%; } /* show the shelves along the top of the hut */
 .ex-shelf:focus, .ex-shelf:focus-visible, .ex-vasekey:focus { outline: none; }
+.cam-lampglow.synced { animation: none; } /* the light follows the lamp's sound instead */
