@@ -6189,7 +6189,7 @@ function openManorCams(scene) {
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
   for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
   let cur = 0, stalker = null, lurkT = null;
-  const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp)` : 'none');
+  const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none');
   const leave = () => {
     clearTimeout(lurkT);
     camSound.stop();
