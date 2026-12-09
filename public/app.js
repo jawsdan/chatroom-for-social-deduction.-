@@ -5993,14 +5993,15 @@ socket.on('trials:event', (e) => {
 // found rises out of it, one thing at a time.
 // The part of the map behind you in each place (above its name label), in the scene's 3:2 shape.
 const RELIC_VIEW = { forest: [130, 40, 360, 240], graveyard: [660, 30, 270, 180], hut: [1210, 150, 300, 200], warehouse: [20, 530, 345, 230], manor: [1130, 470, 360, 240], ruins: [540, 740, 400, 260] };
-// The room you stand in: three spots to search, by place. [what it looks like, its name, what the hint says after]
+// The room you stand in is a painted picture (img/relics/room-<place>.webp) with three things to search.
+// [left, top, width, height in % of the picture, its name, what the hint says after]
 const RELIC_SPOTS = {
-  forest: [['bush', 'In the bushes', 'Deep in the bushes'], ['dirt', 'Under the leaves', 'Under the leaves'], ['rock', 'Under a rock', 'Under the rock']],
-  graveyard: [['grave', 'Behind a headstone', 'Behind the headstone'], ['door', 'The crypt door', 'Inside the crypt'], ['dirt', 'In fresh earth', 'In the fresh earth']],
-  hut: [['door', 'Behind the door', 'Behind the door'], ['barrel', 'In the barrel', 'At the bottom of the barrel'], ['floor', 'Under the floor', 'Under the floorboards']],
-  warehouse: [['planks', 'Behind the planks', 'Behind the planks'], ['barrel', 'In a barrel', 'At the bottom of the barrel'], ['crate', 'In a crate', 'Inside the crate']],
-  manor: [['door', 'Behind the door', 'Behind the door'], ['planks', 'A boarded-up nook', 'In the boarded-up nook'], ['floor', 'Under the floor', 'Under the floorboards']],
-  ruins: [['planks', 'Behind the planks', 'Behind the planks'], ['dirt', 'In the dust', 'In the dust'], ['rock', 'Under the rubble', 'Under the rubble']],
+  forest: [[1, 37, 30, 42, 'In the bushes', 'Deep in the bushes'], [34, 58, 27, 26, 'Under the leaves', 'Under the leaves'], [68, 37, 31, 44, 'Under the rock', 'Under the rock']],
+  graveyard: [[5, 8, 19, 68, 'Behind the headstone', 'Behind the headstone'], [36, 12, 28, 48, 'The crypt door', 'Inside the crypt'], [58, 52, 41, 42, 'In the fresh earth', 'In the fresh earth']],
+  hut: [[3, 6, 18, 66, 'Behind the door', 'Behind the door'], [34, 39, 19, 44, 'In the barrel', 'At the bottom of the barrel'], [67, 62, 32, 34, 'Under the floor', 'Under the floorboards']],
+  warehouse: [[2, 38, 27, 46, 'In the crate', 'Inside the crate'], [40, 27, 20, 33, 'Behind the planks', 'Behind the planks'], [75, 40, 20, 44, 'In the barrel', 'At the bottom of the barrel']],
+  manor: [[1, 6, 15, 82, 'Behind the door', 'Behind the door'], [42, 24, 16, 43, 'The boarded cabinet', 'In the boarded-up cabinet'], [66, 64, 33, 32, 'Under the rug', 'Under the floorboards']],
+  ruins: [[5, 20, 19, 54, 'Behind the planks', 'Behind the planks'], [38, 50, 22, 32, 'In the cracked urn', 'In the cracked urn'], [73, 34, 27, 58, 'Under the rubble', 'Under the rubble']],
 };
 function exploreScene(x) {
   const finds = x.finds.map((f) =>
@@ -6037,7 +6038,8 @@ function exploreScene(x) {
     // left or right edge, drag with a finger, or hold an arrow.
     const pan = el('div', 'ex-pan');
     room.append(pan);
-    pan.append(el('div', 'ex-ground' + (['hut', 'warehouse', 'manor'].includes(x.loc) ? ' indoors' : '')));
+    const roomLoc = RELIC_SPOTS[x.loc] ? x.loc : 'warehouse';
+    pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
     let look = 0.5, turn = 0, lastT = 0, dragX = null, dragged = 0;
     const arrows = [-1, 1].map((d) => {
       const a = el('button', 'ex-look ' + (d < 0 ? 'left' : 'right'), d < 0 ? '‹' : '›');
@@ -6077,12 +6079,14 @@ function exploreScene(x) {
     };
     room.onpointerup = room.onpointercancel = () => (dragX = null);
     room.onpointerleave = (e) => { if (e.pointerType === 'mouse') turn = 0; dragX = null; };
-    (RELIC_SPOTS[x.loc] || RELIC_SPOTS.warehouse).forEach(([type, label, found], n) => {
-      const sp = el('button', `ex-spot sp-${type} slot-${'abc'[n]}`);
+    RELIC_SPOTS[roomLoc].forEach(([l, t, w, h, label, found], n) => {
+      const sp = el('button', `ex-spot slot-${'abc'[n]}`);
       sp.type = 'button';
       sp.setAttribute('aria-label', label);
-      sp.innerHTML = '<span class="sp-art"><span class="sp-hole"></span><span class="sp-cover"><i></i></span></span>';
-      sp.append(el('span', 'sp-label', label));
+      sp.style.cssText = `left:${l}%;top:${t}%;width:${w}%;height:${h}%`;
+      const tag = el('span', 'sp-label', label);
+      if (t + h > 88) tag.style.bottom = '42%'; // keep the name clear of the hint along the bottom
+      sp.append(tag);
       sp.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return; // a drag to look around is not a tap
         room.classList.add('picked');
@@ -6092,13 +6096,13 @@ function exploreScene(x) {
         const r = sp.getBoundingClientRect();
         const s0 = scene.getBoundingClientRect();
         room.style.transformOrigin = `${((r.left + r.width / 2 - s0.left) / s0.width) * 100}% ${((r.top + r.height / 2 - s0.top) / s0.height) * 100}%`;
-        setTimeout(() => room.classList.add('leave'), 850);
+        setTimeout(() => room.classList.add('leave'), 650);
         setTimeout(() => {
           room.remove();
           scene.classList.remove('picking');
           hint.textContent = `${found}: a chest. Tap it`;
           hint.classList.remove('hidden');
-        }, 1450);
+        }, 1250);
       };
       pan.append(sp);
     });
