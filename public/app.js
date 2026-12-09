@@ -6018,12 +6018,28 @@ function exploreScene(x) {
     const chest = el('button', 'ex-chest');
     chest.type = 'button';
     chest.setAttribute('aria-label', 'Search the chest');
-    chest.innerHTML = '<span class="ex-glow"></span><span class="ex-lid"><i></i></span><span class="ex-box"><i></i></span>';
+    chest.innerHTML = '<span class="ex-shadow"></span><span class="ex-rays"></span><span class="ex-glow"></span><span class="ex-inside"></span><span class="ex-lid"><i></i></span><span class="ex-box"><i></i></span>';
     const item = el('div', 'ex-item');
     const text = el('div', 'ex-text');
     const hint = el('div', 'ex-hint', 'Tap the chest to search it');
     const next = btn('btn-primary ex-next hidden', 'Next', () => step());
-    scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), place, chest, item, text, hint, next);
+    const flash = el('div', 'ex-flash');
+    scene.append(bg, el('div', 'ex-dark'), el('div', 'ex-hands'), place, chest, item, text, hint, next, flash);
+    // Sparks (and a few coins) thrown up out of the chest.
+    const burst = (n, coins) => {
+      for (let k = 0; k < n; k++) {
+        const sp = el('i', 'ex-spark' + (coins && k % 3 === 0 ? ' coin' : ''));
+        const a = (Math.random() - 0.5) * 2.2; // spread to both sides
+        const far = 0.5 + Math.random() * 0.7;
+        sp.style.setProperty('--dx', Math.round(Math.sin(a) * scene.clientWidth * 0.3 * far) + 'px');
+        sp.style.setProperty('--dy', -Math.round(scene.clientHeight * (0.22 + Math.random() * 0.38) * far) + 'px');
+        sp.style.setProperty('--s', 5 + Math.round(Math.random() * 9) + 'px');
+        sp.style.setProperty('--t', (0.7 + Math.random() * 0.7).toFixed(2) + 's');
+        sp.style.animationDelay = (Math.random() * 0.12).toFixed(2) + 's';
+        scene.append(sp);
+        setTimeout(() => sp.remove(), 1700);
+      }
+    };
     card.append(scene);
     let i = -1;
     const notes = [x.others.length ? `You were not alone: you saw ${x.others.join(' and ')} here.` : '', x.tired ? 'You are exhausted, and cannot explore tomorrow night.' : ''].filter(Boolean).join(' ');
@@ -6035,6 +6051,8 @@ function exploreScene(x) {
       i++;
       const f = finds[i];
       item.classList.remove('up');
+      text.classList.remove('pop');
+      chest.classList.remove('puff');
       void item.offsetWidth;
       if (!f) {
         item.innerHTML = '';
@@ -6045,6 +6063,9 @@ function exploreScene(x) {
       } else {
         item.innerHTML = `<img decoding="sync" src="img/relics/${f.img}.webp" alt="" draggable="false">`;
         item.classList.add('up');
+        chest.classList.add('puff');
+        burst(f.img.startsWith('coins') ? 16 : 9, f.img.startsWith('coins'));
+        text.classList.add('pop');
         text.innerHTML = '';
         text.append(el('b', '', f.title), el('span', '', f.sub));
         if (i === finds.length - 1 && !notes) end();
@@ -6058,8 +6079,10 @@ function exploreScene(x) {
       setTimeout(() => {
         chest.classList.remove('shake');
         chest.classList.add('open');
-        setTimeout(step, 450);
-      }, 750);
+        flash.classList.add('go');
+        burst(18, false);
+        setTimeout(step, 600);
+      }, 1050);
     };
   }, true);
 }
