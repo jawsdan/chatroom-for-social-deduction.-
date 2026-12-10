@@ -6086,7 +6086,7 @@ const WATCHER = {
 const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
-  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
+  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['stand', 55, 65, 31, ''], ['stand', 71.5, 54, 30, ''], ['stand', 36.5, 62, 42, 'l']] },
   { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]] },
   { name: 'NO SIGNAL', dead: true },
@@ -6404,7 +6404,7 @@ const camSound = (() => {
       const c = ac();
       if (!c) return;
       const t = c.currentTime;
-      const LEN = 1.7;
+      const LEN = 1.35;
       // everything goes through a hard clipper (it sounds torn) and a limiter (loud, but never painful)
       const lim = c.createDynamicsCompressor();
       lim.threshold.value = -8;
@@ -6417,7 +6417,7 @@ const camSound = (() => {
       clip.curve = curve;
       const out = c.createGain();
       out.gain.setValueAtTime(0.9, t);
-      out.gain.setValueAtTime(0.9, t + LEN - 0.35);
+      out.gain.setValueAtTime(0.9, t + LEN - 0.08); // it does not fade: it is cut off
       out.gain.exponentialRampToValueAtTime(0.0001, t + LEN);
       clip.connect(out).connect(lim);
       // the voices: a cluster of notes that clash, each one wobbling and sliding upwards
@@ -6509,21 +6509,20 @@ function openManorCams(scene) {
     // You unlocked the secret camera, and now you look up from the monitor: the watcher is right there. Once.
     if (found.size >= 4 && mine().scare) {
       socket.emit('relic:scared');
-      // first the lights go out and a rumble swells... then it is right in your face, over the whole screen
+      // The lights blink out for a moment, and then he is right in your face, over the whole screen:
+      // the picture snaps between bone-pale and blood-red, grainy and shaking, and is gone as fast as it came.
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const WAIT = 1100 + Math.random() * 900;
+      const WAIT = 280;
       const scare = el('div', 'ex-scare dark');
-      scare.innerHTML = '<i><b></b><b></b><u></u></i><s></s>';
+      scare.innerHTML = '<i></i><em></em>';
       document.body.append(scare);
-      camSound.dread(WAIT / 1000);
       setTimeout(() => {
         scare.classList.remove('dark');
         scare.classList.add('go');
         camSound.scream();
-        if (!calm) try { navigator.vibrate?.([120, 40, 500]); } catch {}
+        if (!calm) try { navigator.vibrate?.([80, 30, 80, 30, 500]); } catch {}
       }, WAIT);
-      setTimeout(() => scare.classList.add('gone'), WAIT + 1650); // cut to black
-      setTimeout(() => scare.remove(), WAIT + 2600);
+      setTimeout(() => scare.remove(), WAIT + 1300); // a hard cut back to the room
     }
   };
   // the snow on the screen: a little on every camera, all of it on a dead one
@@ -6613,6 +6612,8 @@ function openManorCams(scene) {
   const show = (n) => {
     cur = n;
     const c = MANOR_CAMS[n];
+    for (const part of mine().found) found.add(part); // what others have done since you sat down counts too
+    taken = taken || mine().taken;
     const open = c.dead && (mine().open || found.size >= 4); // the dead camera wakes as soon as the puzzle is done
     layer.textContent = '';
     stalker = null;
@@ -6787,7 +6788,7 @@ function exploreScene(x) {
       keyBtn.type = 'button';
       keyBtn.setAttribute('aria-label', 'A small key');
       keyBtn.innerHTML = '<img src="img/relics/key.webp" alt="">';
-      const showKey = () => keyBtn.classList.toggle('hidden', !(spilled && !m().key && !m().taken) || keyBtn.classList.contains('got'));
+      const showKey = () => keyBtn.classList.toggle('hidden', !(spilled && !m().key && !m().taken && !m().keyOut) || keyBtn.classList.contains('got'));
       const dress = () => {
         hutPic();
         // the loose piece of the picture that jiggles: only while the shelf is still as painted
