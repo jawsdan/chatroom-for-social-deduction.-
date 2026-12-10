@@ -6353,6 +6353,7 @@ const camSound = (() => {
     load() {
       const c = ac();
       if (c) getBuf(c, 'audio/deep.mp3?v=1');
+      new Image().src = 'img/relics/watcher-lunge.webp'; // so the fright does not have to wait for its picture
       if (!c || chimeBuf || chimeLoading) return;
       chimeLoading = true;
       fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (chimeBuf = buf)).catch(() => (chimeLoading = false));

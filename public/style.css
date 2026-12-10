@@ -3785,16 +3785,18 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 /* the picture snaps between bone-pale and blood-red */
 .ex-scare.go { background: #cfc8b4; animation: exScareBg 0.17s steps(1) infinite; }
 .ex-scare.go > * { display: block; }
-/* the creature's own face, so close that his head fills the screen. Multiply: his eyes take the colour of the flash */
-.ex-scare i { position: absolute; left: 50%; top: 50%; width: 98vh; aspect-ratio: 0.726; background: url(img/relics/watcher-close.webp) center / 100% 100% no-repeat; mix-blend-mode: multiply; transform-origin: 59.3% 34.3%; animation: exScare 1.3s cubic-bezier(0.05, 0.9, 0.2, 1) both, exScareShake 0.06s steps(2) infinite; }
-@media (orientation: portrait) { .ex-scare i { width: 125vw; } }
+/* the creature lunging at you, claws out and mouth open, over the whole screen. Multiply: his eyes take the colour of the flash */
+.ex-scare i { position: absolute; left: 50%; top: 50%; width: max(106vw, 122vh); aspect-ratio: 1.755; background: url(img/relics/watcher-lunge.webp) center / 100% 100% no-repeat; mix-blend-mode: multiply; transform-origin: 53% 40%; animation: exScare 1.3s cubic-bezier(0.05, 0.9, 0.2, 1) both, exScareShake 0.06s steps(2) infinite; }
+.ex-scare { --sc-at: translate(-53%, -42%); }
+/* tall screens: his face fills the top, his claws come up from below */
+@media (orientation: portrait) { .ex-scare { --sc-at: translate(-53%, -3%); } .ex-scare i { width: 172vh; top: 0; transform-origin: 53% 30%; } }
 /* film grain over everything */
 .ex-scare em { position: absolute; inset: -40px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 -0.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: 0.55; mix-blend-mode: multiply; animation: exScareGrain 0.12s steps(3) infinite; pointer-events: none; }
-@keyframes exScare { 0% { transform: translate(-57%, -40%) scale(0.55); } 6% { transform: translate(-57%, -40%) scale(1.02); } 100% { transform: translate(-57%, -40%) scale(1.22); } }
+@keyframes exScare { 0% { transform: var(--sc-at) scale(0.55); } 6% { transform: var(--sc-at) scale(1.02); } 100% { transform: var(--sc-at) scale(1.22); } }
 @keyframes exScareShake { 50% { translate: 2.2% -1.6%; } }
 @keyframes exScareBg { 0% { background-color: #cfc8b4; } 50% { background-color: #b9333a; } }
 @keyframes exScareGrain { 33% { transform: translate(17px, -23px); } 66% { transform: translate(-21px, 13px); } }
-@media (prefers-reduced-motion: reduce) { .ex-scare, .ex-scare * { animation: none !important; } .ex-scare i { transform: translate(-57%, -40%); } }
+@media (prefers-reduced-motion: reduce) { .ex-scare, .ex-scare * { animation: none !important; } .ex-scare i { transform: var(--sc-at); } }
 
 /* Settings → Code */
 .code-form input { width: 100%; box-sizing: border-box; margin: 6px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(0, 0, 0, 0.35); color: inherit; font: inherit; font-size: 16px; text-align: center; letter-spacing: 0.08em; }
