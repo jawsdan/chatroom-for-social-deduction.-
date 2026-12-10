@@ -6041,12 +6041,18 @@ const RELIC_LIGHTS = {
 // Four cameras. Something watches from the dark in the first three. A puzzle is spread over them:
 // the hallway clock, the cellar lamp and both globes in the library. The fourth camera is dead until
 // you have done all of it. Its chest is locked: the key is in the Witch hut (see the shelf in exploreScene).
-// hide: where the watcher can be [x, y, size in %, which side of him is hidden behind something]
+// hide: where the watcher can be [pose, x of his feet, y of his feet, his height (all in % of the picture), which side of him is hidden behind something]
+// The watcher's three poses (img/relics/watcher-<pose>.webp): how wide each is for its height, and where its eyes are (in % of the pose).
+const WATCHER = {
+  stand: { ar: 0.286, eyes: [[68.7, 6.1], [77.9, 7.3]], r: 2.6 },
+  crouch: { ar: 0.714, eyes: [[45.7, 12.1], [54.0, 12.1]], r: 1.9 },
+  corner: { ar: 0.251, eyes: [[76.2, 7.6], [87.6, 8.8]], r: 3.2 },
+};
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
-  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', hot: [[0, 23, 23, 10, 55]], hide: [[34.2, 40, 4, 'l'], [73.2, 36, 4, 'r'], [52.6, 21, 2.4, 'r'], [9, 36.5, 5, 'b'], [69.6, 29, 2.4, 'r']] },
-  { name: 'CELLAR', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [[85, 30, 5, ''], [66.5, 13.5, 3.4, 'b'], [38.6, 29, 3, 'l'], [89, 60, 4.5, 'b']] },
-  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], hide: [[38.5, 43.5, 4, 'b'], [93, 25, 4, ''], [25.6, 30, 3.4, 'l'], [82.5, 31, 3.4, ''], [97, 55, 4, 'b']] },
+  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
+  { name: 'CELLAR', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [['stand', 81, 59, 36, ''], ['crouch', 50, 53, 12, ''], ['corner', 42, 43, 25, ''], ['crouch', 80, 96, 24, '']] },
+  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], hide: [['corner', 86.5, 45, 31, ''], ['stand', 33, 47, 31, ''], ['crouch', 58, 63, 15, ''], ['crouch', 49, 48, 12, ''], ['stand', 14, 90, 50, 'l']] },
   { name: 'NO SIGNAL', dead: true },
 ];
 // The sounds of the cameras, made on the spot (no sound files).
@@ -6398,10 +6404,16 @@ function openManorCams(scene) {
   // things, so part of him is cut off by what he stands behind.
   const place = () => {
     const spots = MANOR_CAMS[cur].hide;
-    const [x, y, size, cut] = spots[Math.floor(Math.random() * spots.length)];
+    const [pose, x, y, h, cut] = spots[Math.floor(Math.random() * spots.length)];
+    const w = WATCHER[pose];
     stalker = el('i', 'cam-stalker' + (cut ? ' cut-' + cut : ''));
-    stalker.style.cssText = `left:${x}%;top:${y}%;width:${size}%`;
-    stalker.innerHTML = '<b></b><b></b>';
+    stalker.style.cssText = `left:${x}%;top:${y}%;height:${h}%;aspect-ratio:${w.ar};background-image:url(img/relics/watcher-${pose}.webp)`;
+    // his eyes are painted on; two dark lids close over them when he blinks
+    for (const [ex, ey] of w.eyes) {
+      const lid = el('b');
+      lid.style.cssText = `left:${ex}%;top:${ey}%;width:${w.r * 2}%`;
+      stalker.append(lid);
+    }
     stalker.style.setProperty('--blink', (3 + Math.random() * 3).toFixed(1) + 's');
     layer.append(stalker);
   };
