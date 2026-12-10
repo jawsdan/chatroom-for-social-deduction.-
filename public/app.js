@@ -6108,13 +6108,13 @@ const camSound = (() => {
     const n = noise(c, 2);
     n.loop = true;
     const g = c.createGain();
-    g.gain.value = 0.035;
+    g.gain.value = 0.011;
     n.connect(g).connect(cam(c));
     const hum = c.createOscillator();
     hum.type = 'sawtooth';
     hum.frequency.value = 100;
     const hg = c.createGain();
-    hg.gain.value = 0.012;
+    hg.gain.value = 0.004;
     hum.connect(hg).connect(c.destination);
     n.start();
     hum.start();
