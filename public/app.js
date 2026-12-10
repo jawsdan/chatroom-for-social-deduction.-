@@ -6067,6 +6067,24 @@ const camSound = (() => {
     n.buffer = buf;
     return n;
   };
+  // An echoing old house: a made-up room echo (decaying noise) that sounds can be sent through.
+  const halls = {};
+  const hall = (c, secs) => {
+    if (halls[secs]) return halls[secs];
+    const len = Math.floor(c.sampleRate * secs);
+    const buf = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const conv = c.createConvolver();
+    conv.buffer = buf;
+    const lp = c.createBiquadFilter(); // the echo is duller than the sound itself
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    conv.connect(lp).connect(c.destination);
+    return (halls[secs] = conv);
+  };
   const stop = () => {
     clearInterval(loop); // (also stops a timeout)
     loop = null;
@@ -6106,10 +6124,25 @@ const camSound = (() => {
           if (!clockBuf) return; // not loaded yet
           const n = c.createBufferSource();
           n.buffer = clockBuf;
+          // Only the click itself is let through: the recording's hiss is cut away (it used to switch on
+          // and off every second), the click fades out softly, and a little of it echoes in the hall.
+          const t = c.currentTime;
+          const hp = c.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 350;
+          const lp = c.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = tock ? 3800 : 5200; // the tock is a touch darker than the tick
           const g = c.createGain();
-          g.gain.value = 0.3; // low-key: it sits in the background
-          n.connect(g).connect(c.destination);
-          n.start(0, tock ? 0 : 0.995, 0.5);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+          g.gain.setValueAtTime(0.16, t + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+          const wet = c.createGain();
+          wet.gain.value = 0.35;
+          n.connect(hp).connect(lp).connect(g).connect(c.destination);
+          g.connect(wet).connect(hall(c, 0.7));
+          n.start(0, tock ? 0.022 : 1.008, 0.22);
         }, 1000);
       } else if (kind === 'buzz') {
         // A failing lamp, cut from a real recording (audio/lamp.wav) into its separate crackles. They
@@ -6124,7 +6157,7 @@ const camSound = (() => {
           n.buffer = lampBuf;
           n.playbackRate.value = rate;
           const g = c.createGain();
-          g.gain.value = 0.25 + Math.random() * 0.45;
+          g.gain.value = 0.17 + Math.random() * 0.3;
           n.connect(g).connect(c.destination);
           n.start(0, at, len);
           nodes.push(n);
@@ -6150,7 +6183,21 @@ const camSound = (() => {
       const ring = () => {
         const n = c.createBufferSource();
         n.buffer = chimeBuf;
-        n.connect(c.destination);
+        n.playbackRate.value = 0.84; // a deeper, heavier bell
+        // softer than the recording (which was harsh at full volume), and it rings on through the house
+        const t = c.currentTime;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 5000;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.42, t + 0.015);
+        g.gain.setValueAtTime(0.42, t + 2.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 3.25);
+        const wet = c.createGain();
+        wet.gain.value = 0.5;
+        n.connect(lp).connect(g).connect(c.destination);
+        g.connect(wet).connect(hall(c, 4));
         n.start(); // it rings out even if you switch camera
       };
       if (chimeBuf) return ring();
@@ -6184,32 +6231,90 @@ const camSound = (() => {
       o.start();
       o.stop(c.currentTime + 1.1);
     },
-    // the fright: a short, harsh shriek
+    // the dread before the fright: a low rumble that swells while the room is black
+    dread(secs) {
+      const c = ac();
+      if (!c) return;
+      const t = c.currentTime;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + secs);
+      g.gain.setValueAtTime(0.0001, t + secs + 0.01); // cut dead, a blink before the scream
+      g.connect(c.destination);
+      for (const hz of [41, 43.5]) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = hz;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 180;
+        o.connect(lp).connect(g);
+        o.start();
+        o.stop(t + secs + 0.05);
+      }
+    },
+    // the fright: a slam, then a long, tearing shriek
     scream() {
       const c = ac();
       if (!c) return;
+      const t = c.currentTime;
+      const LEN = 1.7;
+      // everything goes through a hard clipper (it sounds torn) and a limiter (loud, but never painful)
+      const lim = c.createDynamicsCompressor();
+      lim.threshold.value = -8;
+      lim.ratio.value = 20;
+      lim.attack.value = 0.001;
+      lim.connect(c.destination);
+      const clip = c.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) curve[i] = Math.tanh(((i / 512) - 1) * 5);
+      clip.curve = curve;
       const out = c.createGain();
-      out.gain.setValueAtTime(0.0001, c.currentTime);
-      out.gain.exponentialRampToValueAtTime(0.4, c.currentTime + 0.03);
-      out.gain.setValueAtTime(0.4, c.currentTime + 0.6);
-      out.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.95);
-      out.connect(c.destination);
-      for (const hz of [415, 466, 622, 880]) {
+      out.gain.setValueAtTime(0.9, t);
+      out.gain.setValueAtTime(0.9, t + LEN - 0.35);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + LEN);
+      clip.connect(out).connect(lim);
+      // the voices: a cluster of notes that clash, each one wobbling and sliding upwards
+      for (const hz of [392, 415, 587, 622, 932, 1245]) {
         const o = c.createOscillator();
         o.type = 'sawtooth';
-        o.frequency.setValueAtTime(hz, c.currentTime);
-        o.frequency.linearRampToValueAtTime(hz * 1.35, c.currentTime + 0.9);
+        o.frequency.setValueAtTime(hz * 0.7, t);
+        o.frequency.exponentialRampToValueAtTime(hz * 1.15, t + 0.12);
+        o.frequency.linearRampToValueAtTime(hz * 1.5, t + LEN);
+        const wob = c.createOscillator();
+        wob.frequency.value = 11 + Math.random() * 14;
+        const wg = c.createGain();
+        wg.gain.value = hz * 0.06;
+        wob.connect(wg).connect(o.frequency);
         const g = c.createGain();
-        g.gain.value = 0.25;
-        o.connect(g).connect(out);
+        g.gain.value = 0.16;
+        o.connect(g).connect(clip);
         o.start();
-        o.stop(c.currentTime + 1);
+        wob.start();
+        o.stop(t + LEN);
+        wob.stop(t + LEN);
       }
-      const n = noise(c, 1);
+      // breath and rasp
+      const n = noise(c, LEN);
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, t);
+      bp.frequency.linearRampToValueAtTime(3200, t + LEN);
+      bp.Q.value = 0.8;
       const ng = c.createGain();
-      ng.gain.value = 0.5;
-      n.connect(ng).connect(out);
+      ng.gain.value = 0.55;
+      n.connect(bp).connect(ng).connect(clip);
       n.start();
+      // the slam you feel in the chest
+      const th = c.createOscillator();
+      th.frequency.setValueAtTime(140, t);
+      th.frequency.exponentialRampToValueAtTime(32, t + 0.35);
+      const tg = c.createGain();
+      tg.gain.setValueAtTime(1, t);
+      tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      th.connect(tg).connect(lim);
+      th.start();
+      th.stop(t + 0.65);
     },
     // a globe turns: a soft creak
     creak() {
@@ -6257,12 +6362,21 @@ function openManorCams(scene) {
     // You unlocked the secret camera, and now you look up from the monitor: the watcher is right there. Once.
     if (found.size >= 4 && mine().scare) {
       socket.emit('relic:scared');
-      const scare = el('div', 'ex-scare');
-      scare.innerHTML = '<i><b></b><b></b></i>';
-      scene.append(scare);
-      camSound.scream();
-      setTimeout(() => scare.classList.add('gone'), 850);
-      setTimeout(() => scare.remove(), 1300);
+      // first the lights go out and a rumble swells... then it is right in your face, over the whole screen
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const WAIT = 1100 + Math.random() * 900;
+      const scare = el('div', 'ex-scare dark');
+      scare.innerHTML = '<i><b></b><b></b><u></u></i><s></s>';
+      document.body.append(scare);
+      camSound.dread(WAIT / 1000);
+      setTimeout(() => {
+        scare.classList.remove('dark');
+        scare.classList.add('go');
+        camSound.scream();
+        if (!calm) try { navigator.vibrate?.([120, 40, 500]); } catch {}
+      }, WAIT);
+      setTimeout(() => scare.classList.add('gone'), WAIT + 1650); // cut to black
+      setTimeout(() => scare.remove(), WAIT + 2600);
     }
   };
   // the snow on the screen: a little on every camera, all of it on a dead one
