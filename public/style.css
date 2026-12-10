@@ -3721,6 +3721,10 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 /* the watcher: a shadow with two white dots for eyes */
 .cam-stalker { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: center / 100% 100% no-repeat; filter: blur(0.4px) drop-shadow(0 0 3px rgba(0, 0, 0, 0.9)); animation: camLurk 0.9s ease-out; transition: opacity 0.5s; }
 .cam-stalker.gone { opacity: 0; }
+/* right under the camera, looking up into it */
+.cam-stalker.close { left: 50%; top: 101%; height: 92%; aspect-ratio: 0.726; background-image: url(img/relics/watcher-close.webp); filter: blur(0.6px) drop-shadow(0 0 14px rgba(0, 0, 0, 0.95)); animation: camLurk 0.25s ease-out, camClose 5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes camClose { 0%, 100% { transform: translate(-50%, -100%) scale(1); } 50% { transform: translate(-50%, -100%) scale(1.025) rotate(0.4deg); } }
+@media (prefers-reduced-motion: reduce) { .cam-stalker.close { animation: none; } }
 .cam-stalker b { position: absolute; aspect-ratio: 1; border-radius: 50%; background: #000; transform: translate(-50%, -50%) scale(1.5); opacity: 0; animation: camBlink var(--blink, 4s) linear infinite; }
 @keyframes camLurk { from { opacity: 0; } }
 @keyframes camBlink { 0%, 92%, 96.5%, 100% { opacity: 0; } 93%, 95.5% { opacity: 1; } }

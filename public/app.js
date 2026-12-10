@@ -6048,9 +6048,10 @@ const WATCHER = {
   crouch: { ar: 0.714, eyes: [[45.7, 12.1], [54.0, 12.1]], r: 1.9 },
   corner: { ar: 0.251, eyes: [[76.2, 7.6], [87.6, 8.8]], r: 3.2 },
 };
+const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
-  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
+  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
   { name: 'CELLAR', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [['stand', 81, 59, 36, ''], ['crouch', 50, 53, 12, ''], ['corner', 42, 43, 25, ''], ['crouch', 80, 96, 24, '']] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], hide: [['corner', 86.5, 45, 31, ''], ['stand', 33, 47, 31, ''], ['crouch', 58, 63, 15, ''], ['crouch', 49, 48, 12, ''], ['stand', 14, 90, 50, 'l']] },
   { name: 'NO SIGNAL', dead: true },
@@ -6073,6 +6074,56 @@ const camSound = (() => {
     n.buffer = buf;
     return n;
   };
+  // The camera's own cheap microphone: everything in the rooms is heard through it. Thin and boxy (no
+  // deep bass, no crisp treble), slightly crushed, the way sound from a security camera is.
+  let camIn = null;
+  const cam = (c) => {
+    if (camIn) return camIn;
+    camIn = c.createGain();
+    const hp = c.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 420;
+    const mid = c.createBiquadFilter(); // the nasal honk of a small speaker
+    mid.type = 'peaking';
+    mid.frequency.value = 1500;
+    mid.Q.value = 1.1;
+    mid.gain.value = 7;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2900;
+    lp.Q.value = 0.9;
+    const crush = c.createWaveShaper();
+    const curve = new Float32Array(512);
+    for (let i = 0; i < 512; i++) curve[i] = Math.tanh((i / 256 - 1) * 2.2) / Math.tanh(2.2);
+    crush.curve = curve;
+    const out = c.createGain();
+    out.gain.value = 0.8;
+    camIn.connect(hp).connect(mid).connect(lp).connect(crush).connect(out).connect(c.destination);
+    return camIn;
+  };
+  // The steady hiss and hum of the open microphone, under everything: it glues the other sounds together.
+  let bed = null;
+  const bedOn = (c) => {
+    if (bed) return;
+    const n = noise(c, 2);
+    n.loop = true;
+    const g = c.createGain();
+    g.gain.value = 0.035;
+    n.connect(g).connect(cam(c));
+    const hum = c.createOscillator();
+    hum.type = 'sawtooth';
+    hum.frequency.value = 100;
+    const hg = c.createGain();
+    hg.gain.value = 0.012;
+    hum.connect(hg).connect(c.destination);
+    n.start();
+    hum.start();
+    bed = [n, hum];
+  };
+  const bedOff = () => {
+    for (const n of bed || []) try { n.stop(); } catch {}
+    bed = null;
+  };
   // An echoing old house: a made-up room echo (decaying noise) that sounds can be sent through.
   const halls = {};
   const hall = (c, secs) => {
@@ -6088,7 +6139,7 @@ const camSound = (() => {
     const lp = c.createBiquadFilter(); // the echo is duller than the sound itself
     lp.type = 'lowpass';
     lp.frequency.value = 2400;
-    conv.connect(lp).connect(c.destination);
+    conv.connect(lp).connect(cam(c));
     return (halls[secs] = conv);
   };
   const stop = () => {
@@ -6112,12 +6163,15 @@ const camSound = (() => {
   };
   return {
     stop,
+    off() { stop(); bedOff(); }, // the monitor is switched off
     // the room's own sound, for as long as you watch it. flick(ms) is called at every lamp crackle.
     room(kind, flick) {
       stop();
       onFlick = flick || null;
       const c = ac();
-      if (!c || !kind) return;
+      if (!c) return;
+      bedOn(c); // the microphone is always open, even in a silent room
+      if (!kind) return;
       if (kind === 'tick') {
         // an old clock, from a real recording (audio/clock.wav): its tick, then its tock, once a second
         let tock = false;
@@ -6145,14 +6199,15 @@ const camSound = (() => {
           g.gain.setValueAtTime(0.16, t + 0.05);
           g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
           const wet = c.createGain();
-          wet.gain.value = 0.35;
-          n.connect(hp).connect(lp).connect(g).connect(c.destination);
+          wet.gain.value = 0.6;
+          n.connect(hp).connect(lp).connect(g).connect(cam(c));
           g.connect(wet).connect(hall(c, 0.7));
           n.start(0, tock ? 0.022 : 1.008, 0.22);
         }, 1000);
       } else if (kind === 'buzz') {
         // A failing lamp, cut from a real recording (audio/lamp.wav) into its separate crackles. They
         // are played in a random order: bursts of quick flicker, then calmer stretches.
+        const lampWet = (cc) => { const w = cc.createGain(); w.gain.value = 0.3; w.connect(hall(cc, 1.1)); return w; }; // the stone cellar answers back
         const SLICES = [[0.02, 0.11], [0.31, 0.06], [0.39, 0.07], [0.45, 0.06], [0.39, 0.2]];
         let busy = 0;
         const crackle = () => {
@@ -6164,7 +6219,8 @@ const camSound = (() => {
           n.playbackRate.value = rate;
           const g = c.createGain();
           g.gain.value = 0.17 + Math.random() * 0.3;
-          n.connect(g).connect(c.destination);
+          n.connect(g).connect(cam(c));
+          g.connect(lampWet(c));
           n.start(0, at, len);
           nodes.push(n);
           if (nodes.length > 12) nodes.splice(0, 6);
@@ -6202,7 +6258,7 @@ const camSound = (() => {
         g.gain.exponentialRampToValueAtTime(0.0001, t + 3.25);
         const wet = c.createGain();
         wet.gain.value = 0.5;
-        n.connect(lp).connect(g).connect(c.destination);
+        n.connect(lp).connect(g).connect(cam(c));
         g.connect(wet).connect(hall(c, 4));
         n.start(); // it rings out even if you switch camera
       };
@@ -6359,11 +6415,12 @@ function openManorCams(scene) {
   ui.append(pic, layer, noise, el('div', 'cam-lines'), hud, bar);
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
   for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
-  let cur = 0, stalker = null, lurkT = null;
+  let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false;
   const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none');
   const leave = () => {
     clearTimeout(lurkT);
-    camSound.stop();
+    clearTimeout(stareT);
+    camSound.off();
     ui.remove();
     // You unlocked the secret camera, and now you look up from the monitor: the watcher is right there. Once.
     if (found.size >= 4 && mine().scare) {
@@ -6388,7 +6445,7 @@ function openManorCams(scene) {
   // the snow on the screen: a little on every camera, all of it on a dead one
   const g = noise.getContext('2d');
   const snow = () => {
-    if (!ui.isConnected) return void (clearTimeout(lurkT), camSound.stop());
+    if (!ui.isConnected) return void (clearTimeout(lurkT), camSound.off());
     setTimeout(snow, 80);
     const d = g.createImageData(120, 80);
     for (let i = 0; i < d.data.length; i += 4) {
@@ -6402,6 +6459,17 @@ function openManorCams(scene) {
   };
   // The watcher: sometimes there, sometimes not, never in the same place for long. He hides behind
   // things, so part of him is cut off by what he stands behind.
+  // Right under the camera, staring up into it. Only in the hallway.
+  const placeClose = () => {
+    stalker = el('i', 'cam-stalker close');
+    for (const [ex, ey] of WATCHER_CLOSE.eyes) {
+      const lid = el('b');
+      lid.style.cssText = `left:${ex}%;top:${ey}%;width:${WATCHER_CLOSE.r * 2}%`;
+      stalker.append(lid);
+    }
+    stalker.style.setProperty('--blink', (4 + Math.random() * 3).toFixed(1) + 's');
+    layer.append(stalker);
+  };
   const place = () => {
     const spots = MANOR_CAMS[cur].hide;
     const [pose, x, y, h, cut] = spots[Math.floor(Math.random() * spots.length)];
@@ -6420,7 +6488,7 @@ function openManorCams(scene) {
   const lurk = () => {
     clearTimeout(lurkT);
     lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
-    if (!MANOR_CAMS[cur].hide) return;
+    if (!MANOR_CAMS[cur].hide || MANOR_CAMS[cur].still) return; // in the hallway he never moves while you watch
     if (stalker) {
       const gone = stalker;
       stalker = null;
@@ -6462,7 +6530,18 @@ function openManorCams(scene) {
     label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
     [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
     roomSound(c);
-    if (c.hide && Math.random() < 0.4) place();
+    // The hallway: he is only ever there when you switch to it, and then he stays until you switch away.
+    // Watch him there for 8 seconds, and the next time you come back he is right under the camera.
+    clearTimeout(stareT);
+    if (c.still) {
+      if (closeNext || Math.random() < 0.07) {
+        closeNext = false;
+        placeClose();
+      } else if (Math.random() < 0.4) {
+        place();
+        stareT = setTimeout(() => (closeNext = true), 8000);
+      }
+    } else if (c.hide && Math.random() < 0.4) place();
     clearTimeout(lurkT);
     lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
     if (n === 1 && !found.has(1)) layer.append(el('i', 'cam-lampglow'));
