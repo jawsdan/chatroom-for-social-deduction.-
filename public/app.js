@@ -6052,7 +6052,7 @@ const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
   { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
-  { name: 'CELLAR', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [['stand', 81, 59, 36, ''], ['crouch', 50, 53, 12, ''], ['corner', 42, 43, 25, ''], ['crouch', 80, 96, 24, '']] },
+  { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], hide: [['stand', 81, 59, 36, ''], ['crouch', 50, 53, 12, ''], ['corner', 42, 43, 25, ''], ['crouch', 80, 96, 24, '']] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], hide: [['corner', 86.5, 45, 31, ''], ['stand', 33, 47, 31, ''], ['crouch', 58, 63, 15, ''], ['crouch', 49, 48, 12, ''], ['stand', 14, 90, 50, 'l']] },
   { name: 'NO SIGNAL', dead: true },
 ];
@@ -6142,7 +6142,21 @@ const camSound = (() => {
     conv.connect(lp).connect(cam(c));
     return (halls[secs] = conv);
   };
+  // sound files, fetched once and kept
+  const bufs = {};
+  const getBuf = (c, url) => (bufs[url] = bufs[url] || fetch(url).then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).catch(() => (delete bufs[url], null)));
+  let run = 0, deepNode = null, ambNode = null;
+  const deepStop = () => {
+    if (!deepNode) return;
+    deepNode.onended = null;
+    try { deepNode.stop(); } catch {}
+    deepNode = null;
+  };
   const stop = () => {
+    run++;
+    deepStop();
+    try { ambNode?.stop(); } catch {}
+    ambNode = null;
     clearInterval(loop); // (also stops a timeout)
     loop = null;
     onFlick = null;
@@ -6165,12 +6179,28 @@ const camSound = (() => {
     stop,
     off() { stop(); bedOff(); }, // the monitor is switched off
     // the room's own sound, for as long as you watch it. flick(ms) is called at every lamp crackle.
-    room(kind, flick) {
+    room(kind, flick, amb) {
       stop();
       onFlick = flick || null;
       const c = ac();
       if (!c) return;
       bedOn(c); // the microphone is always open, even in a silent room
+      if (amb) {
+        // the room's own unease, round and round, far in the background (audio/<amb>.wav)
+        const mine = run;
+        getBuf(c, `audio/${amb}.wav?v=1`).then((buf) => {
+          if (!buf || mine !== run) return; // you already switched away
+          const n = c.createBufferSource();
+          n.buffer = buf;
+          n.loop = true;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.0001, c.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.07, c.currentTime + 1.5);
+          n.connect(g).connect(c.destination);
+          n.start();
+          ambNode = n;
+        });
+      }
       if (!kind) return;
       if (kind === 'tick') {
         // an old clock, from a real recording (audio/clock.wav): its tick, then its tock, once a second
@@ -6266,9 +6296,28 @@ const camSound = (() => {
       // not loaded yet: fetch it now and ring as soon as it is here
       fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => { chimeBuf = buf; ring(); }).catch(() => {});
     },
+    // He is right under the camera: a deep, echoing sound (audio/deep.mp3), played once. done() is called
+    // when it has played to the end; not if you switch away first.
+    deep(done) {
+      const c = ac();
+      if (!c) return;
+      const mine = run;
+      getBuf(c, 'audio/deep.mp3?v=1').then((buf) => {
+        if (!buf || mine !== run) return;
+        const n = c.createBufferSource();
+        n.buffer = buf;
+        const g = c.createGain();
+        g.gain.value = 0.85;
+        n.connect(g).connect(c.destination);
+        n.onended = () => { deepNode = null; done?.(); };
+        n.start();
+        deepNode = n;
+      });
+    },
     // fetch the sounds ahead of time, so the first click is not silent
     load() {
       const c = ac();
+      if (c) getBuf(c, 'audio/deep.mp3?v=1');
       if (!c || chimeBuf || chimeLoading) return;
       chimeLoading = true;
       fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (chimeBuf = buf)).catch(() => (chimeLoading = false));
@@ -6415,7 +6464,7 @@ function openManorCams(scene) {
   ui.append(pic, layer, noise, el('div', 'cam-lines'), hud, bar);
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
   for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
-  let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false;
+  let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false, hallDone = false;
   const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none');
   const leave = () => {
     clearTimeout(lurkT);
@@ -6469,6 +6518,17 @@ function openManorCams(scene) {
     }
     stalker.style.setProperty('--blink', (4 + Math.random() * 3).toFixed(1) + 's');
     layer.append(stalker);
+    // His sound plays out; then the picture breaks up, and he is gone. He does not come back to the
+    // hallway for as long as this monitor stays on.
+    hallDone = true;
+    const him = stalker;
+    camSound.deep(() => {
+      if (stalker !== him) return;
+      bugOut(() => {
+        him.remove();
+        if (stalker === him) stalker = null;
+      });
+    });
   };
   const place = () => {
     const spots = MANOR_CAMS[cur].hide;
@@ -6514,7 +6574,7 @@ function openManorCams(scene) {
     pic.style.opacity = '0.8';
     setTimeout(() => { glow.style.opacity = '1'; pic.style.opacity = ''; }, ms);
   };
-  const roomSound = (c) => camSound.room(c.sound === 'tick' && found.has(0) ? null : c.sound === 'buzz' && found.has(1) ? null : c.sound, lampFlick);
+  const roomSound = (c) => camSound.room(c.sound === 'tick' && found.has(0) ? null : c.sound === 'buzz' && found.has(1) ? null : c.sound, lampFlick, c.amb);
   const show = (n) => {
     cur = n;
     const c = MANOR_CAMS[n];
@@ -6533,7 +6593,9 @@ function openManorCams(scene) {
     // The hallway: he is only ever there when you switch to it, and then he stays until you switch away.
     // Watch him there for 8 seconds, and the next time you come back he is right under the camera.
     clearTimeout(stareT);
-    if (c.still) {
+    if (c.still && hallDone) {
+      // he has shown himself up close: the hallway stays empty now
+    } else if (c.still) {
       if (closeNext || Math.random() < 0.07) {
         closeNext = false;
         placeClose();
@@ -6559,7 +6621,7 @@ function openManorCams(scene) {
         hot.remove();
         if (part === 0) camSound.midnight(); // twelve strokes, then the clock is silent for good
         else if (part === 1) {
-          camSound.stop();
+          roomSound(c); // the lamp is silent now; the cellar's own sound goes on
           bugOut(() => { layer.querySelector('.cam-lampglow')?.remove(); setPic(c.img(found)); });
         } else if (found.has(2) && found.has(3)) bugOut(() => setPic(c.img(found)));
         else camSound.creak();
