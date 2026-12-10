@@ -3457,8 +3457,22 @@ io.on('connection', (socket) => {
   // The moderator removes a player from the game. Their role and protection are cleared.
   // Kick everyone and reset: all players (and bots) go back to the join screen,
   // everything is wiped and character picks are cleared.
-  socket.on('mod:kickAll', () => {
-    if (!isMod(socket)) return;
+  // Settings → Code. "wipe": everyone else is sent back to the join screen, everything is reset, and
+  // whoever typed it becomes the moderator. A way out when the game is stuck without a moderator.
+  socket.on('code:enter', (code) => {
+    const u = me();
+    if (!u) return;
+    if (String(code || '').trim().toLowerCase() !== 'wipe') return socket.emit('code:result', { ok: false, text: 'That code does nothing.' });
+    removeTestSeat();
+    modPlays = false;
+    socket.leave(TEST_ID);
+    moderatorId = null;
+    mutedNames.delete(key(u.name));
+    becomeModerator(socket);
+    socket.emit('code:result', { ok: true, text: 'Everyone was kicked. You are the moderator now.' });
+    kickEveryoneElse();
+  });
+  function kickEveryoneElse() {
     for (const u of [...users.values()]) {
       if (u.id === socket.id) continue;
       users.delete(u.id);
@@ -3474,6 +3488,10 @@ io.on('connection', (socket) => {
     systemLobby('🔄 The game was reset. Waiting for players to join.');
     socket.emit('game:reset');
     broadcastState();
+  }
+  socket.on('mod:kickAll', () => {
+    if (!isMod(socket)) return;
+    kickEveryoneElse();
   });
 
   socket.on('mod:kick', (name) => {

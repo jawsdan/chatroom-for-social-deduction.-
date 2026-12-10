@@ -4374,6 +4374,39 @@ const MENU_MODES = [
   ['trials', 'The Trials', 'The Witches are gathering for a dark ritual. Expose them before it is complete, or hide among the villagers and see it through.', 'mode-trials'],
 ];
 // A big menu button: icon, title and a small line under it.
+// Settings → Code: a box to type a code in. "wipe" kicks everyone and makes you the moderator.
+function openCodeBox() {
+  closeMainMenu();
+  openModal((card) => {
+    card.append(el('div', 'note-icon', '⌨️'), el('h2', '', 'Code'));
+    const form = el('form', 'code-form');
+    const inp = el('input');
+    inp.type = 'text';
+    inp.placeholder = 'Type a code';
+    inp.autocomplete = 'off';
+    inp.autocapitalize = 'off';
+    inp.spellcheck = false;
+    inp.maxLength = 40;
+    const out = el('p', 'hint', '');
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (!inp.value.trim()) return;
+      socket.once('code:result', (r) => {
+        out.textContent = r.text;
+        if (r.ok) setTimeout(closeModal, 1400);
+      });
+      socket.emit('code:enter', inp.value);
+      inp.value = '';
+    };
+    const row = el('div', 'actions');
+    const go = btn('btn-primary', 'Enter', () => {});
+    go.type = 'submit';
+    row.append(go, btn('btn-ghost', 'Close', closeModal));
+    form.append(inp, out, row);
+    card.append(form);
+    setTimeout(() => inp.focus(), 50);
+  });
+}
 function menuTab(icon, title, sub, onClick, cls = '') {
   const b = el('button', 'mm-tab ' + cls);
   b.type = 'button';
@@ -4597,6 +4630,7 @@ function renderMainMenu() {
       $('mainMenu').dataset.sig = '';
       renderMainMenu();
     }, 'mt-sfx'));
+    page.append(menuTab('⌨️', 'Code', 'Type a code', openCodeBox, 'mt-code'));
   } else if (menuPage === 'settings') {
     back('Game settings');
     page.append(menuTab('🎭', 'Game setup', randomizeOnStart ? 'Roles and difficulty · random roles at start' : 'Roles and difficulty · you hand out the roles', () => menuGo('roles'), 'mt-roles'));
