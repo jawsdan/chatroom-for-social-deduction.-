@@ -3194,8 +3194,26 @@ io.on('connection', (socket) => {
 
   // ---- Roles ----
   // The moderator's test seat: pick a role and look through that player's eyes, or go back.
-  socket.on('mod:playAs', ({ role, back, remove, phase: toPhase } = {}) => {
+  socket.on('mod:playAs', ({ role, back, remove, phase: toPhase, solo, end } = {}) => {
     if (socket.id !== moderatorId) return;
+    // A solo test game: starts straight away with whoever is here, no bots or other roles needed.
+    if (solo) {
+      if (gameState === 'running' || !users.has(TEST_ID)) return;
+      modPlays = true;
+      socket.join(TEST_ID);
+      beginGame(false);
+      socket.emit('notice', '🧪 Solo test game started. Use the Testing button to turn day and night.');
+      sendOwnThread(socket);
+      sendWolfHistoryToAll();
+      return broadcastState();
+    }
+    // End the test game from the test seat, back to the start menu (the test player stays).
+    if (end) {
+      if (gameState === 'waiting') return;
+      wipeEverything('The moderator ended the test game.');
+      sendOwnThread(socket);
+      return broadcastState();
+    }
     // While testing, the moderator can still turn day and night without switching back.
     if (toPhase === 'day' || toPhase === 'night') {
       if (gameState === 'running') setPhaseServer(toPhase);

@@ -2015,7 +2015,15 @@ function openTestBox() {
     if (testing && state.gameState === 'running') {
       const ph = el('div', 'actions');
       ph.append(btn('btn-ghost', '☀️ Make it day', () => (socket.emit('mod:playAs', { phase: 'day' }), closeModal())), btn('btn-ghost', '🌙 Make it night', () => (socket.emit('mod:playAs', { phase: 'night' }), closeModal())));
+      ph.append(btn('btn-ghost', '⏹ End test game', () => (socket.emit('mod:playAs', { end: true }), closeModal())));
       card.append(ph);
+    }
+    if (testing && state.gameState !== 'running') {
+      // No game yet: start one alone, without bots or other players.
+      card.append(el('p', 'hint', 'Start a game with just the test player to try day and night on your own:'));
+      const so = el('div', 'actions');
+      so.append(btn('btn-primary', '▶ Start solo test game', () => (socket.emit('mod:playAs', { solo: true }), closeModal())));
+      card.append(so);
     }
     if (testing && state.me.relic?.catalog) {
       // Relics: hand yourself anything, to try it out.
