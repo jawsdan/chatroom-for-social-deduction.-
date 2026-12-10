@@ -6053,8 +6053,8 @@ const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
   { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['corner', 71, 53, 29, ''], ['crouch', 55, 63, 13, ''], ['stand', 36.5, 62, 42, 'l'], ['crouch', 72, 95, 26, '']] },
-  { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]], still: true, hide: [['corner', 81.5, 59, 34, '']] },
-  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], still: true, hide: [['stand', 86, 46, 33, '']] },
+  { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
+  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]] },
   { name: 'NO SIGNAL', dead: true },
 ];
 // The sounds of the cameras, made on the spot (no sound files).
