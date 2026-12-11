@@ -6611,6 +6611,125 @@ const camSound = (() => {
     },
   };
 })();
+// The sounds of the manor room itself, while you stand in it looking for loot: one long ambience going
+// round and round, the hum of the old television, and now and then something in the house that moves.
+const manorSound = (() => {
+  let ctx = null, out = null, run = 0, watch = null, nextFx = null, last = '', ducked = false;
+  const bufs = {};
+  // [file, loudness, where it comes from (-1 left .. 1 right; null: anywhere), how often it is picked]
+  const FX = [
+    ['floor_creak_1', 0.5, null, 3], ['floor_creak_2', 0.5, null, 3], ['floor_creak_3', 0.5, null, 3],
+    ['structure_groan', 0.5, 0, 2], ['distant_wind_howl', 0.6, 0.5, 3], ['window_rattle', 0.5, 0.6, 2],
+    ['plaster_drop', 0.45, null, 2], ['rat_scurry', 0.4, null, 2], ['door_handle_jiggle', 0.45, -0.8, 1],
+    ['cabinet_scratching', 0.45, 0, 1], ['cabinet_thud', 0.5, 0, 1],
+  ];
+  const get = (name) => (bufs[name] = bufs[name] || fetch(`audio/manor/${name}.mp3?v=1`).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).catch(() => (bufs[name] = null)));
+  // A loop with no seam: each round fades in over the tail of the one before it.
+  const loop = (name, vol, fade, mine) => {
+    get(name).then((buf) => {
+      if (!buf || mine !== run) return;
+      const round = (at, first) => {
+        if (mine !== run) return;
+        const n = ctx.createBufferSource();
+        n.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(vol, at + (first ? 1.5 : fade));
+        g.gain.setValueAtTime(vol, at + buf.duration - fade);
+        g.gain.linearRampToValueAtTime(0.0001, at + buf.duration);
+        n.connect(g).connect(out);
+        n.start(at);
+        n.stop(at + buf.duration + 0.1);
+        const next = at + buf.duration - fade;
+        setTimeout(() => round(next, false), Math.max(0, (next - ctx.currentTime - 1) * 1000));
+      };
+      round(ctx.currentTime + 0.05, true);
+    });
+  };
+  const once = (name, vol, pan) => {
+    const mine = run;
+    get(name).then((buf) => {
+      if (!buf || mine !== run) return;
+      const n = ctx.createBufferSource();
+      n.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = vol;
+      let end = g;
+      if (ctx.createStereoPanner) {
+        end = ctx.createStereoPanner();
+        end.pan.value = pan ?? Math.random() * 1.6 - 0.8;
+        g.connect(end);
+      }
+      n.connect(g);
+      end.connect(out);
+      n.start();
+    });
+  };
+  const plan = (ms) => {
+    clearTimeout(nextFx);
+    const mine = run;
+    nextFx = setTimeout(() => {
+      if (mine !== run) return;
+      if (!ducked && !document.hidden) {
+        const pool = FX.filter((f) => f[0] !== last);
+        let pick = Math.random() * pool.reduce((a, f) => a + f[3], 0);
+        const f = pool.find((x) => (pick -= x[3]) < 0) || pool[0];
+        last = f[0];
+        once(f[0], f[1] * (0.75 + Math.random() * 0.5), f[2]);
+      }
+      plan(9000 + Math.random() * 14000);
+    }, ms);
+  };
+  const stop = () => {
+    run++;
+    clearInterval(watch);
+    clearTimeout(nextFx);
+    if (out && ctx) {
+      const o = out;
+      o.gain.cancelScheduledValues(ctx.currentTime);
+      o.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+      setTimeout(() => o.disconnect(), 900);
+    }
+    out = null;
+  };
+  return {
+    stop,
+    // the snow of the television as you bend down to it
+    burst() {
+      if (ctx && out) once('crt_static_burst', 0.6, 0.5);
+    },
+    start(scene) {
+      stop();
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        ctx.resume?.();
+      } catch {
+        return;
+      }
+      const mine = run;
+      const wake = () => ctx.resume?.();
+      scene.addEventListener('pointerdown', wake);
+      out = ctx.createGain();
+      out.gain.value = 1;
+      out.connect(ctx.destination);
+      ducked = false;
+      loop('ambience', 0.55, 3, mine);
+      loop('hum', 0.2, 1, mine);
+      for (const f of FX) get(f[0]);
+      get('crt_static_burst');
+      plan(5000 + Math.random() * 5000);
+      // Gone from the room: silence. Sitting at the monitor: the room is only faintly there behind the cameras' own sound.
+      watch = setInterval(() => {
+        if (mine !== run) return;
+        if (!scene.isConnected) return stop();
+        const d = !!scene.querySelector('.cam-ui');
+        if (d === ducked) return;
+        ducked = d;
+        out.gain.setTargetAtTime(d ? 0.12 : 1, ctx.currentTime, 0.4);
+      }, 300);
+    },
+  };
+})();
 function openManorCams(scene) {
   const takenNotes = new Set(); // picked up in this sitting, before the game has told us so
   if (scene.querySelector('.cam-ui')) return;
@@ -6973,6 +7092,8 @@ function exploreScene(x) {
     pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
     waitForPic(pan, `img/relics/room-${roomLoc}.webp`);
     pan.classList.add('loc-' + roomLoc);
+    if (roomLoc === 'manor') manorSound.start(scene);
+    else manorSound.stop();
     const lights = RELIC_LIGHTS[roomLoc];
     if (lights) {
       if (lights.dim) { const d = el('i', 'ex-dim'); d.style.setProperty('--dim', lights.dim); pan.append(d); }
@@ -7036,7 +7157,7 @@ function exploreScene(x) {
       cam.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return;
         turn = 0;
-        enter(() => openManorCams(scene));
+        enter(() => { manorSound.burst(); openManorCams(scene); });
       };
       pan.append(cam);
     }
