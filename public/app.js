@@ -6751,7 +6751,13 @@ const roomSound = (() => {
       // Gone from the room: silence. Sitting at the monitor: the room is only faintly there behind the cameras' own sound.
       watch = setInterval(() => {
         if (mine !== run) return;
-        if (!scene.isConnected) return stop();
+        if (!scene.isConnected || !scene.getClientRects().length) {
+          // the window was closed (it is only hidden, not taken away): you are back in the village
+          stop();
+          if (scene.querySelector('.cam-ui')) camSound.off();
+          scene.querySelectorAll('video').forEach((v) => v.pause());
+          return;
+        }
         const d = !!scene.querySelector('.cam-ui');
         if (d === ducked) return;
         ducked = d;
