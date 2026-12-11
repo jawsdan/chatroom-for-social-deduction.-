@@ -3690,9 +3690,8 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 @keyframes exBolt { 0%, 60%, 61.6%, 63.4%, 68%, 100% { opacity: 0; } 60.6% { opacity: 1; } 62.2% { opacity: 0.25; } 62.8% { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .ex-light, .ex-dim, .ex-bolt { animation: none; } }
 /* the manor's secret: an old monitor in the room, and the camera screen it opens */
-.ex-cam { position: absolute; left: 59.5%; top: 58.5%; width: 4.4%; aspect-ratio: 1.15; padding: 0; min-height: 0; border: 2px solid #2b2733; border-radius: 14%; background: linear-gradient(160deg, #1a1720, #08070c); box-shadow: 0 6px 8px rgba(0, 0, 0, 0.7); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ex-cam i { position: absolute; inset: 12% 12% 24% 12%; border-radius: 12%; background: repeating-linear-gradient(0deg, rgba(190, 255, 210, 0.5) 0 1px, rgba(20, 40, 30, 0.9) 1px 3px); animation: exCamTv 0.3s steps(3) infinite; box-shadow: 0 0 8px rgba(150, 255, 190, 0.45); }
-.ex-cam::after { content: ''; position: absolute; right: 12%; bottom: 7%; width: 8%; aspect-ratio: 1; border-radius: 50%; background: #ff3b3b; animation: camRec 1.4s steps(2) infinite; }
+.ex-cam { position: absolute; left: 74.2%; top: 57.5%; width: 5.6%; aspect-ratio: 1.11; padding: 0; min-height: 0; border: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* the old television painted into the corner of the manor picture */
+.ex-cam i { position: absolute; left: 8%; top: 15%; width: 51%; height: 56%; border-radius: 22%; background: repeating-linear-gradient(0deg, rgba(190, 255, 210, 0.16) 0 1px, transparent 1px 3px); animation: exCamTv 0.3s steps(3) infinite; box-shadow: 0 0 10px 2px rgba(150, 255, 190, 0.16); pointer-events: none; }
 .ex-room.picked .ex-cam { opacity: 0; pointer-events: none; }
 @keyframes exCamTv { to { background-position: 0 3px; } }
 .cam-ui { position: absolute; inset: 0; z-index: 9; background: #000; overflow: hidden; font-family: ui-monospace, 'Courier New', monospace; color: #d7ffe2; user-select: none; -webkit-user-select: none; }
