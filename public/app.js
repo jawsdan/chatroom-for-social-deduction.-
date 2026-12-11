@@ -6220,7 +6220,7 @@ const MANOR_CAMS = [
   { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], paper: ['dia3', 74.5, 53, 6, 7, 58.5] }, // paper: note, left, top, width, height, top once the painting has fallen
   { name: 'NO SIGNAL', dead: true },
-  { name: 'PANTRY', tape: 'cam-tape' }, // one recording, shown once to each player; after that only snow
+  { name: 'PANTRY', tape: ['cam-tape1', 'cam-tape2'] }, // one of these recordings, picked at random, shown once to each player; after that only snow
 ];
 // The sounds of the cameras, made on the spot (no sound files).
 const camSound = (() => {
@@ -6801,7 +6801,7 @@ function openManorCams(scene) {
     clearTimeout(layer._swapT);
     layer._swapT = setTimeout(() => layer.classList.remove('swap'), 360);
     setPic(c.tape ? null : c.dead ? (open ? (taken ? 'cam-red-open' : 'cam-red') : null) : c.img(found));
-    if (c.tape && !tapeDone && !mine().tape) playTape(c.tape);
+    if (c.tape && !tapeDone && !mine().tape) playTape(c.tape[Math.floor(Math.random() * c.tape.length)]);
     label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
     [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
     roomSound(c);
