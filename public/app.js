@@ -6756,6 +6756,10 @@ function openManorCams(scene) {
     ui.classList.remove('switch');
     void ui.offsetWidth;
     ui.classList.add('switch'); // a burst of snow as the picture changes
+    // nothing in the room may show through the snow before the picture itself does
+    layer.classList.add('swap');
+    clearTimeout(layer._swapT);
+    layer._swapT = setTimeout(() => layer.classList.remove('swap'), 360);
     setPic(c.dead ? (open ? (taken ? 'cam-red-open' : 'cam-red') : null) : c.img(found));
     label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
     [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
