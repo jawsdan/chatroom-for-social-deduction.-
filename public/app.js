@@ -3540,6 +3540,7 @@ function buildRelicBox(card) {
   card.innerHTML = '';
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
+  for (const L of state.relics || []) if (RELIC_SPOTS[L.id]) new Image().src = `img/relics/room-${L.id}.webp`; // have the rooms ready before one is opened
   card.append(el('p', 'hint', r.free ? '🧪 Test player: no limits. Go anywhere, as many times as you like.' : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place to look inside. You can still turn back until you search something there. Exploring replaces your ability tonight, and you can only search one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
   const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380], ruins: [520, 720, 440, 290] };
@@ -6133,6 +6134,16 @@ const RELIC_NOTES = {
   inv2: ['manor', 37, 76, 4.2, -20, 'lie', 1],
   inv3: ['manor', 88, 86, 4, 24, 'lie', 0],
 };
+// Things you can press in a picture stay hidden until the picture itself is there, so they cannot be
+// spotted floating on an empty background while it loads.
+function waitForPic(box, url) {
+  box.dataset.pic = url;
+  box.classList.add('pic-wait');
+  const im = new Image();
+  im.onload = im.onerror = () => box.dataset.pic === url && box.classList.remove('pic-wait');
+  im.src = url;
+  if (im.complete && im.naturalWidth) box.classList.remove('pic-wait');
+}
 // A note you have just picked up, held in front of you over the scene.
 function holdNote(scene, id) {
   const story = NOTE_STORIES.find((st) => st.parts.includes(id));
@@ -6618,7 +6629,12 @@ function openManorCams(scene) {
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
   for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
   let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false, hallDone = false;
-  const setPic = (name) => (pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none');
+  const setPic = (name) => {
+    pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none';
+    if (name) waitForPic(layer, `img/relics/${name}.webp?v=2`);
+    else layer.classList.remove('pic-wait');
+  };
+  for (const n of ['cam-hall', 'cam-cellar', 'cam-library']) new Image().src = `img/relics/${n}.webp?v=2`;
   const leave = () => {
     clearTimeout(lurkT);
     clearTimeout(stareT);
@@ -6895,6 +6911,7 @@ function exploreScene(x) {
     room.append(pan);
     const roomLoc = RELIC_SPOTS[x.loc] ? x.loc : 'warehouse';
     pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
+    waitForPic(pan, `img/relics/room-${roomLoc}.webp`);
     pan.classList.add('loc-' + roomLoc);
     const lights = RELIC_LIGHTS[roomLoc];
     if (lights) {

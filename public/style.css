@@ -3855,3 +3855,4 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .nr-missing { margin-top: 8px; padding: 60px 20px; border: 2px dashed rgba(255, 255, 255, 0.25); border-radius: 10px; white-space: pre-line; opacity: 0.8; font-style: italic; }
 .ex-note.cam-page { z-index: 4; filter: brightness(0.7) saturate(0.55) contrast(1.1); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8), 0 0 12px 3px rgba(200, 255, 220, 0.22); animation: none; }
 .ex-note.cam-page:hover { filter: brightness(1) saturate(0.7); }
+.ex-pan.pic-wait > *, .cam-layer.pic-wait > * { visibility: hidden !important; }
