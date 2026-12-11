@@ -6131,7 +6131,7 @@ const RELIC_NOTES = {
   inv1: ['manor', 31, 66.5, 2.6, 18, 'lie'],
   // these two are only seen through the manor's cameras: the last number is the camera (x, y, width in % of its picture)
   inv2: ['manor', 37, 76, 4.2, -20, 'lie', 1],
-  inv3: ['manor', 62.5, 87, 4.4, 14, 'lie', 0],
+  inv3: ['manor', 88, 86, 4, 24, 'lie', 0],
 };
 // A note you have just picked up, held in front of you over the scene.
 function holdNote(scene, id) {
