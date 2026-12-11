@@ -105,7 +105,9 @@ const trialsMode = () => !!window.TRIALS;
 const relicsMode = () => !!window.RELICS;
 // The new mode borrows the Relics screens, without exploring, coins, items or the merchant.
 const sickoMode = () => !!window.SICKO;
-const relicsLook = () => relicsMode() || sickoMode();
+// The Original game wears the Relics screens too, also without exploring, coins, items or the merchant.
+const plainLook = () => sickoMode() || !!window.CLASSICLOOK;
+const relicsLook = () => relicsMode() || plainLook();
 const modeName = () => (sickoMode() ? 'Sicko' : relicsMode() ? 'Relics' : trialsMode() ? 'The Trials' : dkMode() ? 'The Dark Knight' : 'Original');
 // The Trials has its own four roles. They play like roles we already have, under their own names:
 // Villager (Civilian), Priest (Doctor), Witch (Werewolf) and the Demon.
@@ -124,10 +126,12 @@ const SICKO_OWN = 'You are the only villain, alone against the whole village. St
 const SICKO_SOLO = 'You are on your own team, against everyone. You do not kill with your own hands: each night, pick a player and give them a task. They get it in the morning. If you decide they failed it, they die the next night. You win when all your rivals are gone: the village, the wolves and the Mafia. A Detective sees you as evil.';
 function applyGameMode(mode) {
   // Relics plays like the Original game, with places to explore at night.
-  if ((mode === 'relics') !== !!window.RELICS || (mode === 'sicko') !== !!window.SICKO) {
+  const classicLook = mode !== 'relics' && mode !== 'sicko' && mode !== 'trials' && mode !== 'darkknight';
+  if ((mode === 'relics') !== !!window.RELICS || (mode === 'sicko') !== !!window.SICKO || classicLook !== !!window.CLASSICLOOK) {
     window.RELICS = mode === 'relics';
     window.SICKO = mode === 'sicko';
-    document.body.classList.toggle('mode-relics', window.RELICS || window.SICKO);
+    window.CLASSICLOOK = classicLook;
+    document.body.classList.toggle('mode-relics', window.RELICS || window.SICKO || classicLook);
     document.body.classList.toggle('mode-sicko', window.SICKO);
     document.querySelectorAll('[data-sig]').forEach((e) => (e.dataset.sig = ''));
   }
@@ -4579,7 +4583,7 @@ function renderMainMenu() {
     }
     // 2. Moderator: everything that changes the game sits in Game settings. Players see the game mode.
     const modeIcon = el('img');
-    modeIcon.src = sickoMode() ? 'img/roles/sicko.webp' : relicsLook() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
+    modeIcon.src = sickoMode() ? 'img/roles/sicko.webp' : relicsMode() ? 'img/roles/mode-relics.webp' : trialsMode() ? 'img/roles/mode-trials.webp' : ROLE_IMG[dkMode() ? 'dkjoker' : 'werewolf'];
     modeIcon.alt = '';
     if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Game setup · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
@@ -7444,7 +7448,7 @@ function renderRelicUI() {
     n.id = 'relicSide';
     document.querySelector('#sideLeft .nav').after(n);
   }
-  if (sickoMode()) $('relicItems')?.remove();
+  if (plainLook()) $('relicItems')?.remove();
   else if (!$('relicItems')) {
     const it = el('section', 'card relic-items');
     it.id = 'relicItems';
@@ -7480,8 +7484,8 @@ function renderRelicUI() {
     bar.dataset.sig = '';
     renderRelicUI();
   }, !!state.me.action && state.phase === 'night');
-  if (!sickoMode()) tab('box', 'Items', false, () => $('coinNav').onclick());
-  if (!sickoMode()) tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
+  if (!plainLook()) tab('box', 'Items', false, () => $('coinNav').onclick());
+  if (!plainLook()) tab('cart', 'Shop', false, () => (state.merchant ? $('merchantNav').onclick() : toast('🛒 The merchant is not in the village. He comes every third day.')), !!state.merchant);
   const right = el('div', 'rb-right');
   const coin = el('button', 'rb-pill rb-coins');
   coin.type = 'button';
@@ -7496,7 +7500,7 @@ function renderRelicUI() {
   gear.innerHTML = relicIcon('gear');
   gear.setAttribute('aria-label', 'Menu');
   gear.onclick = openMainMenu;
-  if (sickoMode()) right.append(pl, gear);
+  if (plainLook()) right.append(pl, gear);
   else right.append(coin, pl, gear);
   bar.append(who, tabs, right);
   keepPics(bar, oldPics);
@@ -7607,7 +7611,7 @@ function renderRelicPhone() {
     document.body.classList.remove('relic-page');
     return;
   }
-  if (sickoMode() && (relicTab === 'items' || relicTab === 'shop')) relicTab = 'lobby';
+  if (plainLook() && (relicTab === 'items' || relicTab === 'shop')) relicTab = 'lobby';
   let top = $('relicPTop');
   if (!top) {
     top = el('div', 'rp-top');
@@ -7651,7 +7655,7 @@ function renderRelicPhone() {
   coin.append(el('span', '', r ? String(r.coins) : '–'));
   coin.onclick = () => (amMod() ? openRelicBox() : $('coinNav').onclick());
   const row1 = el('div', 'rph-row');
-  if (sickoMode()) row1.append(who);
+  if (plainLook()) row1.append(who);
   else row1.append(who, coin);
   const day = el('div', 'rp-day' + (night ? ' night' : ''));
   const dt = el('div', 'rp-day-text');
@@ -7688,8 +7692,8 @@ function renderRelicPhone() {
   };
   tab('home', 'Lobby', relicTab === 'lobby', go('lobby'));
   tab('star', 'Abilities', relicTab === 'abilities', go('abilities'), alert || !state.moderator);
-  if (!sickoMode()) tab('box', 'Items', relicTab === 'items', go('items'));
-  if (!sickoMode()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
+  if (!plainLook()) tab('box', 'Items', relicTab === 'items', go('items'));
+  if (!plainLook()) tab('cart', 'Shop', relicTab === 'shop', go('shop'), !!state.merchant);
   tab('users', 'Players', relicTab === 'players', go('players'));
   keepPics(tabs, oldPics);
 }
