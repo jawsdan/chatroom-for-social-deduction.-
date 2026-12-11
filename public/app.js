@@ -6130,7 +6130,7 @@ const RELIC_NOTES = {
   hag2: ['hut', 85.6, 42.6, 2.5, 12, 'lie'],
 };
 // The stories the pages belong to, in reading order.
-const NOTE_STORIES = [{ id: 'hag', title: 'The torn diary', parts: ['hag1', 'hag2'] }];
+const NOTE_STORIES = [{ id: 'hag', title: "The Witch's Note", parts: ['hag1', 'hag2'] }];
 const myNotes = () => state?.me?.relic?.notes || [];
 // Read a page (or see which one is missing), and leaf through the rest of its story.
 function openNote(id) {
