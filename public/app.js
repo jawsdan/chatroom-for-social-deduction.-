@@ -6611,19 +6611,33 @@ const camSound = (() => {
     },
   };
 })();
-// The sounds of the manor room itself, while you stand in it looking for loot: one long ambience going
-// round and round, the hum of the old television, and now and then something in the house that moves.
-const manorSound = (() => {
-  let ctx = null, out = null, run = 0, watch = null, nextFx = null, last = '', ducked = false;
+// The sounds of a room while you stand in it looking for loot: one long ambience going round and round,
+// a second quiet loop under it, and now and then something that moves (audio/<place>/<name>.mp3).
+// fx: [file, loudness, where it comes from (-1 left .. 1 right; null: anywhere), how often it is picked]
+// search: what each of the three spots sounds like when you dig into it (one is picked if there are several)
+const ROOM_SOUNDS = {
+  manor: {
+    loops: [['ambience', 0.55, 3], ['hum', 0.2, 1]], // the hum is the old television in the corner
+    fx: [
+      ['floor_creak_1', 0.5, null, 3], ['floor_creak_2', 0.5, null, 3], ['floor_creak_3', 0.5, null, 3],
+      ['structure_groan', 0.5, 0, 2], ['distant_wind_howl', 0.6, 0.5, 3], ['window_rattle', 0.5, 0.6, 2],
+      ['plaster_drop', 0.45, null, 2], ['rat_scurry', 0.4, null, 2], ['door_handle_jiggle', 0.45, -0.8, 1],
+      ['cabinet_scratching', 0.45, 0, 1], ['cabinet_thud', 0.5, 0, 1],
+    ],
+    extra: ['crt_static_burst'],
+  },
+  forest: {
+    loops: [['ambience', 0.55, 3], ['drone', 0.3, 3]],
+    fx: [['owl_distant', 0.5, null, 3], ['twig_snap_offscreen', 0.5, null, 3], ['tree_creak', 0.45, null, 3], ['canopy_gust', 0.5, 0, 3], ['firefly_chime', 0.3, null, 2]],
+    search: [['search_bushes_1', 'search_bushes_2'], ['search_leaves_1', 'search_leaves_2'], ['search_rock']],
+    click: 'ui_click',
+    whoosh: 'pan_whoosh',
+  },
+};
+const roomSound = (() => {
+  let ctx = null, out = null, run = 0, watch = null, nextFx = null, last = '', ducked = false, loc = 'manor', FX = [], whooshAt = 0;
   const bufs = {};
-  // [file, loudness, where it comes from (-1 left .. 1 right; null: anywhere), how often it is picked]
-  const FX = [
-    ['floor_creak_1', 0.5, null, 3], ['floor_creak_2', 0.5, null, 3], ['floor_creak_3', 0.5, null, 3],
-    ['structure_groan', 0.5, 0, 2], ['distant_wind_howl', 0.6, 0.5, 3], ['window_rattle', 0.5, 0.6, 2],
-    ['plaster_drop', 0.45, null, 2], ['rat_scurry', 0.4, null, 2], ['door_handle_jiggle', 0.45, -0.8, 1],
-    ['cabinet_scratching', 0.45, 0, 1], ['cabinet_thud', 0.5, 0, 1],
-  ];
-  const get = (name) => (bufs[name] = bufs[name] || fetch(`audio/manor/${name}.mp3?v=1`).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).catch(() => (bufs[name] = null)));
+  const get = (name, at = loc) => (bufs[at + '/' + name] = bufs[at + '/' + name] || fetch(`audio/${at}/${name}.mp3?v=1`).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).catch(() => (bufs[at + '/' + name] = null)));
   // A loop with no seam: each round fades in over the tail of the one before it.
   const loop = (name, vol, fade, mine) => {
     get(name).then((buf) => {
@@ -6698,8 +6712,26 @@ const manorSound = (() => {
     burst() {
       if (ctx && out) once('crt_static_burst', 0.6, 0.5);
     },
-    start(scene) {
+    // digging into one of the three spots
+    search(n) {
+      const names = ROOM_SOUNDS[loc]?.search?.[n];
+      if (ctx && out && names) once(names[Math.floor(Math.random() * names.length)], 0.7, [-0.5, 0, 0.5][n]);
+    },
+    click() {
+      if (ctx && out && ROOM_SOUNDS[loc]?.click) once(ROOM_SOUNDS[loc].click, 0.4, 0);
+    },
+    // turning your head: dir -1 left, 1 right. Not more than once in a while.
+    whoosh(dir) {
+      if (!ctx || !out || !ROOM_SOUNDS[loc]?.whoosh || Date.now() - whooshAt < 1400) return;
+      whooshAt = Date.now();
+      once(ROOM_SOUNDS[loc].whoosh, 0.22, dir * 0.6);
+    },
+    start(scene, where) {
       stop();
+      const cfg = ROOM_SOUNDS[where];
+      if (!cfg) return;
+      loc = where;
+      FX = cfg.fx;
       try {
         ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
         ctx.resume?.();
@@ -6713,10 +6745,8 @@ const manorSound = (() => {
       out.gain.value = 1;
       out.connect(ctx.destination);
       ducked = false;
-      loop('ambience', 0.55, 3, mine);
-      loop('hum', 0.2, 1, mine);
-      for (const f of FX) get(f[0]);
-      get('crt_static_burst');
+      for (const [name, vol, fade] of cfg.loops) loop(name, vol, fade, mine);
+      for (const name of [...FX.map((f) => f[0]), ...(cfg.extra || []), ...(cfg.search || []).flat(), cfg.click, cfg.whoosh]) if (name) get(name);
       plan(5000 + Math.random() * 5000);
       // Gone from the room: silence. Sitting at the monitor: the room is only faintly there behind the cameras' own sound.
       watch = setInterval(() => {
@@ -7092,8 +7122,7 @@ function exploreScene(x) {
     pan.style.backgroundImage = `url(img/relics/room-${roomLoc}.webp)`;
     waitForPic(pan, `img/relics/room-${roomLoc}.webp`);
     pan.classList.add('loc-' + roomLoc);
-    if (roomLoc === 'manor') manorSound.start(scene);
-    else manorSound.stop();
+    roomSound.start(scene, roomLoc); // silence, in a place that has no sounds of its own yet
     const lights = RELIC_LIGHTS[roomLoc];
     if (lights) {
       if (lights.dim) { const d = el('i', 'ex-dim'); d.style.setProperty('--dim', lights.dim); pan.append(d); }
@@ -7157,7 +7186,7 @@ function exploreScene(x) {
       cam.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return;
         turn = 0;
-        enter(() => { manorSound.burst(); openManorCams(scene); });
+        enter(() => { roomSound.burst(); openManorCams(scene); });
       };
       pan.append(cam);
     }
@@ -7165,7 +7194,7 @@ function exploreScene(x) {
       const a = el('button', 'ex-look ' + (d < 0 ? 'left' : 'right'), d < 0 ? '‹' : '›');
       a.type = 'button';
       a.setAttribute('aria-label', d < 0 ? 'Look left' : 'Look right');
-      a.onpointerdown = (e) => { e.stopPropagation(); turn = d * 1.2; };
+      a.onpointerdown = (e) => { e.stopPropagation(); turn = d * 1.2; roomSound.whoosh(d); };
       a.onpointerup = a.onpointercancel = () => (turn = 0);
       a.onpointerleave = (e) => e.pointerType !== 'mouse' && (turn = 0);
       a.onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && (look = Math.max(0, Math.min(1, look + d * 0.5)));
@@ -7191,7 +7220,9 @@ function exploreScene(x) {
         dragX = e.clientX;
       } else if (e.pointerType === 'mouse') {
         const f = (e.clientX - r.left) / r.width;
+        const was = turn;
         turn = f < 0.28 ? -(0.28 - f) / 0.28 : f > 0.72 ? (f - 0.72) / 0.28 : 0;
+        if (!was && turn) roomSound.whoosh(Math.sign(turn));
       }
     };
     room.onpointerdown = (e) => {
@@ -7209,7 +7240,9 @@ function exploreScene(x) {
       sp.append(tag);
       sp.onclick = () => {
         if (room.classList.contains('picked') || dragged > 10) return; // a drag to look around is not a tap
+        roomSound.click();
         enter(() => {
+        roomSound.search(n);
         room.classList.add('picked');
         sp.classList.add('opened');
         hint.classList.add('hidden');
