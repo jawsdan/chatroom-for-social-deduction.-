@@ -3398,6 +3398,34 @@ function refreshMerchantBox() {
   card.innerHTML = '';
   buildMerchantBox(card);
 }
+// The shop's pictures are made once, decoded straight away and kept in the page (parked out of sight),
+// like the role pictures: built fresh each time, the merchant turned up a moment after his own stall.
+const SHOP_KEPT = new Map();
+function shopKept(src, cls) {
+  let im = SHOP_KEPT.get(src);
+  if (!im) {
+    im = new Image();
+    im.alt = '';
+    im.draggable = false;
+    im.decoding = 'sync';
+    im.dataset.keep = '1';
+    im.src = src;
+    im.decode?.().catch(() => {});
+    SHOP_KEPT.set(src, im);
+    picPark().append(im);
+  }
+  im.className = cls || '';
+  return im;
+}
+// Have everything in the shop ready before it is opened: the merchant, the coin, the objects and the two stalls.
+let shopWarm = false;
+function warmShop() {
+  if (shopWarm) return;
+  shopWarm = true;
+  shopKept('img/relics/shop-merchant.webp?v=1', 'shop-guy');
+  for (const n of ['coins-few', 'cross', 'paw', 'key', 'book', 'grimoire']) shopKept(`img/relics/${n}.webp`);
+  for (const n of ['shop-stall', 'shop-auction']) new Image().src = `img/relics/${n}.webp?v=1`;
+}
 function buildMerchantBox(card) {
   const m = state.merchant;
   const r = state.me.relic;
@@ -3407,6 +3435,7 @@ function buildMerchantBox(card) {
   const can = !mod && r && !r.dead && state.phase === 'day';
   const coin = () => {
     const c = el('img', 'shop-coin');
+    c.decoding = 'sync';
     c.src = 'img/relics/coins-few.webp';
     c.alt = 'coins';
     return c;
@@ -3418,6 +3447,7 @@ function buildMerchantBox(card) {
     const pic = ['cross', 'paw', 'key', 'book', 'grimoire'].includes(it.id) ? it.id : null;
     if (pic) {
       const im = el('img');
+      im.decoding = 'sync';
       im.src = `img/relics/${pic}.webp`;
       im.alt = '';
       tile.append(im);
@@ -3433,10 +3463,7 @@ function buildMerchantBox(card) {
   x.onclick = closeModal;
   const sign = el('div', 'shop-sign');
   sign.append(el('span', 'shop-sign-cart', '🛒'), el('h2', '', "Merchant's Shop"));
-  const guy = el('img', 'shop-guy');
-  guy.src = 'img/relics/shop-merchant.webp?v=1';
-  guy.alt = '';
-  guy.draggable = false;
+  const guy = shopKept('img/relics/shop-merchant.webp?v=1', 'shop-guy'); // made once and kept ready: he is there the moment the stall is
   const say = el('div', 'shop-say');
   const panel = el('div', 'shop-panel');
   if (m.kind === 'sale') {
@@ -7407,6 +7434,7 @@ function keepPics(root, old) {
   }
 }
 function renderRelicUI() {
+  if (relicsMode()) warmShop();
   renderRelicPhone();
   const on = relicsLook() && !!state && !isPhone();
   document.body.classList.toggle('relic-ui', on);
