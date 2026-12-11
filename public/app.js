@@ -2030,6 +2030,19 @@ function openTestBox() {
       card.append(so);
     }
     if (testing && state.me.relic?.catalog) {
+      // The real players in the game (a solo test run included: whoever has joined is in it): hand them things, or free them of every limit on exploring.
+      if (state.me.relic.others?.length) {
+        card.append(el('p', 'hint', 'The other players: give them items, or god mode (explore anywhere without a key or rest, as often as they like):'));
+        const list = el('div', 'db-list');
+        for (const o of state.me.relic.others) {
+          const orow = el('div', 'db-row');
+          orow.append(avatar(o.name, 'sm'), el('span', 'db-name', o.name), el('span', 'db-state', `🪙 ${o.coins}`));
+          orow.append(btn('btn-ghost give-btn', '＋ Give', () => openModGiveBox(o.name)));
+          orow.append(btn('btn-ghost give-btn god-btn' + (o.god ? ' on' : ''), o.god ? '⚡ God: on' : '⚡ God: off', () => (socket.emit('mod:god', { to: o.name, on: !o.god }), setTimeout(openTestBox, 300))));
+          list.append(orow);
+        }
+        card.append(list);
+      }
       // Relics: hand yourself anything, to try it out.
       card.append(el('p', 'hint', 'Give yourself an item:'));
       const gifts = el('div', 'test-gifts');
@@ -2043,19 +2056,6 @@ function openTestBox() {
         gifts.append(g);
       }
       card.append(gifts);
-      // ...and the real players in the game: hand them things, or free them of every limit on exploring.
-      if (state.me.relic.others?.length) {
-        card.append(el('p', 'hint', 'The other players: give them items, or god mode (explore anywhere without a key or rest, as often as they like):'));
-        const list = el('div', 'db-list');
-        for (const o of state.me.relic.others) {
-          const orow = el('div', 'db-row');
-          orow.append(avatar(o.name, 'sm'), el('span', 'db-name', o.name), el('span', 'db-state', `🪙 ${o.coins}`));
-          orow.append(btn('btn-ghost give-btn', '＋ Give', () => openModGiveBox(o.name)));
-          orow.append(btn('btn-ghost give-btn god-btn' + (o.god ? ' on' : ''), o.god ? '⚡ God: on' : '⚡ God: off', () => (socket.emit('mod:god', { to: o.name, on: !o.god }), setTimeout(openTestBox, 300))));
-          list.append(orow);
-        }
-        card.append(list);
-      }
     }
     const row = el('div', 'actions');
     if (testing) row.append(btn('btn-primary', '🛡️ Back to moderator', () => (socket.emit('mod:playAs', { back: true }), closeModal())));
