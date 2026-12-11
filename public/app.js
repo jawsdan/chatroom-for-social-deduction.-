@@ -6687,6 +6687,11 @@ const ROOM_SOUNDS = {
     ],
     extra: ['crt_static_burst'],
   },
+  graveyard: {
+    loops: [['ambience', 0.55, 3]],
+    fx: [['iron_gate_creak', 0.45, null, 1], ['distant_bell_toll', 0.5, 0, 1]],
+    every: [14000, 20000], // only two sounds here: leave more quiet between them
+  },
   forest: {
     loops: [['ambience', 0.55, 3], ['drone', 0.3, 3]],
     fx: [['owl_distant', 0.5, null, 3], ['twig_snap_offscreen', 0.5, null, 3], ['tree_creak', 0.45, null, 3], ['canopy_gust', 0.5, 0, 3], ['firefly_chime', 0.3, null, 2]],
@@ -6752,7 +6757,8 @@ const roomSound = (() => {
         last = f[0];
         once(f[0], f[1] * (0.75 + Math.random() * 0.5), f[2]);
       }
-      plan(9000 + Math.random() * 14000);
+      const [least, more] = ROOM_SOUNDS[loc]?.every || [9000, 14000];
+      plan(least + Math.random() * more);
     }, ms);
   };
   const stop = () => {
