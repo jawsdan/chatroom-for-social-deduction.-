@@ -5905,7 +5905,7 @@ document.addEventListener('pointerover', (e) => {
   if (t === sfxLast) return;
   sfxLast = t;
   if (!t || t.disabled || !sfxOn) return;
-  if (t.matches('.ex-cam, .ex-shelf, .cam-hot')) return; // hidden secrets: no sound may give them away
+  if (t.matches('.ex-cam, .ex-shelf, .cam-hot, .ex-note')) return; // hidden secrets: no sound may give them away
   const now = performance.now();
   if (now - sfxAt < 45) return; // sweeping over a list: not a machine gun
   sfxAt = now;
