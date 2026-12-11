@@ -3838,8 +3838,8 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .ex-note:hover, .ex-note:focus-visible { filter: brightness(1.15); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), 0 0 20px 7px rgba(255, 226, 150, 0.75); }
 @keyframes exNote { 50% { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), 0 0 20px 6px rgba(255, 226, 150, 0.6); } }
 .ex-room.picked .ex-note { opacity: 0; pointer-events: none; }
-.ex-read { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; background: rgba(5, 4, 10, 0.88); animation: fade 0.25s; }
-.ex-read img { max-width: 100%; max-height: calc(100% - 92px); border-radius: 6px; box-shadow: 0 10px 30px #000; }
+.ex-read { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; gap: 8px; padding: 10px; background: rgba(5, 4, 10, 0.88); animation: fade 0.25s; }
+.ex-read img { width: min(100%, 520px); flex: none; border-radius: 6px; box-shadow: 0 10px 30px #000; }
 .ex-read p { margin: 0; color: #e9dcc0; font-size: 0.82rem; text-align: center; }
 .tiles-heads { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .tiles-heads .tiles-head { align-self: auto; opacity: 0.75; }
@@ -3849,5 +3849,9 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .tile.note.missing { background: rgba(60, 50, 38, 0.85); color: #cbbd9f; border-style: dashed; }
 .modal-card.note-read { width: min(560px, 100%); }
 .nr-kicker { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.75; }
-.nr-page { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; margin-top: 8px; }
+.nr-scroll { max-height: 64vh; overflow-y: auto; margin-top: 8px; border-radius: 8px; }
+.nr-page { display: block; width: 100%; }
+.ex-read .btn-primary { position: sticky; bottom: 4px; flex: none; box-shadow: 0 4px 14px #000; }
 .nr-missing { margin-top: 8px; padding: 60px 20px; border: 2px dashed rgba(255, 255, 255, 0.25); border-radius: 10px; white-space: pre-line; opacity: 0.8; font-style: italic; }
+.ex-note.cam-page { z-index: 4; filter: brightness(0.7) saturate(0.55) contrast(1.1); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8), 0 0 12px 3px rgba(200, 255, 220, 0.22); animation: none; }
+.ex-note.cam-page:hover { filter: brightness(1) saturate(0.7); }

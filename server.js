@@ -1143,7 +1143,7 @@ const MANOR_PARTS = 4; // 0 clock, 1 lamp, 2 floor globe, 3 small globe
 // on with, and it can only be done once.
 // Notes lying around in the places: pages of a story. Each player finds them for themselves, and what
 // they have found is kept under Clues, in their own Notes. id -> where it lies.
-const RELIC_NOTES = { hag1: 'forest', hag2: 'hut' };
+const RELIC_NOTES = { hag1: 'forest', hag2: 'hut', inv1: 'manor', inv2: 'manor', inv3: 'manor' };
 let notesFound = new Map(); // player key -> Set of note ids
 let manorFound = new Set(); // the parts done so far, by anyone
 let manorVisits = new Map(); // player key -> how many times they have entered the manor

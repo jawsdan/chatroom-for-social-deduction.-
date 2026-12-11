@@ -6128,9 +6128,26 @@ const RELIC_SPOTS = {
 const RELIC_NOTES = {
   hag1: ['forest', 64.3, 78.2, 2.6, -24, 'lie'],
   hag2: ['hut', 85.6, 42.6, 2.5, 12, 'lie'],
+  inv1: ['manor', 31, 66.5, 2.6, 18, 'lie'],
+  // these two are only seen through the manor's cameras: the last number is the camera (x, y, width in % of its picture)
+  inv2: ['manor', 37, 76, 4.2, -20, 'lie', 1],
+  inv3: ['manor', 62.5, 87, 4.4, 14, 'lie', 0],
 };
+// A note you have just picked up, held in front of you over the scene.
+function holdNote(scene, id) {
+  const story = NOTE_STORIES.find((st) => st.parts.includes(id));
+  const read = el('div', 'ex-read');
+  const img = el('img');
+  img.src = `img/relics/note-${id}.webp`;
+  img.alt = 'The note';
+  read.append(img, el('p', '', `${story.title} · page ${story.parts.indexOf(id) + 1}/${story.parts.length}. Saved under Clues, in Notes.`), btn('btn-primary', 'Put it away', () => read.remove()));
+  scene.append(read);
+}
 // The stories the pages belong to, in reading order.
-const NOTE_STORIES = [{ id: 'hag', title: "The Witch's Note", parts: ['hag1', 'hag2'] }];
+const NOTE_STORIES = [
+  { id: 'hag', title: "The Witch's Note", parts: ['hag1', 'hag2'] },
+  { id: 'inv', title: 'The Investigation', parts: ['inv1', 'inv2', 'inv3'] },
+];
 const myNotes = () => state?.me?.relic?.notes || [];
 // Read a page (or see which one is missing), and leaf through the rest of its story.
 function openNote(id) {
@@ -6148,7 +6165,9 @@ function openNote(id) {
         const img = el('img', 'nr-page');
         img.src = `img/relics/note-${part}.webp`;
         img.alt = `Page ${at + 1} of ${story.title}`;
-        card.append(img);
+        const sc = el('div', 'nr-scroll');
+        sc.append(img);
+        card.append(sc);
       } else card.append(el('div', 'nr-missing', `Page ${at + 1} is missing.\nIt must still be lying out there somewhere.`));
       const row = el('div', 'actions');
       const prev = btn('btn-ghost', '← Page ' + at, () => { at--; draw(); });
@@ -6578,6 +6597,7 @@ const camSound = (() => {
   };
 })();
 function openManorCams(scene) {
+  const takenNotes = new Set(); // picked up in this sitting, before the game has told us so
   if (scene.querySelector('.cam-ui')) return;
   const mine = () => state.me?.relic?.manor || { found: [], open: false, taken: false };
   const found = new Set(mine().found);
@@ -6741,6 +6761,21 @@ function openManorCams(scene) {
     clearTimeout(lurkT);
     lurkT = setTimeout(lurk, 3500 + Math.random() * 5000);
     if (n === 1 && !found.has(1)) layer.append(el('i', 'cam-lampglow'));
+    // a page of a story lying in this room
+    for (const [id, [, nx, ny, nw, tilt, how, cam]] of Object.entries(RELIC_NOTES)) {
+      if (cam !== n || open || myNotes().includes(id) || takenNotes.has(id)) continue;
+      const nb = el('button', 'ex-note cam-page ' + how);
+      nb.type = 'button';
+      nb.setAttribute('aria-label', 'A note');
+      nb.style.cssText = `left:${nx}%;top:${ny}%;width:${nw}%;--tilt:${tilt}deg;background-image:url(img/relics/note-${id}-sm.webp)`;
+      nb.onclick = () => {
+        takenNotes.add(id);
+        socket.emit('relic:note', id);
+        nb.remove();
+        holdNote(scene, id);
+      };
+      layer.append(nb);
+    }
     // the puzzle: nothing marks these, you have to try them
     for (const [part, x, y, w, h] of c.hot || []) {
       if (found.has(part)) continue;
@@ -6996,8 +7031,8 @@ function exploreScene(x) {
       pan.append(sp);
     });
     // Notes lying or hanging in the room. Taking one counts as being here tonight, like searching does.
-    for (const [id, [loc, nx, ny, nw, tilt, how]] of Object.entries(RELIC_NOTES)) {
-      if (loc !== roomLoc || myNotes().includes(id)) continue;
+    for (const [id, [loc, nx, ny, nw, tilt, how, cam]] of Object.entries(RELIC_NOTES)) {
+      if (loc !== roomLoc || cam !== undefined || myNotes().includes(id)) continue;
       const nb = el('button', 'ex-note ' + how);
       nb.type = 'button';
       nb.setAttribute('aria-label', 'A note');
@@ -7007,13 +7042,7 @@ function exploreScene(x) {
         enter(() => {
           socket.emit('relic:note', id);
           nb.remove();
-          const story = NOTE_STORIES.find((st) => st.parts.includes(id));
-          const read = el('div', 'ex-read');
-          const img = el('img');
-          img.src = `img/relics/note-${id}.webp`;
-          img.alt = 'The note';
-          read.append(img, el('p', '', `${story.title} · page ${story.parts.indexOf(id) + 1}/${story.parts.length}. Saved under Clues, in Notes.`), btn('btn-primary', 'Put it away', () => read.remove()));
-          scene.append(read);
+          holdNote(scene, id);
         });
       };
       pan.append(nb);
