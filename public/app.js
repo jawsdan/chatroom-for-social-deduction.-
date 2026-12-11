@@ -6216,7 +6216,7 @@ const WATCHER = {
 const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 // hot: things to click [part number, left, top, width, height in %]
 const MANOR_CAMS = [
-  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['stand', 55, 65, 31, ''], ['stand', 71.5, 54, 30, ''], ['stand', 36.5, 62, 42, 'l']] },
+  { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, '']] }, // only ever at the far end of the hall (or right under the camera)
   { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], paper: ['dia3', 74.5, 53, 6, 7, 58.5] }, // paper: note, left, top, width, height, top once the painting has fallen
   { name: 'NO SIGNAL', dead: true },
