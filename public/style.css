@@ -3885,3 +3885,27 @@ body.tut-noclues .clue-tiles { display: none !important; }
   .relic-row.on .relic-row-tag { border-color: #6ee7b7; color: #a7f3d0; }
   .relic-row-go { flex: none; font-size: 1.4rem; color: var(--text-2); padding-right: 2px; }
 }
+
+/* The chest is painted now (three pictures of the same chest), not drawn with boxes: shut while it waits and
+   rattles, the lid lifting with light in the crack just before it bursts, then thrown wide open. */
+.ex-chest { width: 25%; aspect-ratio: 800 / 940; bottom: 14%; }
+.ex-shadow { left: 4%; right: 4%; bottom: 2%; height: 13%; }
+.ex-c { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); transform-origin: 50% 100%; }
+.ex-c.c0 { opacity: 1; }
+.ex-chest:hover:not(.open):not(.shake) .ex-c.c0 { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)) brightness(1.15); }
+.ex-chest.shake .ex-c.c0 { animation: exShut 1.05s linear forwards; }
+.ex-chest.shake .ex-c.c1 { animation: exAjar 1.05s linear forwards; }
+@keyframes exShut { 0%, 44% { opacity: 1; } 46%, 60% { opacity: 0; } 62%, 78% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes exAjar { 0%, 44% { opacity: 0; } 46%, 60% { opacity: 1; } 62%, 78% { opacity: 0; } 80%, 100% { opacity: 1; } }
+.ex-chest.open .ex-c.c0 { opacity: 0; }
+.ex-chest.open .ex-c.c1 { animation: exAjarOut 0.16s linear forwards; }
+@keyframes exAjarOut { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.ex-chest.open .ex-c.c2 { animation: exThrown 0.6s cubic-bezier(0.25, 1.5, 0.45, 1) forwards; }
+@keyframes exThrown { 0% { opacity: 0; transform: scale(0.94, 0.82); } 18% { opacity: 1; } 55% { transform: scale(1.05, 1.1); } 100% { opacity: 1; transform: scale(1, 1); } }
+.ex-chest.open.puff .ex-c.c2 { animation: exPuff2 0.4s ease-out; opacity: 1; }
+@keyframes exPuff2 { 0% { transform: scale(1, 1); } 35% { transform: scale(1.06, 0.92); } 70% { transform: scale(0.97, 1.04); } 100% { transform: scale(1, 1); } }
+.ex-glow { top: 12%; height: 62%; }
+.ex-chest.shake .ex-glow { top: 46%; height: 22%; left: 8%; right: 8%; }
+.ex-rays { top: 48%; }
+.ex-item { bottom: 31%; width: 23%; }
+@media (prefers-reduced-motion: reduce) { .ex-c { animation-duration: 0.01s !important; } }

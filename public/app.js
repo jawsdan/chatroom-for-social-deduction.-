@@ -7098,7 +7098,8 @@ function exploreScene(x) {
     const chest = el('button', 'ex-chest');
     chest.type = 'button';
     chest.setAttribute('aria-label', 'Search the chest');
-    chest.innerHTML = '<span class="ex-shadow"></span><span class="ex-rays"></span><span class="ex-glow"></span><span class="ex-inside"></span><span class="ex-lid"><i></i></span><span class="ex-box"><i></i></span>';
+    // three painted pictures of the same chest: shut, the lid just lifting with light in the crack, and wide open
+    chest.innerHTML = '<span class="ex-shadow"></span><span class="ex-rays"></span><span class="ex-glow"></span><img class="ex-c c0" src="img/relics/chest-closed.webp" alt="" draggable="false"><img class="ex-c c1" src="img/relics/chest-ajar.webp" alt="" draggable="false"><img class="ex-c c2" src="img/relics/chest-open.webp" alt="" draggable="false">';
     const item = el('div', 'ex-item');
     const text = el('div', 'ex-text');
     const hint = el('div', 'ex-hint', 'Look left and right. Tap a spot to search it');
