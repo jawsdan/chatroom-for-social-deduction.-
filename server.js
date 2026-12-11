@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID, catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID, catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -1141,6 +1141,10 @@ function nightVisitors(k, outcome, vig) {
 const MANOR_PARTS = 4; // 0 clock, 1 lamp, 2 floor globe, 3 small globe
 // The secret is one thing for the whole game, shared by everyone: what one player starts, another can go
 // on with, and it can only be done once.
+// Notes lying around in the places: pages of a story. Each player finds them for themselves, and what
+// they have found is kept under Clues, in their own Notes. id -> where it lies.
+const RELIC_NOTES = { hag1: 'forest', hag2: 'hut' };
+let notesFound = new Map(); // player key -> Set of note ids
 let manorFound = new Set(); // the parts done so far, by anyone
 let manorVisits = new Map(); // player key -> how many times they have entered the manor
 let manorDone = false; // the puzzle is finished: the dead camera works
@@ -1480,6 +1484,7 @@ function relicReset() {
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
   manorFound = new Set();
+  notesFound = new Map();
   manorVisits = new Map();
   hutSpilled = false;
   chestKey = null;
@@ -3742,6 +3747,18 @@ io.on('connection', (socket) => {
     if (!u || isMod(socket)) return;
     const err = relicExplore(u.name, loc ? String(loc) : null, u.id === TEST_ID);
     if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
+  // Picking up a note in the place you are exploring tonight.
+  socket.on('relic:note', (id) => {
+    const u = me();
+    if (!u || isMod(socket) || gameMode !== 'relics' || gameState !== 'running') return;
+    const k = key(u.name);
+    const loc = RELIC_NOTES[String(id)];
+    if (!loc || isDeadKey(k) || explore.get(k) !== loc) return;
+    if (!notesFound.has(k)) notesFound.set(k, new Set());
+    notesFound.get(k).add(String(id));
     broadcastState();
   });
 

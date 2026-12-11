@@ -3829,3 +3829,25 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .tut-hole, .tut-arrow { animation: none !important; } }
 body.tut-noclues .clue-tiles { display: none !important; }
 @media (max-width: 700px) { .tut-quit { left: 8px; bottom: auto; top: 122px; padding: 5px 10px; } .tut-bubble { font-size: 14px; padding: 12px 13px 10px; } }
+
+/* ---------- Notes: pages of a story, found in the rooms and kept under Clues ---------- */
+.ex-note { position: absolute; z-index: 3; padding: 0; min-height: 0; aspect-ratio: 3 / 4; border: none; border-radius: 2px; cursor: pointer; background: #cdb894 center / cover no-repeat; transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), 0 0 14px 3px rgba(255, 226, 150, 0.35); filter: brightness(0.82); animation: exNote 2.6s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
+.ex-note.lie { aspect-ratio: 3 / 2.1; }
+.ex-note.hang::before { content: ''; position: absolute; left: 50%; top: 5%; width: 14%; aspect-ratio: 1; border-radius: 50%; background: #2a2622; box-shadow: 0 1px 1px #000; transform: translateX(-50%); }
+.ex-note::after { content: ''; position: absolute; inset: -70%; }
+.ex-note:hover, .ex-note:focus-visible { filter: brightness(1.15); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), 0 0 20px 7px rgba(255, 226, 150, 0.75); }
+@keyframes exNote { 50% { box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), 0 0 20px 6px rgba(255, 226, 150, 0.6); } }
+.ex-room.picked .ex-note { opacity: 0; pointer-events: none; }
+.ex-read { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; background: rgba(5, 4, 10, 0.88); animation: fade 0.25s; }
+.ex-read img { max-width: 100%; max-height: calc(100% - 92px); border-radius: 6px; box-shadow: 0 10px 30px #000; }
+.ex-read p { margin: 0; color: #e9dcc0; font-size: 0.82rem; text-align: center; }
+.tiles-heads { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tiles-heads .tiles-head { align-self: auto; opacity: 0.75; }
+.tiles-heads .tiles-head.on { opacity: 1; border-color: var(--accent); }
+.tile-story { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #f1e4c6; background: rgba(20, 14, 8, 0.8); border-radius: 8px; padding: 5px 9px; }
+.tile.note { background: #e2cfa6; border-color: #a98c58; }
+.tile.note.missing { background: rgba(60, 50, 38, 0.85); color: #cbbd9f; border-style: dashed; }
+.modal-card.note-read { width: min(560px, 100%); }
+.nr-kicker { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.75; }
+.nr-page { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; margin-top: 8px; }
+.nr-missing { margin-top: 8px; padding: 60px 20px; border: 2px dashed rgba(255, 255, 255, 0.25); border-radius: 10px; white-space: pre-line; opacity: 0.8; font-style: italic; }

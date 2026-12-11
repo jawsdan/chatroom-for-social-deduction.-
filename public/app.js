@@ -4042,6 +4042,7 @@ function showClue(clue, fresh) {
 
 // Revealed notes as tiles pinned to the top-right of the chat. Click a tile to read it in full.
 let tilesCollapsed = false;
+let tilesTab = 'clues'; // 'clues' | 'notes'
 try {
   tilesCollapsed = localStorage.getItem('tilesCollapsed') === '1';
 } catch {}
@@ -4060,7 +4061,10 @@ function renderCluesBar() {
   // On phones the private investigation results live in the Results window instead.
   const mine = isPhone() ? [] : state.me.privateClues || [];
   const list = [...(state.clues || []), ...mine].sort((a, b) => b.ts - a.ts);
-  const show = (channel === 'lobby' || (channel === 'mod' && !amMod())) && list.length > 0;
+  // Notes found while exploring are private, and have a tab of their own.
+  const notes = myNotes();
+  const tab = notes.length && (tilesTab === 'notes' || !list.length) ? 'notes' : 'clues';
+  const show = (channel === 'lobby' || (channel === 'mod' && !amMod())) && (list.length > 0 || notes.length > 0);
   box.classList.toggle('hidden', !show);
   if (!show) return;
   // Sit just below whatever banners are showing above the messages.
@@ -4069,25 +4073,61 @@ function renderCluesBar() {
   // In the Relics look on phones they sit under the top bar (name, coins, day, players).
   const under = underRelicTop(box);
   box.style.top = (under > 0 ? under : isPhone() ? pp.offsetTop + pp.offsetHeight + 8 : $('messages').offsetTop + 10) + 'px';
-  const sig = list.map((c) => c.id).join(',') + '|' + tilesCollapsed;
+  const sig = list.map((c) => c.id).join(',') + '|' + tilesCollapsed + '|' + tab + '|' + notes.join(',');
   if (box.dataset.sig === sig) return;
   const known = new Set((box.dataset.sig || '').split('|')[0].split(','));
   box.dataset.sig = sig;
   box.innerHTML = '';
   box.classList.toggle('collapsed', tilesCollapsed);
-  const head = el('button', 'tiles-head', `🔎 Clues (${list.length}) ${tilesCollapsed ? '▸' : '▾'}`);
-  head.type = 'button';
-  head.title = tilesCollapsed ? 'Show clues' : 'Hide clues';
-  head.onclick = () => {
-    tilesCollapsed = !tilesCollapsed;
+  // Press the open tab to fold the list away, the other one to switch to it.
+  const press = (t) => {
+    if (t === tab) tilesCollapsed = !tilesCollapsed;
+    else {
+      tilesTab = t;
+      tilesCollapsed = false;
+    }
     try {
       localStorage.setItem('tilesCollapsed', tilesCollapsed ? '1' : '0');
     } catch {}
     renderCluesBar();
   };
-  box.append(head);
+  const arrow = tilesCollapsed ? '▸' : '▾';
+  const heads = el('div', 'tiles-heads');
+  if (notes.length) {
+    const nh = el('button', 'tiles-head notes-head' + (tab === 'notes' ? ' on' : ''), `📜 Notes (${notes.length})${tab === 'notes' ? ' ' + arrow : ''}`);
+    nh.type = 'button';
+    nh.title = 'Notes you have found. Only you can see them.';
+    nh.onclick = () => press('notes');
+    heads.append(nh);
+  }
+  if (list.length || !notes.length) {
+    const head = el('button', 'tiles-head' + (tab === 'clues' ? ' on' : ''), `🔎 Clues (${list.length})${tab === 'clues' ? ' ' + arrow : ''}`);
+    head.type = 'button';
+    head.title = tilesCollapsed ? 'Show clues' : 'Hide clues';
+    head.onclick = () => press('clues');
+    heads.append(head);
+  }
+  box.append(heads);
   if (tilesCollapsed) return;
   const grid = el('div', 'tiles');
+  if (tab === 'notes') {
+    // Every story you hold a page of, with all its pages: the ones you miss are shown as missing.
+    for (const st of NOTE_STORIES) {
+      const got = st.parts.filter((p) => notes.includes(p)).length;
+      if (!got) continue;
+      grid.append(el('div', 'tile-story', `${st.title} · ${got}/${st.parts.length} found`));
+      st.parts.forEach((p, i) => {
+        const have = notes.includes(p);
+        const t = el('button', 'tile note' + (have ? '' : ' missing'));
+        t.type = 'button';
+        t.append(el('div', 'tile-kicker', `📜 Page ${i + 1}/${st.parts.length}`), el('div', 'tile-text', have ? 'Click to read' : 'Missing'));
+        t.onclick = () => openNote(p);
+        grid.append(t);
+      });
+    }
+    box.append(grid);
+    return;
+  }
   for (const c of list) {
     const t = el('button', 'tile ' + c.kind + (c.kind === 'check' ? ' ' + c.result : '') + (known.has(String(c.id)) ? '' : ' new'));
     t.type = 'button';
@@ -6083,6 +6123,44 @@ const RELIC_SPOTS = {
   manor: [[1, 6, 15, 82, 'Behind the door', 'Behind the door'], [42, 24, 16, 43, 'The boarded cabinet', 'In the boarded-up cabinet'], [66, 64, 33, 32, 'Under the rug', 'Under the floorboards']],
   ruins: [[5, 20, 19, 54, 'Behind the planks', 'Behind the planks'], [38, 50, 22, 32, 'In the cracked urn', 'In the cracked urn'], [73, 34, 27, 58, 'Under the rubble', 'Under the rubble']],
 };
+// Notes that lie or hang in the rooms: pages of a story. id -> [place, x, y (% of the room picture, the middle
+// of the note), width %, tilt, 'lie' | 'hang']. A page with no picture yet is not put out.
+const RELIC_NOTES = {
+  hag1: ['forest', 64.3, 78.2, 2.6, -24, 'lie'],
+  hag2: ['hut', 85.6, 42.6, 2.5, 12, 'lie'],
+};
+// The stories the pages belong to, in reading order.
+const NOTE_STORIES = [{ id: 'hag', title: 'The torn diary', parts: ['hag1', 'hag2'] }];
+const myNotes = () => state?.me?.relic?.notes || [];
+// Read a page (or see which one is missing), and leaf through the rest of its story.
+function openNote(id) {
+  const story = NOTE_STORIES.find((st) => st.parts.includes(id));
+  if (!story) return;
+  let at = story.parts.indexOf(id);
+  openModal((card) => {
+    card.classList.add('note-read');
+    const draw = () => {
+      card.innerHTML = '';
+      const part = story.parts[at];
+      const have = myNotes().includes(part);
+      card.append(el('div', 'nr-kicker', `📜 ${story.title}`), el('h2', '', `Page ${at + 1}/${story.parts.length}`));
+      if (have) {
+        const img = el('img', 'nr-page');
+        img.src = `img/relics/note-${part}.webp`;
+        img.alt = `Page ${at + 1} of ${story.title}`;
+        card.append(img);
+      } else card.append(el('div', 'nr-missing', `Page ${at + 1} is missing.\nIt must still be lying out there somewhere.`));
+      const row = el('div', 'actions');
+      const prev = btn('btn-ghost', '← Page ' + at, () => { at--; draw(); });
+      const next = btn('btn-ghost', 'Page ' + (at + 2) + ' →', () => { at++; draw(); });
+      if (at > 0) row.append(prev);
+      row.append(btn('btn-primary', 'Close', closeModal));
+      if (at < story.parts.length - 1) row.append(next);
+      card.append(row, el('p', 'hint', 'Only you can see your notes. They are kept under Clues, in Notes.'));
+    };
+    draw();
+  });
+}
 // Lights in the room pictures that flicker. lamps: [x, y in % of the picture, size in % of its width, colour];
 // dim: how dark the whole room gets when the flame sputters; storm: lightning now and then.
 const RELIC_LIGHTS = {
@@ -6917,6 +6995,29 @@ function exploreScene(x) {
       };
       pan.append(sp);
     });
+    // Notes lying or hanging in the room. Taking one counts as being here tonight, like searching does.
+    for (const [id, [loc, nx, ny, nw, tilt, how]] of Object.entries(RELIC_NOTES)) {
+      if (loc !== roomLoc || myNotes().includes(id)) continue;
+      const nb = el('button', 'ex-note ' + how);
+      nb.type = 'button';
+      nb.setAttribute('aria-label', 'A note');
+      nb.style.cssText = `left:${nx}%;top:${ny}%;width:${nw}%;--tilt:${tilt}deg;background-image:url(img/relics/note-${id}-sm.webp)`;
+      nb.onclick = () => {
+        if (room.classList.contains('picked') || dragged > 10) return;
+        enter(() => {
+          socket.emit('relic:note', id);
+          nb.remove();
+          const story = NOTE_STORIES.find((st) => st.parts.includes(id));
+          const read = el('div', 'ex-read');
+          const img = el('img');
+          img.src = `img/relics/note-${id}.webp`;
+          img.alt = 'The note';
+          read.append(img, el('p', '', `${story.title} · page ${story.parts.indexOf(id) + 1}/${story.parts.length}. Saved under Clues, in Notes.`), btn('btn-primary', 'Put it away', () => read.remove()));
+          scene.append(read);
+        });
+      };
+      pan.append(nb);
+    }
     const next = btn('btn-primary ex-next hidden', 'Next', () => step());
     const flash = el('div', 'ex-flash');
     scene.classList.add('picking');
