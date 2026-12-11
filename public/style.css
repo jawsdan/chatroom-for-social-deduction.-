@@ -3858,17 +3858,30 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .ex-note.cam-page:hover { filter: brightness(1) saturate(0.7); }
 .ex-pan.pic-wait > *, .cam-layer.pic-wait > *, .cam-layer.swap > * { visibility: hidden !important; }
 
-/* Phone, held upright: the room you search and the map of places are made bigger. */
-.relic-map-wrap { border-radius: 16px; }
-.relic-slide { display: none; margin: 6px 0 0; font-size: 0.78rem; color: var(--text-2); text-align: center; opacity: 0.8; }
+/* Phone, held upright: the room you search is made bigger, and the map of places gets a list of big rows under it. */
+.relic-list { display: none; }
 @media (max-width: 760px) and (orientation: portrait) {
   .modal-card.explore-card { width: 98vw; }
   /* only while you look around the room: the chest and the cameras keep their wide picture */
   .ex-scene.picking:not(:has(.cam-ui)) { aspect-ratio: 3 / 4; }
   .ex-scene.picking:not(:has(.cam-ui)) .ex-pan { width: 320%; transform: translateX(calc(var(--pan, 0.5) * -68.75%)); }
-  .modal-card.relic-map-box { width: 98vw; padding-left: 10px; padding-right: 10px; }
-  .relic-map-wrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .relic-map-wrap::-webkit-scrollbar { display: none; }
-  .relic-map-wrap .relic-map { width: 150%; border-radius: 0; }
-  .relic-slide { display: block; }
+  .modal-card.relic-map-box { width: 98vw; padding: 16px 10px 12px; }
+  .modal-card.relic-map-box h2 { font-size: 1.15rem; margin-bottom: 4px; }
+  .modal-card.relic-map-box .hint { font-size: 0.8rem; margin-bottom: 8px; }
+  .relic-map-box .relic-cap { display: none; } /* there is no hovering on a phone: the rows say it all */
+  .relic-map { border-radius: 12px; }
+  .relic-tag { font-size: 0.5rem; padding: 1px 6px; }
+  .relic-list { display: grid; gap: 7px; margin-top: 10px; }
+  .relic-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 6px 10px 6px 6px; border-radius: 14px; border: 1.5px solid rgba(160, 140, 255, 0.28); background: rgba(30, 26, 58, 0.85); color: var(--text); text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .relic-row:active:not(:disabled) { transform: scale(0.98); background: rgba(50, 42, 92, 0.95); }
+  .relic-row.on { border-color: #6ee7b7; }
+  .relic-row.off { opacity: 0.55; }
+  .relic-thumb { flex: none; width: 62px; height: 46px; border-radius: 10px; background-image: url(img/relics-map.webp?v=1); background-repeat: no-repeat; }
+  .relic-row.off .relic-thumb { filter: grayscale(0.9) brightness(0.6); }
+  .relic-row-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .relic-row-txt b { font-size: 0.95rem; }
+  .relic-row-txt small { font-size: 0.74rem; line-height: 1.25; color: var(--text-2); }
+  .relic-row-tag { flex: none; padding: 3px 8px; border-radius: 999px; background: rgba(8, 10, 20, 0.9); border: 1.5px solid rgba(255, 255, 255, 0.25); font-size: 0.66rem; font-weight: 800; white-space: nowrap; }
+  .relic-row.on .relic-row-tag { border-color: #6ee7b7; color: #a7f3d0; }
+  .relic-row-go { flex: none; font-size: 1.4rem; color: var(--text-2); padding-right: 2px; }
 }

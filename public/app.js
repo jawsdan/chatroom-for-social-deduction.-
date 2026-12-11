@@ -3553,6 +3553,7 @@ function buildRelicBox(card) {
     cap.append(el('b', '', `${L.icon} ${L.name}. `), document.createTextNode(L.desc + (locked ? ' 🔒 You have no key.' : L.needsKey ? ' 🗝️ Uses one key.' : '')));
   };
   const current = opts.find((L) => (r.explore || null) === L.id);
+  const list = el('div', 'relic-list'); // the phone's way in: one big row for each place, under the map
   for (const L of opts) {
     const [x, y, w, h] = SPOTS[L.id];
     const on = current === L;
@@ -3570,21 +3571,30 @@ function buildRelicBox(card) {
     if (tag) b.append(el('span', 'relic-tag', tag));
     b.onmouseenter = () => say(L);
     b.onmouseleave = () => say(current);
-    b.onclick = () => {
+    const go = () => {
       closeModal();
       // a real place: look inside first. Nothing counts until you search something there.
       if (L.id && !on) exploreScene({ loc: L.id, name: L.name, pending: true });
       else socket.emit('relic:explore', L.id);
     };
+    b.onclick = go;
     map.append(b);
+    const row = el('button', 'relic-row' + (on ? ' on' : '') + (off ? ' off' : ''));
+    row.type = 'button';
+    row.disabled = off;
+    const thumb = el('span', 'relic-thumb');
+    thumb.style.cssText = pic.style.cssText;
+    const txt = el('span', 'relic-row-txt');
+    txt.append(el('b', '', L.name), el('small', '', L.desc + (L.needsKey && !locked ? ' 🗝️ Uses one key.' : '')));
+    row.append(thumb, txt);
+    if (tag) row.append(el('span', 'relic-row-tag', tag));
+    else if (!off) row.append(el('span', 'relic-row-go', '›'));
+    row.onclick = go;
+    list.append(row);
   }
   say(current);
   card.classList.add('relic-map-box');
-  // On a phone the map is bigger than the screen: slide it sideways. It opens with the village in the middle.
-  const wrap = el('div', 'relic-map-wrap');
-  wrap.append(map);
-  card.append(wrap, el('p', 'relic-slide', '↔ Slide the map sideways to see every place'), cap);
-  requestAnimationFrame(() => (wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2));
+  card.append(map, cap, list);
   const actions = el('div', 'actions');
   actions.append(btn('btn-primary', 'Close', closeModal));
   card.append(actions);
