@@ -3460,6 +3460,19 @@ io.on('connection', (socket) => {
   // The moderator removes a player from the game. Their role and protection are cleared.
   // Kick everyone and reset: all players (and bots) go back to the join screen,
   // everything is wiped and character picks are cleared.
+  // After the tutorial (which runs on the player's own screen): send them everything as it really is.
+  socket.on('resync', () => {
+    const u = me();
+    if (!u) return;
+    socket.emit('lobby:history', lobby);
+    sendOwnThread(socket);
+    sendSeen(socket);
+    socket.emit('ai:history', aiThread(u.name));
+    socket.emit('wolf:history', denHistory(socket.id));
+    socket.emit('phase:changed', { phase, silent: true });
+    if (socket.id === moderatorId) sendModThreads();
+    broadcastState();
+  });
   // Settings → Code. "wipe": everyone else is sent back to the join screen, everything is reset, and
   // whoever typed it becomes the moderator. A way out when the game is stuck without a moderator.
   socket.on('code:enter', (code) => {

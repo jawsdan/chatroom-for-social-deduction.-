@@ -4528,6 +4528,7 @@ function renderMainMenu() {
     modeIcon.alt = '';
     if (amMod()) page.append(menuTab(mmIcon('gear'), 'Game settings', 'Game setup · filters · background · moderator', () => menuGo('settings'), 'mt-settings'));
     page.append(menuTab(modeIcon, 'Game mode', amMod() ? `${modeName()} · tap to change` : modeName(), () => menuGo('mode'), 'mt-mode'));
+    if (waiting && window.Tut && !state.me?.testing) page.append(menuTab('🎓', 'Tutorial', 'Learn the game in a short practice round', () => menuGo('tutorial'), 'mt-tutorial'));
     page.append(menuTab(mmIcon('book'), 'Role overview', 'Every role in this game mode and what it does', () => menuGo('overview'), 'mt-overview'));
     page.append(menuTab(mmIcon('people'), amMod() ? 'Players & bots' : 'Players', `${players.length} joined${state.users.some((u) => u.bot) ? ' · with bots' : ''}`, () => menuGo('players'), 'mt-players'));
     // The masks are painted on the icon box by the stylesheet, so a redraw cannot make them blink.
@@ -4665,6 +4666,24 @@ function renderMainMenu() {
     }
     if (!waiting) page.append(el('p', 'mm-note', 'The game mode can be changed between games.'));
     else if (!amMod()) page.append(el('p', 'mm-note', 'The moderator picks the game mode.'));
+  } else if (menuPage === 'tutorial') {
+    back('Tutorial');
+    page.append(el('p', 'mm-note', 'A short practice round against scripted villagers. Nobody else sees it, and you can leave at any time.'));
+    // Only these have a tutorial so far; the rest are locked.
+    const READY = { relics: true, classic: false };
+    for (const [m, title, desc, art] of MENU_MODES) {
+      const open = m in READY;
+      const img = el('img');
+      img.src = ROLE_IMG[art] || `img/roles/${art}.webp`;
+      img.alt = '';
+      const b = menuTab(img, open ? title : '🔒 ' + title, open ? (READY[m] ? desc : 'Coming next. Play the Relics tutorial first: it teaches the Original game too.') : 'Locked', () => {
+        if (!open) return;
+        if (!READY[m]) return toast('The Original tutorial is coming next. Try the Relics one: it teaches the same basics.');
+        Tut.start(m);
+      }, 'mm-mode mt-tut' + (open ? '' : ' locked'));
+      b.disabled = !open;
+      page.append(b);
+    }
   } else if (menuPage === 'overview') {
     back('Role overview');
     page.append(el('p', 'mm-note', 'Tap a role to see what it does.'));
