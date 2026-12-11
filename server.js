@@ -1156,6 +1156,7 @@ let manorVisits = new Map(); // player key -> how many times they have entered t
 let manorDone = false; // the puzzle is finished: the dead camera works
 let hutSpilled = false; // the vase in the Witch hut has tipped over
 let chestKey = null; // the player key of whoever carries the chest key
+let tapeSeen = new Set(); // players who have watched the pantry camera's one recording
 let manorScared = false; // someone has had the fright that follows the puzzle
 let eyeTaken = false; // the chest has been opened
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
@@ -1164,7 +1165,7 @@ const manorOpen = () => manorDone;
 const inHutTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'hut';
 // If whoever carries the key dies, it finds its way back into the vase.
 const keyHolder = () => (chestKey && isDeadKey(chestKey) ? (chestKey = null) : chestKey);
-const manorView = (k) => ({ found: [...manorFound], open: manorDone, taken: eyeTaken, spilled: hutSpilled, key: keyHolder() === k, keyOut: !!keyHolder() && keyHolder() !== k, scare: manorDone && !manorScared });
+const manorView = (k) => ({ found: [...manorFound], open: manorDone, taken: eyeTaken, spilled: hutSpilled, key: keyHolder() === k, keyOut: !!keyHolder() && keyHolder() !== k, scare: manorDone && !manorScared, tape: tapeSeen.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
   if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_PARTS) return;
@@ -1497,6 +1498,7 @@ function relicReset() {
   hutSpilled = false;
   chestKey = null;
   manorScared = false;
+  tapeSeen = new Set();
   manorDone = false;
   eyeTaken = false;
   visitLog = [];
@@ -3856,6 +3858,12 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     manorSymbol(u.name, Number(n));
+    broadcastState();
+  });
+  socket.on('relic:tape', () => {
+    const u = me();
+    if (!u || isMod(socket) || gameMode !== 'relics' || gameState !== 'running') return;
+    tapeSeen.add(key(u.name));
     broadcastState();
   });
   socket.on('relic:scared', () => {

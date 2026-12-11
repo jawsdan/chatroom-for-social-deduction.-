@@ -6220,6 +6220,7 @@ const MANOR_CAMS = [
   { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
   { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], paper: ['dia3', 74.5, 53, 6, 7, 58.5] }, // paper: note, left, top, width, height, top once the painting has fallen
   { name: 'NO SIGNAL', dead: true },
+  { name: 'PANTRY', tape: 'cam-tape' }, // one recording, shown once to each player; after that only snow
 ];
 // The sounds of the cameras, made on the spot (no sound files).
 const camSound = (() => {
@@ -6632,6 +6633,40 @@ function openManorCams(scene) {
   ['pointerdown', 'pointermove', 'pointerup', 'click'].forEach((ev) => ui.addEventListener(ev, (e) => e.stopPropagation()));
   for (const n of ['cam-cellar-dark', 'cam-library-fallen', 'cam-red-open']) new Image().src = `img/relics/${n}.webp`;
   let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false, hallDone = false;
+  // The camera with a recording: it plays once, start to end (or until you look away), and is snow ever after.
+  let tape = null, tapeDone = !!mine().tape;
+  const stopTape = () => {
+    if (!tape) return;
+    tape.onplaying = tape.onended = tape.onerror = null;
+    tape.pause();
+    tape.remove();
+    tape = null;
+  };
+  const playTape = (name) => {
+    tape = document.createElement('video');
+    tape.className = 'cam-vid';
+    tape.src = `img/relics/${name}.mp4`;
+    tape.playsInline = true;
+    tape.setAttribute('playsinline', '');
+    tape.preload = 'auto';
+    tape.style.opacity = '0';
+    const t = tape;
+    t.onplaying = () => {
+      if (tape !== t) return;
+      t.style.opacity = '';
+      ui.classList.remove('static');
+      if (!tapeDone) socket.emit('relic:tape');
+      tapeDone = true;
+    };
+    t.onended = t.onerror = () => {
+      if (tape !== t) return;
+      stopTape();
+      ui.classList.add('static');
+    };
+    pic.after(t);
+    const pr = t.play();
+    if (pr) pr.catch(() => { t.muted = true; t.play().catch(() => t.onerror()); }); // no sound allowed: play it silent
+  };
   const setPic = (name) => {
     pic.style.backgroundImage = name ? `url(img/relics/${name}.webp?v=2)` : 'none';
     if (name) waitForPic(layer, `img/relics/${name}.webp?v=2`);
@@ -6639,6 +6674,7 @@ function openManorCams(scene) {
   };
   for (const n of ['cam-hall', 'cam-cellar', 'cam-library']) new Image().src = `img/relics/${n}.webp?v=2`;
   const leave = () => {
+    stopTape();
     clearTimeout(lurkT);
     clearTimeout(stareT);
     camSound.off();
@@ -6754,7 +6790,8 @@ function openManorCams(scene) {
     const open = c.dead && (mine().open || found.size >= 4); // the dead camera wakes as soon as the puzzle is done
     layer.textContent = '';
     stalker = null;
-    ui.classList.toggle('static', !!c.dead && !open);
+    stopTape();
+    ui.classList.toggle('static', (!!c.dead && !open) || !!c.tape); // the recording shows through the snow once it runs
     ui.classList.toggle('red', open);
     ui.classList.remove('switch');
     void ui.offsetWidth;
@@ -6763,7 +6800,8 @@ function openManorCams(scene) {
     layer.classList.add('swap');
     clearTimeout(layer._swapT);
     layer._swapT = setTimeout(() => layer.classList.remove('swap'), 360);
-    setPic(c.dead ? (open ? (taken ? 'cam-red-open' : 'cam-red') : null) : c.img(found));
+    setPic(c.tape ? null : c.dead ? (open ? (taken ? 'cam-red-open' : 'cam-red') : null) : c.img(found));
+    if (c.tape && !tapeDone && !mine().tape) playTape(c.tape);
     label.textContent = `CAM 0${n + 1} · ${open ? '? ? ?' : c.name}`;
     [...bar.children].forEach((b, i) => b.classList.toggle('on', i === n));
     roomSound(c);

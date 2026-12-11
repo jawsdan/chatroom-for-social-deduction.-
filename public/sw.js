@@ -8,7 +8,7 @@ self.addEventListener('activate', (e) =>
 );
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/socket.io')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/socket.io') || url.pathname.endsWith('.mp4') || e.request.headers.has('range')) return; // films go straight to the network
   e.respondWith(
     fetch(e.request)
       .then((res) => {

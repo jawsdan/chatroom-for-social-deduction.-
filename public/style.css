@@ -3697,6 +3697,7 @@ body.relic-ui .side-left .rn-item.rn-off { opacity: 0.6; }
 @keyframes exCamTv { to { background-position: 0 3px; } }
 .cam-ui { position: absolute; inset: 0; z-index: 9; background: #000; overflow: hidden; font-family: ui-monospace, 'Courier New', monospace; color: #d7ffe2; user-select: none; -webkit-user-select: none; }
 .cam-pic, .cam-layer, .cam-noise, .cam-lines { position: absolute; inset: 0; }
+video.cam-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; pointer-events: none; filter: saturate(0.45) contrast(1.12) brightness(1.08); }
 .cam-pic { background: #000 center / 100% 100% no-repeat; filter: saturate(0.45) contrast(1.12) brightness(1.08); }
 .cam-ui.red .cam-pic { filter: saturate(1.3) contrast(1.1); animation: camRed 3.4s linear infinite; }
 .cam-noise { width: 100%; height: 100%; image-rendering: pixelated; opacity: 0.1; mix-blend-mode: screen; pointer-events: none; }
