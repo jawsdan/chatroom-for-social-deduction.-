@@ -3580,7 +3580,11 @@ function buildRelicBox(card) {
   }
   say(current);
   card.classList.add('relic-map-box');
-  card.append(map, cap);
+  // On a phone the map is bigger than the screen: slide it sideways. It opens with the village in the middle.
+  const wrap = el('div', 'relic-map-wrap');
+  wrap.append(map);
+  card.append(wrap, el('p', 'relic-slide', '↔ Slide the map sideways to see every place'), cap);
+  requestAnimationFrame(() => (wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2));
   const actions = el('div', 'actions');
   actions.append(btn('btn-primary', 'Close', closeModal));
   card.append(actions);
@@ -7221,7 +7225,7 @@ function exploreScene(x) {
     room.onpointermove = (e) => {
       const r = scene.getBoundingClientRect();
       if (dragX !== null) {
-        look = Math.max(0, Math.min(1, look - (e.clientX - dragX) / r.width));
+        look = Math.max(0, Math.min(1, look - (e.clientX - dragX) / Math.max(1, pan.offsetWidth - r.width))); // the picture follows the finger
         dragged += Math.abs(e.clientX - dragX);
         dragX = e.clientX;
       } else if (e.pointerType === 'mouse') {

@@ -3857,3 +3857,18 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .ex-note.cam-page { z-index: 4; filter: brightness(0.7) saturate(0.55) contrast(1.1); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8), 0 0 12px 3px rgba(200, 255, 220, 0.22); animation: none; }
 .ex-note.cam-page:hover { filter: brightness(1) saturate(0.7); }
 .ex-pan.pic-wait > *, .cam-layer.pic-wait > *, .cam-layer.swap > * { visibility: hidden !important; }
+
+/* Phone, held upright: the room you search and the map of places are made bigger. */
+.relic-map-wrap { border-radius: 16px; }
+.relic-slide { display: none; margin: 6px 0 0; font-size: 0.78rem; color: var(--text-2); text-align: center; opacity: 0.8; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .modal-card.explore-card { width: 98vw; }
+  /* only while you look around the room: the chest and the cameras keep their wide picture */
+  .ex-scene.picking:not(:has(.cam-ui)) { aspect-ratio: 3 / 4; }
+  .ex-scene.picking:not(:has(.cam-ui)) .ex-pan { width: 320%; transform: translateX(calc(var(--pan, 0.5) * -68.75%)); }
+  .modal-card.relic-map-box { width: 98vw; padding-left: 10px; padding-right: 10px; }
+  .relic-map-wrap { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .relic-map-wrap::-webkit-scrollbar { display: none; }
+  .relic-map-wrap .relic-map { width: 150%; border-radius: 0; }
+  .relic-slide { display: block; }
+}
