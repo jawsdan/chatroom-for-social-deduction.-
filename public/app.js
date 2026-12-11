@@ -3451,7 +3451,7 @@ function buildMerchantBox(card) {
     }
     for (const it of m.items) {
       const row = itemRow(it);
-      const got = r?.bought.includes(it.id);
+      const got = r?.bought.includes(it.id) || (it.note && myNotes().includes(it.note));
       const b = el('button', 'shop-buy' + (got ? ' got' : ''));
       b.type = 'button';
       if (got) b.textContent = '✓ Bought';
@@ -6133,6 +6133,7 @@ const RELIC_NOTES = {
   // these two are only seen through the manor's cameras: the last number is the camera (x, y, width in % of its picture)
   inv2: ['manor', 37, 76, 4.2, -20, 'lie', 1],
   inv3: ['manor', 88, 86, 4, 24, 'lie', 0],
+  dia1: ['ruins', 27.7, 48.6, 2.4, -5, 'hang'],
 };
 // Things you can press in a picture stay hidden until the picture itself is there, so they cannot be
 // spotted floating on an empty background while it loads.
@@ -6158,6 +6159,8 @@ function holdNote(scene, id) {
 const NOTE_STORIES = [
   { id: 'hag', title: "The Witch's Note", parts: ['hag1', 'hag2'] },
   { id: 'inv', title: 'The Investigation', parts: ['inv1', 'inv2', 'inv3'] },
+  // page 2 is sold by the merchant, page 3 is the paper on the library desk (camera 3)
+  { id: 'dia', title: "The Explorer's Diary", parts: ['dia1', 'dia2', 'dia3'] },
 ];
 const myNotes = () => state?.me?.relic?.notes || [];
 // Read a page (or see which one is missing), and leaf through the rest of its story.
@@ -6215,7 +6218,7 @@ const WATCHER_CLOSE = { eyes: [[42.7, 32.5], [75.9, 36.1]], r: 2.8 };
 const MANOR_CAMS = [
   { name: 'HALLWAY', img: () => 'cam-hall', sound: 'tick', still: true, close: true, hot: [[0, 23, 23, 10, 55]], hide: [['stand', 57.5, 37, 15, ''], ['stand', 55, 65, 31, ''], ['stand', 71.5, 54, 30, ''], ['stand', 36.5, 62, 42, 'l']] },
   { name: 'CELLAR', amb: 'eerie', img: (f) => (f.has(1) ? 'cam-cellar-dark' : 'cam-cellar'), sound: 'buzz', hot: [[1, 46.5, 8, 7, 18]] },
-  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]] },
+  { name: 'LIBRARY', img: (f) => (f.has(2) && f.has(3) ? 'cam-library-fallen' : 'cam-library'), hot: [[2, 31, 62, 10, 21], [3, 71.5, 23, 5, 9]], paper: ['dia3', 74.5, 53, 6, 7, 58.5] }, // paper: note, left, top, width, height, top once the painting has fallen
   { name: 'NO SIGNAL', dead: true },
 ];
 // The sounds of the cameras, made on the spot (no sound files).
@@ -6796,6 +6799,21 @@ function openManorCams(scene) {
       };
       layer.append(nb);
     }
+    // a paper in the picture itself that can be read: nothing marks it, and it stays where it is
+    if (c.paper && !open) {
+      const [pid, x, y0, w, h, y1] = c.paper;
+      const y = found.has(2) && found.has(3) ? y1 : y0;
+      const hot = el('button', 'cam-hot cam-paper');
+      hot.type = 'button';
+      hot.setAttribute('aria-label', 'Something in the room');
+      hot.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+      hot.onclick = () => {
+        if (scene.querySelector('.ex-read')) return;
+        if (!myNotes().includes(pid)) socket.emit('relic:note', pid);
+        holdNote(scene, pid);
+      };
+      layer.append(hot);
+    }
     // the puzzle: nothing marks these, you have to try them
     for (const [part, x, y, w, h] of c.hot || []) {
       if (found.has(part)) continue;
@@ -6812,7 +6830,7 @@ function openManorCams(scene) {
         else if (part === 1) {
           roomSound(c); // the lamp is silent now; the cellar's own sound goes on
           bugOut(() => { layer.querySelector('.cam-lampglow')?.remove(); setPic(c.img(found)); });
-        } else if (found.has(2) && found.has(3)) bugOut(() => setPic(c.img(found)));
+        } else if (found.has(2) && found.has(3)) bugOut(() => { setPic(c.img(found)); const pp = layer.querySelector('.cam-paper'); if (pp && c.paper) pp.style.top = c.paper[5] + '%'; });
         else camSound.creak();
       };
       layer.append(hot);
@@ -7655,7 +7673,7 @@ function renderRelicPage() {
     else if (m.kind === 'sale') {
       const can = !amMod() && r && !r.dead && state.phase === 'day';
       m.items.forEach((it, i) => {
-        const got = r?.bought.includes(it.id);
+        const got = r?.bought.includes(it.id) || (it.note && myNotes().includes(it.note));
         const price = el('span', 'rp-price' + (got ? ' got' : ''));
         if (got) price.textContent = '✓ Bought';
         else {

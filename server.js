@@ -978,6 +978,7 @@ const RELIC_ITEMS = {
   grimoire: { name: 'Grimoire', icon: '📓', price: 350, noShop: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Make a player look good or evil the next time a Detective investigates them. One use.' },
   coffee: { name: 'Coffee', icon: '☕', price: 300, usable: true, rarity: 'Common', kind: 'Active, one use', desc: 'Drink it to stay awake for one night. In the morning you learn who came to your house, but not why. It does not protect you.' },
   eye: { name: 'All-Knowing Eye', icon: '👁️', price: 9999, noShop: true, rarity: 'Mythic', kind: 'Passive', desc: 'Every morning it shows you who everyone visited in the night, and where the explorers went. It cannot be bought: it can only be found.' },
+  page: { name: 'Torn diary page', icon: '📜', price: 15, noShop: true, note: 'dia2', desc: 'A page torn out of somebody\'s diary. The merchant has no idea what it is worth. It goes into your Notes.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
 };
@@ -990,6 +991,11 @@ let inventory = new Map(); // player key -> { itemId: count }
 // That number travels with the item when it is given away: it never resets.
 let itemUses = new Map(); // player key -> { itemId: [uses left for each copy] }
 function giveItem(k, id, left) {
+  if (RELIC_ITEMS[id]?.note) {
+    // a page of a story: it goes into your notes, not your bag
+    if (!notesFound.has(k)) notesFound.set(k, new Set());
+    return notesFound.get(k).add(RELIC_ITEMS[id].note);
+  }
   if (id === 'key') return relicKeys.set(k, (relicKeys.get(k) || 0) + 1);
   const inv = inventory.get(k) || {};
   inv[id] = (inv[id] || 0) + 1;
@@ -1143,7 +1149,7 @@ const MANOR_PARTS = 4; // 0 clock, 1 lamp, 2 floor globe, 3 small globe
 // on with, and it can only be done once.
 // Notes lying around in the places: pages of a story. Each player finds them for themselves, and what
 // they have found is kept under Clues, in their own Notes. id -> where it lies.
-const RELIC_NOTES = { hag1: 'forest', hag2: 'hut', inv1: 'manor', inv2: 'manor', inv3: 'manor' };
+const RELIC_NOTES = { hag1: 'forest', hag2: 'hut', inv1: 'manor', inv2: 'manor', inv3: 'manor', dia1: 'ruins', dia3: 'manor' }; // dia2 is sold by the merchant
 let notesFound = new Map(); // player key -> Set of note ids
 let manorFound = new Set(); // the parts done so far, by anyone
 let manorVisits = new Map(); // player key -> how many times they have entered the manor
@@ -1400,6 +1406,7 @@ function merchantArrive() {
   } else {
     const pool = ids.filter((i) => !RELIC_ITEMS[i].rare).sort(() => Math.random() - 0.5);
     merchant = { kind: 'sale', items: pool.slice(0, 4 + Math.floor(Math.random() * 2)), bought: new Map() };
+    if (Math.random() < 0.5) merchant.items.push('page'); // sometimes he has a page of the diary among his wares
     systemLobby(`🛒 The merchant has come to the village with ${merchant.items.length} objects for sale. He leaves at nightfall.`);
   }
   io.emit('merchant:here', { kind: merchant.kind });
@@ -1440,11 +1447,12 @@ function merchantBuy(k, id) {
   const mine = merchant.bought.get(k) || new Set();
   if (mine.has(id)) return 'You already bought that one.';
   const it = RELIC_ITEMS[id];
+  if (it.note && notesFound.get(k)?.has(it.note)) return 'You already have that page.';
   if ((coins.get(k) || 0) < it.price) return `You need ${it.price} coins for that.`;
   coins.set(k, coins.get(k) - it.price);
   mine.add(id);
   merchant.bought.set(k, mine);
-  shopCount.set(k, (shopCount.get(k) || 0) + 1);
+  if (!it.note) shopCount.set(k, (shopCount.get(k) || 0) + 1);
   giveItem(k, id);
   return null;
 }
