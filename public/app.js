@@ -2043,6 +2043,19 @@ function openTestBox() {
         gifts.append(g);
       }
       card.append(gifts);
+      // ...and the real players in the game: hand them things, or free them of every limit on exploring.
+      if (state.me.relic.others?.length) {
+        card.append(el('p', 'hint', 'The other players: give them items, or god mode (explore anywhere without a key or rest, as often as they like):'));
+        const list = el('div', 'db-list');
+        for (const o of state.me.relic.others) {
+          const orow = el('div', 'db-row');
+          orow.append(avatar(o.name, 'sm'), el('span', 'db-name', o.name), el('span', 'db-state', `🪙 ${o.coins}`));
+          orow.append(btn('btn-ghost give-btn', '＋ Give', () => openModGiveBox(o.name)));
+          orow.append(btn('btn-ghost give-btn god-btn' + (o.god ? ' on' : ''), o.god ? '⚡ God: on' : '⚡ God: off', () => (socket.emit('mod:god', { to: o.name, on: !o.god }), setTimeout(openTestBox, 300))));
+          list.append(orow);
+        }
+        card.append(list);
+      }
     }
     const row = el('div', 'actions');
     if (testing) row.append(btn('btn-primary', '🛡️ Back to moderator', () => (socket.emit('mod:playAs', { back: true }), closeModal())));
@@ -3572,7 +3585,7 @@ function buildRelicBox(card) {
   card.classList.add('desk-box', 'relic-box');
   card.append(el('h2', '', '🧭 Where do you spend the night?'));
   for (const L of state.relics || []) if (RELIC_SPOTS[L.id]) new Image().src = `img/relics/room-${L.id}.webp`; // have the rooms ready before one is opened
-  card.append(el('p', 'hint', r.free ? '🧪 Test player: no limits. Go anywhere, as many times as you like.' : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place to look inside. You can still turn back until you search something there. Exploring replaces your ability tonight, and you can only search one place. If others are there, you will see each other.'));
+  card.append(el('p', 'hint', r.free ? (r.god ? '⚡ God mode: no limits. Go anywhere, as many times as you like.' : '🧪 Test player: no limits. Go anywhere, as many times as you like.') : r.grounded ? '🚫 ' + r.grounded : r.exhausted ? '😮‍💨 You are exhausted from last night. You have to stay in the village tonight.' : r.explore ? 'You have been out tonight. You can go exploring again tomorrow night.' : 'Pick a place to look inside. You can still turn back until you search something there. Exploring replaces your ability tonight, and you can only search one place. If others are there, you will see each other.'));
   // The map: every place is a piece of the picture that lifts a little under the mouse. Click one to go there.
   const SPOTS = { null: [500, 360, 510, 310], forest: [150, 60, 320, 310], graveyard: [600, 60, 440, 230], hut: [1200, 130, 300, 290], warehouse: [10, 520, 410, 320], manor: [1090, 450, 410, 380], ruins: [520, 720, 440, 290] };
   const opts = [{ id: null, name: 'Village', icon: '🏡', desc: 'Stay home. Chat and use your ability as normal.' }, ...(state.relics || [])];
@@ -3642,9 +3655,12 @@ function buildRelicModBox(card) {
     const where = r.explore[name] ? `🧭 ${r.explore[name]}` : r.tired.includes(name) ? '😮‍💨 exhausted' : '';
     row.append(avatar(name, 'sm'), el('span', 'db-name', name), el('span', 'db-state', `${where ? where + ' · ' : ''}${r.items[name] ? r.items[name] + ' · ' : ''}${r.keys[name] ? '🗝️ ' + r.keys[name] + ' · ' : ''}🪙 ${n}`));
     row.append(btn('btn-ghost give-btn', '＋ Give', () => openModGiveBox(name)));
+    const god = r.god?.includes(name);
+    row.append(btn('btn-ghost give-btn god-btn' + (god ? ' on' : ''), god ? '⚡ God: on' : '⚡ God: off', () => (socket.emit('mod:god', { to: name, on: !god }), setTimeout(openRelicBox, 300))));
     list.append(row);
   }
   card.append(list);
+  card.append(el('p', 'hint', '⚡ God mode: that player can explore every place without a key, without resting, as many times a night as they like.'));
   const actions = el('div', 'actions');
   actions.append(btn('btn-primary', 'Close', closeModal));
   card.append(actions);
@@ -3655,7 +3671,7 @@ function openModGiveBox(name) {
     card.classList.add('desk-box', 'relic-box');
     card.append(el('div', 'note-icon', '🎁'), el('h2', '', `Give to ${name}`), el('p', 'hint', 'They get it right away. Tap as many times as you like.'));
     const list = el('div', 'db-list');
-    const items = [{ id: 'coins', icon: '🪙', name: '500 coins' }, ...(state.modView?.relic?.catalog || [])];
+    const items = [{ id: 'coins', icon: '🪙', name: '500 coins' }, ...(state.modView?.relic?.catalog || state.me?.relic?.catalog || [])];
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
@@ -3669,7 +3685,7 @@ function openModGiveBox(name) {
     }
     card.append(list);
     const actions = el('div', 'actions');
-    actions.append(btn('btn-primary', 'Done', openRelicBox));
+    actions.append(btn('btn-primary', 'Done', () => (state.me?.testing ? openTestBox() : openRelicBox())));
     card.append(actions);
   });
 }

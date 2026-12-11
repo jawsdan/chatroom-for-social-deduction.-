@@ -3909,3 +3909,5 @@ body.tut-noclues .clue-tiles { display: none !important; }
 .ex-rays { top: 48%; }
 .ex-item { bottom: 31%; width: 23%; }
 @media (prefers-reduced-motion: reduce) { .ex-c { animation-duration: 0.01s !important; } }
+
+.god-btn.on { border-color: #ffd678; color: #ffe9a8; background: rgba(255, 200, 80, 0.16); }

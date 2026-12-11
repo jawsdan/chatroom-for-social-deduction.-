@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID, catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -410,7 +410,7 @@ function broadcastState() {
         possessed: [...possessedNow().values()].map((k) => userByName(k)?.name || k),
         forged: forged ? { by: userByName(forged.by)?.name || forged.by, target: userByName(forged.target)?.name || forged.target, text: forged.text, used: !!forged.used } : null,
         lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null,
-        relic: gameMode === 'relics' ? { catalog: Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })), items: Object.fromEntries([...inventory].map(([k, inv]) => [userByName(k)?.name || k, Object.entries(inv).map(([i, n]) => `${RELIC_ITEMS[i].icon}${n > 1 ? '×' + n : ''}`).join(' ')])), bids: merchant?.bids ? Object.fromEntries([...merchant.bids].map(([k, n]) => [userByName(k)?.name || k, n])) : null, coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
+        relic: gameMode === 'relics' ? { god: [...users.values()].filter((x) => godMode.has(key(x.name))).map((x) => x.name), catalog: Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })), items: Object.fromEntries([...inventory].map(([k, inv]) => [userByName(k)?.name || k, Object.entries(inv).map(([i, n]) => `${RELIC_ITEMS[i].icon}${n > 1 ? '×' + n : ''}`).join(' ')])), bids: merchant?.bids ? Object.fromEntries([...merchant.bids].map(([k, n]) => [userByName(k)?.name || k, n])) : null, coins: Object.fromEntries([...users.values()].filter((x) => x.id !== moderatorId).map((x) => [x.name, coins.get(key(x.name)) || 0])), keys: Object.fromEntries([...relicKeys].filter(([, n]) => n > 0).map(([k, n]) => [userByName(k)?.name || k, n])), explore: Object.fromEntries([...explore].map(([k, l]) => [userByName(k)?.name || k, RELIC_LOCS[l].name])), tired: [...(phase === 'night' ? tiredTonight : tired)].map((k) => userByName(k)?.name || k) } : null,
         looks: gameMode === 'trials' ? Object.fromEntries([...looks].map(([k, l]) => [k, l.n])) : {},
         notes: Object.fromEntries([...roles.keys()].map((k) => [k, { manifesto: manifestos.get(k) || '', card: callingCards.get(k) || '' }])),
       };
@@ -1156,6 +1156,7 @@ let manorVisits = new Map(); // player key -> how many times they have entered t
 let manorDone = false; // the puzzle is finished: the dead camera works
 let hutSpilled = false; // the vase in the Witch hut has tipped over
 let chestKey = null; // the player key of whoever carries the chest key
+let godMode = new Set(); // player keys the moderator has freed of every limit on exploring
 let tapeSeen = new Set(); // players who have watched the pantry camera's one recording
 let manorScared = false; // someone has had the fright that follows the puzzle
 let eyeTaken = false; // the chest has been opened
@@ -1499,6 +1500,7 @@ function relicReset() {
   chestKey = null;
   manorScared = false;
   tapeSeen = new Set();
+  godMode = new Set();
   manorDone = false;
   eyeTaken = false;
   visitLog = [];
@@ -3755,7 +3757,7 @@ io.on('connection', (socket) => {
   socket.on('relic:explore', (loc) => {
     const u = me();
     if (!u || isMod(socket)) return;
-    const err = relicExplore(u.name, loc ? String(loc) : null, u.id === TEST_ID);
+    const err = relicExplore(u.name, loc ? String(loc) : null, u.id === TEST_ID || godMode.has(key(u.name)));
     if (err) return socket.emit('notice', err);
     broadcastState();
   });
@@ -3773,8 +3775,22 @@ io.on('connection', (socket) => {
   });
 
   // The moderator hands a player an item (or coins), to test things or steer the game.
+  // God mode: the moderator frees a player of every limit on exploring (no key, no rest, as often as they like).
+  socket.on('mod:god', (d) => {
+    if (socket.id !== moderatorId || gameMode !== 'relics' || gameState !== 'running') return;
+    const k = key(String(d?.to || ''));
+    const to = userByName(k);
+    if (!roles.has(k) || (to && to.id === moderatorId)) return socket.emit('notice', 'Pick a player.');
+    const on = d?.on === undefined ? !godMode.has(k) : !!d.on;
+    if (on) godMode.add(k);
+    else godMode.delete(k);
+    if (to && !to.bot) io.to(to.id).emit('notice', on ? '⚡ The moderator gave you god mode: explore anywhere, as often as you like.' : 'God mode is off again.');
+    socket.emit('notice', `God mode ${on ? 'on' : 'off'} for ${to?.name || k}.`);
+    broadcastState();
+  });
+  // (the moderator can do this while playing the test seat too)
   socket.on('mod:giveItem', (d) => {
-    if (!isMod(socket) || gameMode !== 'relics' || gameState !== 'running') return;
+    if (socket.id !== moderatorId || gameMode !== 'relics' || gameState !== 'running') return;
     const k = key(String(d?.to || ''));
     const to = userByName(k);
     if (!roles.has(k) || (to && to.id === moderatorId)) return socket.emit('notice', 'Pick a player.');
