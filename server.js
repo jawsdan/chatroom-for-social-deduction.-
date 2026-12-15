@@ -543,6 +543,7 @@ function wipeEverything(reason) {
   killedNames = new Set();
   mayor = null;
   mayorVotes = new Map();
+  mayorBallots = new Map();
   disguises = new Map();
   selfHealedLastNight = new Set();
   deathAt = new Map();
@@ -583,6 +584,7 @@ function wipeEverything(reason) {
 // ---- The mayor: the Civilians elect one player once per game; the mayor's trial vote counts double ----
 let mayor = null; // the elected player's name
 let mayorVotes = new Map(); // civilian key -> candidate name (secret ballot)
+let mayorBallots = new Map(); // the ballots of the election that is over
 const isCivilianVoter = (k) => roles.get(k) === 'civilian' && !isDeadKey(k);
 function mayorCandidates() {
   return [...users.values()].filter((u) => u.id !== moderatorId && !isDeadKey(key(u.name))).map((u) => u.name);
@@ -604,6 +606,7 @@ function checkMayor() {
   const winner = Object.entries(t.counts).find(([, n]) => n >= t.needed);
   if (!winner) return;
   mayor = userByName(winner[0])?.name || winner[0];
+  mayorBallots = new Map(mayorVotes); // kept, in secret, for the Pied Piper's Flute
   mayorVotes = new Map();
   systemLobby(`🎩 The villagers have spoken: ${mayor} is the new mayor! Their vote in trials now counts double.`);
   io.emit('mayor:elected', { name: mayor });
@@ -1014,6 +1017,7 @@ const RELIC_ITEMS = {
   forbidden: { name: 'Forbidden grimoire', icon: '📖', price: 500, rare: true, usable: true, rarity: 'Legendary', kind: 'Active, one use', desc: 'Read it and for one night you have the ability of a dead player, instead of your own. If nobody dead had an ability worth taking, you get nothing. It burns up either way.' },
   voodoo: { name: 'Voodoo doll', icon: '🪆', price: 600, rare: true, rarity: 'Legendary', kind: 'Cursed', desc: 'Give it to another player. From then on they cannot get rid of it, and they die after three nights unless the curse is lifted.' },
   mark: { name: 'Mark of the Beast', icon: '🐾', price: 0, noShop: true, stuck: true, rarity: 'Cursed', kind: 'Passive, cursed', desc: 'A bad thing to find. As long as you carry it, you look like a Wolf to anyone who investigates you. You cannot give it away or get rid of it yourself.' },
+  flute: { name: "Pied Piper's Flute", icon: '🎶', price: 350, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Play it to learn who voted against you in a secret vote: everyone who gave their vote to somebody else in the mayor election. One use.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
 const hasMark = (k) => gameMode === 'relics' && (inventory.get(k)?.mark || 0) > 0;
@@ -1213,6 +1217,24 @@ function stoneUse(name) {
   stoneNight = night;
   sendAbilityResult(k, { kind: 'stone', text: `🪨 You lay down the tarnished stone. No role ability works ${phase === 'night' ? 'tonight' : 'through the coming night'}.`, tone: 'neutral' });
   systemLobby(`🪨 Someone has laid down a tarnished stone. No role ability works ${phase === 'night' ? 'tonight' : 'in the coming night'}.`);
+  return null;
+}
+// ---- Pied Piper's Flute: who voted against you in a secret vote (the mayor election is the secret one) ----
+function fluteUse(name) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'You cannot play it right now.';
+  if (isDeadKey(k)) return 'The dead cannot play it.';
+  const inv = inventory.get(k);
+  if (!(inv?.flute > 0)) return "You do not have the Pied Piper's Flute.";
+  const ballots = mayor ? mayorBallots : mayorVotes;
+  if (!ballots.size) return 'Nobody has cast a secret vote yet. Keep the flute until they have.';
+  inv.flute--;
+  if (!inv.flute) delete inv.flute;
+  const against = [...ballots].filter(([v, c]) => v !== k && key(c) !== k).map(([v]) => userByName(v)?.name || v);
+  const text = against.length
+    ? `🎶 You play the flute, and the ballots come dancing out. In the mayor election, ${against.join(', ')} gave ${against.length === 1 ? 'their vote' : 'their votes'} to somebody else, not to you.`
+    : '🎶 You play the flute, and the ballots come dancing out. In the mayor election, nobody voted against you.';
+  sendAbilityResult(k, { kind: 'flute', text, tone: 'neutral' });
   return null;
 }
 // ---- Coffee: stay awake for one night and see who comes to your house (never why) ----
@@ -3972,6 +3994,13 @@ io.on('connection', (socket) => {
     const u = me();
     if (!u || isMod(socket)) return;
     const err = forbiddenUse(u.name);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+  socket.on('flute:use', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = fluteUse(u.name);
     if (err) return socket.emit('notice', err);
     broadcastState();
   });
