@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, borrowed: borrowed.get(key(u.name))?.night === (phase === 'night' ? nightNumber : nightNumber + 1) ? borrowed.get(key(u.name)).role : null, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -687,8 +687,38 @@ function becomeModerator(socket) {
 // ---- Night actions ----
 const ACTION_FOR_ROLE = { alien: 'kill', alienspawn: 'kill', stalker: 'stalk', demon: 'possess', prostitute: 'visit', werewolf: 'kill', joker: 'kill', dkjoker: 'kill', ivy: 'poison', doctor: 'heal', detective: 'investigate', vigilante: 'vigil', mafioso: 'hit', godfather: 'hit', mossad: 'investigate' };
 const ACTION_VERB = { stalk: 'follow', possess: 'possess', visit: 'spend the night with', kill: 'kill', heal: 'heal', investigate: 'investigate', vigil: 'kill', poison: 'poison', hit: 'kill' };
+// ---- Forbidden grimoire: for one night you act with a dead player's ability instead of your own ----
+// Only abilities that one person can use alone, in one night, can be taken this way.
+const COPY_ROLES = ['doctor', 'detective', 'prostitute', 'vigilante'];
+let borrowed = new Map(); // player key -> { role, night }
+// The role a player ACTS with tonight: their own, unless a forbidden grimoire lent them another for this night.
+const actRole = (k) => (gameMode === 'relics' && borrowed.get(k)?.night === nightNumber ? borrowed.get(k).role : roles.get(k));
+function forbiddenUse(name) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'You cannot read it right now.';
+  if (isDeadKey(k)) return 'The dead cannot read it.';
+  const night = phase === 'night' ? nightNumber : nightNumber + 1;
+  if (borrowed.get(k)?.night === night) return 'You have already read one for this night.';
+  if (phase === 'night' && explore.has(k)) return 'You went exploring tonight, so there is no time left to use an ability. Read it another night.';
+  const inv = inventory.get(k);
+  if (!(inv?.forbidden > 0)) return 'You do not have a forbidden grimoire.';
+  inv.forbidden--;
+  if (!inv.forbidden) delete inv.forbidden;
+  const when = phase === 'night' ? 'tonight' : 'in the coming night';
+  const pool = [...killedNames].map((d) => roles.get(d)).filter((r) => COPY_ROLES.includes(r));
+  if (!pool.length) {
+    sendAbilityResult(k, { kind: 'forbidden', text: '📖 You read the forbidden grimoire, but none of the dead had an ability to take. The pages burn to ash. You learned nothing.', tone: 'neutral' });
+    return null;
+  }
+  const role = pool[Math.floor(Math.random() * pool.length)];
+  if (phase === 'night' && nightActions.has(k)) setNightAction(name, null); // what you had chosen with your own ability is undone
+  borrowed.set(k, { role, night });
+  const label = ai.ROLE_LABEL[role] || role;
+  sendAbilityResult(k, { kind: 'forbidden', text: `📖 You read the forbidden grimoire. ${when[0].toUpperCase() + when.slice(1)} you have the ability of the dead ${label}, instead of your own. The pages burn to ash.`, tone: 'good' });
+  return null;
+}
 function actionKindFor(name) {
-  const r = roles.get(key(name));
+  const r = actRole(key(name));
   if (r === 'batman') return canInterrogate(key(name)) ? 'interrogate' : null;
   // Outside his own mode the Sicko is a lone killer with a kill of his own each night.
   if (r === 'sicko') return null; // he kills through tasks, not with a night pick (see sickoTaskView)
@@ -981,6 +1011,7 @@ const RELIC_ITEMS = {
   eye: { name: 'All-Knowing Eye', icon: '👁️', price: 9999, noShop: true, rarity: 'Mythic', kind: 'Passive', desc: 'Every morning it shows you who everyone visited in the night, and where the explorers went. It cannot be bought: it can only be found.' },
   page: { name: 'Torn diary page', icon: '📜', price: 15, noShop: true, note: 'dia2', desc: 'A page torn out of somebody\'s diary. The merchant has no idea what it is worth. It goes into your Notes.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+  forbidden: { name: 'Forbidden grimoire', icon: '📖', price: 500, rare: true, usable: true, rarity: 'Legendary', kind: 'Active, one use', desc: 'Read it and for one night you have the ability of a dead player, instead of your own. If nobody dead had an ability worth taking, you get nothing. It burns up either way.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
 function hasCross(k) {
@@ -1518,6 +1549,7 @@ function relicReset() {
   grimoire = new Map();
   awake = new Set();
   stoneNight = 0;
+  borrowed = new Map();
   shopCount = new Map();
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
@@ -1790,7 +1822,8 @@ function abilityResults(outcome, vig = []) {
   const poisoned = poisonedTonight();
   // Everyone attacked tonight who survived because the Doctor protected them.
   const saved = new Set([...(outcome.reason === 'saved' ? [key(outcome.target)] : []), ...(lastHit.reason === 'saved' ? [key(lastHit.target)] : []), ...vig.filter((v) => v.saved).map((v) => key(v.target))]);
-  for (const [k, r] of roles) {
+  for (const [k, own] of roles) {
+    const r = actRole(k); // a forbidden grimoire may have lent them another ability for this night
     if (!['stalker', 'demon', 'prostitute', 'werewolf', 'joker', 'dkjoker', 'ivy', 'doctor', 'detective', 'vigilante', 'batman', 'officer', 'mafioso', 'godfather', 'mossad', 'sicko', 'psychopath'].includes(r) || killedNames.has(k) || mutedNames.has(k)) continue;
     const pick = nightActions.get(k)?.target || null;
     if (r === 'officer') {
@@ -3870,6 +3903,13 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 
+  socket.on('forbidden:use', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = forbiddenUse(u.name);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
   socket.on('stone:use', () => {
     const u = me();
     if (!u || isMod(socket)) return;
