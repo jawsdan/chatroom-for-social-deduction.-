@@ -3521,7 +3521,7 @@ function buildMerchantBox(card) {
   const say = el('div', 'shop-say');
   const panel = el('div', 'shop-panel');
   if (m.kind === 'sale') {
-    say.append(el('b', '', 'The merchant is selling'), el('span', '', 'Everyone can buy each object once. He leaves at nightfall.' + (r ? ` You have ${r.coins} coins.` : '')));
+    say.append(el('b', '', 'The merchant is selling'), el('span', '', 'Everyone can buy each object once. He leaves at nightfall.' + (r ? ` You have ${r.coins} coins` + (r.space ? ` and carry ${r.space.used}/${r.space.max} items.` : '.') : '')));
     if (!mod && r?.bookOffer) {
       // the special offer, for this player alone
       const row = itemRow({ id: 'book', name: 'Book of the Dead', desc: 'Special offer, only for you. Ask a dead player one question.' });
@@ -7662,6 +7662,7 @@ function renderRelicUI() {
   const head = el('div', 'ri-head');
   head.innerHTML = relicIcon('box');
   head.append(el('span', '', 'Items'));
+  if (r?.space) head.append(el('span', 'ri-space' + (r.space.used >= r.space.max ? ' full' : ''), `${r.space.used}/${r.space.max}`));
   box.append(head);
   const rows = [];
   if (r?.keys) rows.push(['key', 'Manor key', `×${r.keys} · opens the Haunted manor`, null, 'key']);
@@ -7855,7 +7856,7 @@ function renderRelicSheet() {
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
   x.onclick = close;
-  head.append(el('h2', '', 'Items'), x);
+  head.append(el('h2', '', 'Items' + (r?.space ? ` · ${r.space.used}/${r.space.max}` : '')), x);
   const row = el('div', 'rs-tiles');
   for (const t of tiles) {
     const b = el('button', 'rs-tile' + (t.id === relicSheetPick ? ' on' : ''));
@@ -7968,7 +7969,7 @@ function renderRelicPage() {
     });
     if (!dock.length) empty('⭐', 'Nothing to do right now.');
   } else if (relicTab === 'items') {
-    head('box', 'Items', 'What you carry. Only you and the moderator can see it.');
+    head('box', 'Items', 'What you carry. Only you and the moderator can see it.' + (r?.space ? ` Room: ${r.space.used} of ${r.space.max} used.` : ''));
     if (amMod()) row('🪙', 'Coins and explorers', "Everyone's coins, keys and items.", pillEl('Open'), openRelicBox);
     else {
       const rows = [];

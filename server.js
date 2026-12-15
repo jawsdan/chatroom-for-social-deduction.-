@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, doll: dollCurse.get(key(u.name))?.left || 0, borrowed: borrowed.get(key(u.name))?.night === (phase === 'night' ? nightNumber : nightNumber + 1) ? borrowed.get(key(u.name)).role : null, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, space: { used: invUsed(key(u.name)), max: invMax(key(u.name)) }, doll: dollCurse.get(key(u.name))?.left || 0, borrowed: borrowed.get(key(u.name))?.night === (phase === 'night' ? nightNumber : nightNumber + 1) ? borrowed.get(key(u.name)).role : null, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -1015,9 +1015,11 @@ const RELIC_ITEMS = {
   page: { name: 'Torn diary page', icon: '📜', price: 15, noShop: true, note: 'dia2', desc: 'A page torn out of somebody\'s diary. The merchant has no idea what it is worth. It goes into your Notes.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   forbidden: { name: 'Forbidden grimoire', icon: '📖', price: 500, rare: true, usable: true, rarity: 'Legendary', kind: 'Active, one use', desc: 'Read it and for one night you have the ability of a dead player, instead of your own. If nobody dead had an ability worth taking, you get nothing. It burns up either way.' },
-  voodoo: { name: 'Voodoo doll', icon: '🪆', price: 600, rare: true, rarity: 'Legendary', kind: 'Cursed', desc: 'Give it to another player. From then on they cannot get rid of it, and they die after three nights unless the curse is lifted.' },
-  mark: { name: 'Mark of the Beast', icon: '🐾', price: 0, noShop: true, stuck: true, rarity: 'Cursed', kind: 'Passive, cursed', desc: 'A bad thing to find. As long as you carry it, you look like a Wolf to anyone who investigates you. You cannot give it away or get rid of it yourself.' },
+  voodoo: { name: 'Voodoo doll', icon: '🪆', price: 600, rare: true, nospace: true, rarity: 'Legendary', kind: 'Cursed', desc: 'Give it to another player. From then on they cannot get rid of it, and they die after three nights unless the curse is lifted.' },
+  mark: { name: 'Mark of the Beast', icon: '🐾', price: 0, noShop: true, stuck: true, nospace: true, rarity: 'Cursed', kind: 'Passive, cursed', desc: 'A bad thing to find. As long as you carry it, you look like a Wolf to anyone who investigates you. You cannot give it away or get rid of it yourself.' },
   flute: { name: "Pied Piper's Flute", icon: '🎶', price: 350, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Play it to learn who voted against you in a secret vote: everyone who gave their vote to somebody else in the mayor election. One use.' },
+  bag: { name: "Merchant's Bag", icon: '🎒', price: 500, nospace: true, fromVisit: 2, rarity: 'Common', kind: 'Passive', desc: 'Lets you carry more: room for 10 items instead of 5. Takes no room itself.' },
+  crate: { name: "Merchant's Crate", icon: '📦', price: 500, nospace: true, fromVisit: 3, rarity: 'Common', kind: 'Passive', desc: 'Room for 5 more items. With the Merchant\'s Bag as well you can carry 15. Takes no room itself.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
 const hasMark = (k) => gameMode === 'relics' && (inventory.get(k)?.mark || 0) > 0;
@@ -1052,6 +1054,14 @@ function giveItem(k, id, left) {
     itemUses.set(k, u);
   }
 }
+// ---- Room to carry things: 5 items, 10 with the Merchant's Bag, 5 more with the Merchant's Crate ----
+// Coins and manor keys take no room, and neither do the bag, the crate, or a curse you cannot put down.
+const BASE_SPACE = 5;
+const invUsed = (k) => Object.entries(inventory.get(k) || {}).reduce((n, [i, c]) => n + (RELIC_ITEMS[i]?.nospace ? 0 : c), 0);
+const invMax = (k) => BASE_SPACE + (inventory.get(k)?.bag ? 5 : 0) + (inventory.get(k)?.crate ? 5 : 0);
+const hasRoom = (k, id) => !!RELIC_ITEMS[id]?.nospace || invUsed(k) < invMax(k);
+const FULL_MSG = "You have no room for it: you already carry all you can. Use or give something away, or get a Merchant's Bag or Crate.";
+const isHolder = (id) => id === 'bag' || id === 'crate';
 // One player hands one of their items (or a manor key) to another.
 // ---- Voodoo doll: whoever is GIVEN the doll is cursed. They cannot give it away, and die after three nights ----
 let dollCurse = new Map(); // cursed player key -> { from, left: nights still to live through }
@@ -1094,6 +1104,11 @@ function relicGive(fromName, id, toName) {
   if (!to || t === k || to.id === moderatorId || !roles.has(t)) return 'Pick another player.';
   if (isDeadKey(t)) return 'That player is dead.';
   if (RELIC_ITEMS[id]?.stuck) return `The ${RELIC_ITEMS[id].name} is burned into you. You cannot give it away.`;
+  if (id !== 'key' && RELIC_ITEMS[id] && inventory.get(k)?.[id] > 0) {
+    if (isHolder(id) && inventory.get(t)?.[id]) return 'That player already has one.';
+    if (!hasRoom(t, id)) return 'That player has no room for it: they already carry all they can.';
+    if (isHolder(id) && inventory.get(k)[id] === 1 && invUsed(k) > invMax(k) - 5) return 'You carry too much to give that away. Make room first.';
+  }
   if (id === 'voodoo' && dollCurse.has(k)) return 'The doll will not leave you. You cannot give it away.';
   if (id === 'voodoo' && dollCurse.has(t)) return 'That player already carries a doll.';
   let left;
@@ -1528,9 +1543,12 @@ function bookOfferRoll() {
   if (bookOffer.offered && u) io.to(u.id).emit('notice', `📕 The merchant has a special offer for you alone: the Book of the Dead, for ${RELIC_ITEMS.book.price} coins.`);
 }
 const bookOfferFor = (k) => (merchant && bookOffer.offered && !bookOffer.sold && bookOffer.to === k ? RELIC_ITEMS.book.price : 0);
+let merchantVisits = 0; // how many times he has come to the village this game
 function merchantArrive() {
   bookOfferRoll();
-  const ids = Object.keys(RELIC_ITEMS).filter((i) => !RELIC_ITEMS[i].noShop);
+  merchantVisits++;
+  // some wares he only brings once he knows the village: the bag from his 2nd visit, the crate from his 3rd
+  const ids = Object.keys(RELIC_ITEMS).filter((i) => !RELIC_ITEMS[i].noShop && !(RELIC_ITEMS[i].fromVisit > merchantVisits));
   if (Math.random() < 0.5) {
     const rare = ids.filter((i) => RELIC_ITEMS[i].rare);
     merchant = { kind: 'auction', item: rare[Math.floor(Math.random() * rare.length)], bids: new Map() };
@@ -1566,6 +1584,7 @@ function merchantBuy(k, id) {
     if (isDeadKey(k)) return 'The dead cannot trade.';
     if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
     const price = RELIC_ITEMS.book.price;
+    if (!hasRoom(k, 'book')) return FULL_MSG;
     if ((coins.get(k) || 0) < price) return `You need ${price} coins for that.`;
     coins.set(k, coins.get(k) - price);
     bookOffer.sold = true;
@@ -1580,6 +1599,8 @@ function merchantBuy(k, id) {
   if (mine.has(id)) return 'You already bought that one.';
   const it = RELIC_ITEMS[id];
   if (it.note && notesFound.get(k)?.has(it.note)) return 'You already have that page.';
+  if (isHolder(id) && inventory.get(k)?.[id]) return 'You already have one. A second would not help.';
+  if (!it.note && !hasRoom(k, id)) return FULL_MSG;
   if ((coins.get(k) || 0) < it.price) return `You need ${it.price} coins for that.`;
   coins.set(k, coins.get(k) - it.price);
   mine.add(id);
@@ -1592,6 +1613,7 @@ function merchantBid(k, amount) {
   if (!merchant || merchant.kind !== 'auction' || phase !== 'day') return 'There is no auction right now.';
   if (isDeadKey(k)) return 'The dead cannot trade.';
   if (inPrison(k)) return 'You are locked in the prison and cannot trade.';
+  if (!hasRoom(k, merchant.item)) return FULL_MSG;
   const n = Math.floor(Number(amount));
   const top = topBid();
   const min = top ? top[1] + 10 : RELIC_ITEMS[merchant.item].price;
@@ -1609,6 +1631,7 @@ function merchantPublic() {
 }
 function relicReset() {
   merchant = null;
+  merchantVisits = 0;
   inventory = new Map();
   itemUses = new Map();
   pawShield = new Set();
@@ -1718,22 +1741,26 @@ function relicSearch(name, loc, free) {
     text += ' You also found a key to the Haunted manor! 🗝️';
     finds.push({ type: 'key' });
   }
-  if (L.cross && !hasCross(k) && Math.random() < L.cross) {
+  // With no room left, the things in the chest stay there (coins and keys always fit).
+  const room = () => invUsed(k) < invMax(k) || ((noRoom = true), false);
+  let noRoom = false;
+  if (L.cross && !hasCross(k) && Math.random() < L.cross && room()) {
     giveItem(k, 'cross');
     text += ' You also found a cross! ✝️ It protects you from the Demon once.';
     finds.push({ type: 'cross' });
   }
-  if (L.grimoire && !(inventory.get(k)?.grimoire > 0) && !userByName(k)?.bot && Math.random() < L.grimoire) {
+  if (L.grimoire && !(inventory.get(k)?.grimoire > 0) && !userByName(k)?.bot && Math.random() < L.grimoire && room()) {
     giveItem(k, 'grimoire');
     text += ' You also found a Grimoire! 📓 It changes how a player looks to a Detective.';
     finds.push({ type: 'grimoire' });
   }
-  if (L.paw && !pawSpawned && !userByName(k)?.bot && Math.random() < L.paw) {
+  if (L.paw && !pawSpawned && !userByName(k)?.bot && Math.random() < L.paw && room()) {
     pawSpawned = true; // only one per match
     giveItem(k, 'paw');
     text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
     finds.push({ type: 'paw' });
   }
+  if (noRoom) text += ' There was something more in the chest, but you had no room to carry it.';
   // The Mark of the Beast: a bad find. It burns itself into whoever opens the wrong chest.
   if (L.mark && !hasMark(k) && !userByName(k)?.bot && Math.random() < L.mark) {
     giveItem(k, 'mark');
