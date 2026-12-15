@@ -3247,7 +3247,7 @@ function buildItemsBox(card) {
     if (desc) t.append(el('small', '', desc));
     row.append(t);
     if (usable && !r.dead) row.append(btn('btn-primary give-btn', 'Use', () => useRelicItem(id)));
-    if (!r.dead && !(id === 'voodoo' && r.doll)) row.append(btn('btn-ghost give-btn', '🎁 Give', () => openGiveBox(id, name))); // a doll you were given will not leave you
+    if (!r.dead && !(id === 'voodoo' && r.doll) && !r.items.find((i) => i.id === id)?.stuck) row.append(btn('btn-ghost give-btn', '🎁 Give', () => openGiveBox(id, name))); // a doll you were given will not leave you
     list.append(row);
   };
   if (r.keys) line('key', '🗝️', 'Manor key', r.keys, 'Opens the Haunted manor once.');
@@ -7165,6 +7165,8 @@ function exploreScene(x) {
           ? { img: 'grimoire', title: 'A Grimoire', sub: 'Make a player look good or evil to a Detective. Use it from Items.' }
           : f.type === 'book'
           ? { img: 'book', title: 'A Book of the Dead', sub: 'Ask a dead player one question. Use it from Items.' }
+          : f.type === 'mark'
+          ? { img: 'coins-few', emoji: '🐾', title: 'The Mark of the Beast', sub: 'It burned itself into your hand. You look like a Wolf to anyone who investigates you.' }
           : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
   );
   const finds = x.pending ? [] : toFinds(x.finds);
@@ -7422,7 +7424,7 @@ function exploreScene(x) {
         if (notes) text.append(el('span', '', notes));
         end();
       } else {
-        item.innerHTML = `<img decoding="sync" src="img/relics/${f.img}.webp" alt="" draggable="false">`;
+        item.innerHTML = f.emoji ? `<span class="ex-emoji">${f.emoji}</span>` : `<img decoding="sync" src="img/relics/${f.img}.webp" alt="" draggable="false">`;
         item.classList.add('up');
         chest.classList.add('puff');
         burst(f.img.startsWith('coins') ? 16 : 9, f.img.startsWith('coins'));
@@ -7662,7 +7664,7 @@ function renderRelicUI() {
     t.append(el('b', '', name), el('small', '', sub));
     row.append(pic, t);
     if (usable && !r.dead) row.append(btn('ri-give ri-use', 'Use', () => useRelicItem(id)));
-    if (!r.dead && !(id === 'voodoo' && r.doll)) {
+    if (!r.dead && !(id === 'voodoo' && r.doll) && !r.items.find((i) => i.id === id)?.stuck) {
       const g = btn('ri-give', 'Give', () => openGiveBox(id, name));
       g.title = 'Give this to another player';
       row.append(g);
@@ -7868,7 +7870,7 @@ function renderRelicSheet() {
   const cur = tiles.find((t) => t.id === relicSheetPick);
   for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
   if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'coffee' ? '☕ Drink the coffee' : cur.id === 'stone' ? '🪨 Lay down the stone' : cur.id === 'forbidden' ? '📖 Read the forbidden grimoire' : cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
-  if (cur && cur.id !== 'mod' && !r?.dead && !(cur.id === 'voodoo' && r?.doll)) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
+  if (cur && cur.id !== 'mod' && !r?.dead && !(cur.id === 'voodoo' && r?.doll) && !r?.items.find((i) => i.id === cur.id)?.stuck) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close
   let sy = null;

@@ -983,11 +983,11 @@ function alienSunrise() {
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
-  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, fortune: 0.06, paw: 0.2, grimoire: 0.1, desc: "The best loot around, and the only place the Monkey's Paw and the Grimoire can be found. Locked: you need a key to get in. Exhausting." },
-  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, coins: [120, 420], tiring: true, fortune: 0.04, desc: 'Old stones by the river. Exhausting.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, mark: 0.05, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, mark: 0.04, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, mark: 0.06, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, mark: 0.06, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, fortune: 0.06, paw: 0.2, grimoire: 0.1, desc: "The best loot around, and the only place the Monkey's Paw and the Grimoire can be found. Locked: you need a key to get in. Exhausting." },
+  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, mark: 0.08, coins: [120, 420], tiring: true, fortune: 0.04, desc: 'Old stones by the river. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -1013,8 +1013,17 @@ const RELIC_ITEMS = {
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   forbidden: { name: 'Forbidden grimoire', icon: '📖', price: 500, rare: true, usable: true, rarity: 'Legendary', kind: 'Active, one use', desc: 'Read it and for one night you have the ability of a dead player, instead of your own. If nobody dead had an ability worth taking, you get nothing. It burns up either way.' },
   voodoo: { name: 'Voodoo doll', icon: '🪆', price: 600, rare: true, rarity: 'Legendary', kind: 'Cursed', desc: 'Give it to another player. From then on they cannot get rid of it, and they die after three nights unless the curse is lifted.' },
+  mark: { name: 'Mark of the Beast', icon: '🐾', price: 0, noShop: true, stuck: true, rarity: 'Cursed', kind: 'Passive, cursed', desc: 'A bad thing to find. As long as you carry it, you look like a Wolf to anyone who investigates you. You cannot give it away or get rid of it yourself.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
+const hasMark = (k) => gameMode === 'relics' && (inventory.get(k)?.mark || 0) > 0;
+// Taking the mark off someone (for the objects that remove artifacts, when they come).
+function markLift(k) {
+  const inv = inventory.get(k);
+  if (!inv?.mark) return false;
+  delete inv.mark;
+  return true;
+}
 function hasCross(k) {
   return gameMode === 'relics' && (inventory.get(k)?.cross || 0) > 0;
 }
@@ -1080,6 +1089,7 @@ function relicGive(fromName, id, toName) {
   const to = userByName(t);
   if (!to || t === k || to.id === moderatorId || !roles.has(t)) return 'Pick another player.';
   if (isDeadKey(t)) return 'That player is dead.';
+  if (RELIC_ITEMS[id]?.stuck) return `The ${RELIC_ITEMS[id].name} is burned into you. You cannot give it away.`;
   if (id === 'voodoo' && dollCurse.has(k)) return 'The doll will not leave you. You cannot give it away.';
   if (id === 'voodoo' && dollCurse.has(t)) return 'That player already carries a doll.';
   let left;
@@ -1702,6 +1712,12 @@ function relicSearch(name, loc, free) {
     text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
     finds.push({ type: 'paw' });
   }
+  // The Mark of the Beast: a bad find. It burns itself into whoever opens the wrong chest.
+  if (L.mark && !hasMark(k) && !userByName(k)?.bot && Math.random() < L.mark) {
+    giveItem(k, 'mark');
+    text += ' Something in the chest burned your hand: the Mark of the Beast! 🐾 You now look like a Wolf to anyone who investigates you.';
+    finds.push({ type: 'mark' });
+  }
   if (others.length) text += ` You were not alone: you saw ${others.join(' and ')} there.`;
   if (L.tiring && !free) {
     tired.add(k);
@@ -1974,10 +1990,11 @@ function abilityResults(outcome, vig = []) {
         // Relics: a Grimoire's spell decides this one investigation, then it is spent.
         const spell = gameMode === 'relics' ? grimoire.get(key(pick)) : null;
         if (spell) grimoire.delete(key(pick));
-        const bad = spell ? spell === 'bad' : looksEvil(pick);
+        const marked = hasMark(key(pick)); // the Mark of the Beast: always a Wolf to a Detective, whatever else is true
+        const bad = marked || (spell ? spell === 'bad' : looksEvil(pick));
         // Anyone evil reads like the killers in this game: "the Killer" with a lone killer, else "a Wolf".
-        const mob = bad && !spell && isMafiaRole(roles.get(key(pick))) && !isPossessed(pick);
-        const label = mob ? 'Mafia' : bad && sickoGame() ? 'the Sicko' : bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
+        const mob = bad && !spell && !marked && isMafiaRole(roles.get(key(pick))) && !isPossessed(pick);
+        const label = mob ? 'Mafia' : marked ? 'Wolf' : bad && sickoGame() ? 'the Sicko' : bad ? (tr === 'serialkiller' || (!isWolfRole(roles.get(key(pick))) || tr === 'demon') && wolfCount() === 1 ? 'Killer' : 'Wolf') : 'Civilian';
         const text = mob ? `${pick} is in the Mafia.` : `${pick} is ${label === 'Killer' ? 'the Killer' : /^the /.test(label) ? label : 'a ' + label}.`;
         const clue = { id: nextClueId++, kind: 'check', about: pick, result: bad ? 'wolf' : 'civilian', label, text, ts: now(), private: true };
         out.push([k, { kind: 'investigate', text, tone: bad ? 'bad' : 'good', target: pick, clue }]);
