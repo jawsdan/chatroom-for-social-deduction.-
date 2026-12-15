@@ -3183,7 +3183,7 @@ function buildCoverBox(card) {
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
 const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee', 'eye'];
-const useRelicItem = (id) => (id === 'coffee' ? openCoffeeBox() : id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
+const useRelicItem = (id) => (id === 'coffee' ? openCoffeeBox() : id === 'stone' ? openStoneBox() : id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
 // Coffee: a small "are you sure" box, since drinking it uses it up.
 function openCoffeeBox() {
@@ -3199,6 +3199,20 @@ function openCoffeeBox() {
       closeModal();
     }));
     card.append(pic, el('h2', '', 'Coffee'), el('p', 'cf-text', 'Drink it to stay awake for one night. In the morning you learn who came to your house, but not why. It does not protect you, and the cup is used up.'), row);
+  });
+}
+// The tarnished stone: the same kind of "are you sure" box. It silences every role ability for one night.
+function openStoneBox() {
+  openModal((card) => {
+    card.className = 'modal-card desk-box coffee-box';
+    card.innerHTML = '';
+    const night = state.phase === 'night' ? 'tonight' : 'in the coming night';
+    const row = el('div', 'cf-actions');
+    row.append(btn('btn-ghost', 'Not now', closeModal), btn('btn-primary', 'Lay it down', () => {
+      socket.emit('stone:use');
+      closeModal();
+    }));
+    card.append(el('div', 'note-icon', '🪨'), el('h2', '', 'Tarnished stone'), el('p', 'cf-text', `Lay it down and no role ability works ${night}, for anyone, you included: nobody kills, heals, investigates or anything else. Exploring and items still work. Everyone is told a stone was laid, but not by whom. It crumbles when used.`), row);
   });
 }
 const pawPic = (left) => (left == null || left >= 4 ? 'paw' : 'paw-' + Math.max(0, left));
@@ -5089,7 +5103,7 @@ socket.on('death:shown', ({ victim, wolf, heartbreak }) => {
 });
 
 // ---------- Ability results ----------
-const ABILITY_ICON = { eye: '👁️', hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '🏹', possess: '🌫️', rise: '🪨', interrogate: '🔦', arrest: '🚔', arrested: '🚔',  kill: '🗡️', poison: '⚗️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
+const ABILITY_ICON = { stone: '🪨', eye: '👁️', hit: '🗡️', bag: '💰', cover: '🕶️', coffee: '☕', paw: '🐒', book: '📕', grimoire: '📓', cross: '✝️', explore: '🧭', infect: '👽', stalk: '🥷', love: '🏹', possess: '🌫️', rise: '🪨', interrogate: '🔦', arrest: '🚔', arrested: '🚔',  kill: '🗡️', poison: '⚗️', visit: '🛏️', heal: '⛑️', investigate: '🪪', vigil: '🗡️', clue: '🦇' };
 socket.on('ability:result', (e) => {
   freshAbilityId = e.id;
   // Relics: what you found is shown as a little scene, searching a chest at the place you went to.
@@ -7839,7 +7853,7 @@ function renderRelicSheet() {
   sheet.append(handle, head, row);
   const cur = tiles.find((t) => t.id === relicSheetPick);
   for (const c of r?.curses || []) sheet.append(el('p', 'ri-curse', c));
-  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'coffee' ? '☕ Drink the coffee' : cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
+  if (cur?.usable && !r?.dead) sheet.append(btn('rs-give rs-use', cur.id === 'coffee' ? '☕ Drink the coffee' : cur.id === 'stone' ? '🪨 Lay down the stone' : cur.id === 'book' ? '📕 Open the book' : cur.id === 'grimoire' ? '📓 Open the grimoire' : '✨ Make a wish', () => useRelicItem(cur.id)));
   if (cur && cur.id !== 'mod' && !r?.dead) sheet.append(btn('rs-give', '🎁 Give to a player', () => openGiveBox(cur.id, cur.name)));
   sheet.append(el('p', 'rs-desc', cur ? cur.desc + (cur.uses || '') : 'Nothing yet. Explore at night, or visit the shop when the merchant is in the village.'));
   // swipe down to close

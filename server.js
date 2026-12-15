@@ -748,6 +748,7 @@ function setNightAction(actorName, targetName) {
   if (!kind) return 'You have no night action.';
   if (phase !== 'night') return 'You can only choose at night.';
   if (mutedNames.has(k)) return 'You are muted and cannot act.';
+  if (targetName && silenced()) return STONE_MSG;
   if (gameMode === 'relics' && kind === 'kill' && isWolfRole(roles.get(k)) && targetName) {
     if (wolfPlan.result === 'explore') return 'The pack went exploring tonight. Nobody is killed.';
     if (!wolfPlan.result && livingWolves().length > 1) return 'The pack has to vote first: kill or explore.';
@@ -980,7 +981,7 @@ const RELIC_ITEMS = {
   eye: { name: 'All-Knowing Eye', icon: '👁️', price: 9999, noShop: true, rarity: 'Mythic', kind: 'Passive', desc: 'Every morning it shows you who everyone visited in the night, and where the explorers went. It cannot be bought: it can only be found.' },
   page: { name: 'Torn diary page', icon: '📜', price: 15, noShop: true, note: 'dia2', desc: 'A page torn out of somebody\'s diary. The merchant has no idea what it is worth. It goes into your Notes.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
-  crown: { name: 'Tarnished crown', icon: '👑', price: 450, rare: true, desc: 'A rare thing. Its use is not known yet.' },
+  stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
 function hasCross(k) {
   return gameMode === 'relics' && (inventory.get(k)?.cross || 0) > 0;
@@ -1106,6 +1107,32 @@ function grimoireUse(name, targetName, look) {
   grimoire.set(t, look);
   const who = t === k ? 'You' : to.name;
   sendAbilityResult(k, { kind: 'grimoire', text: `📓 The spell is cast. ${who} will look ${look === 'good' ? 'good' : 'evil'} the next time a Detective investigates ${t === k ? 'you' : 'them'}. The grimoire crumbles to dust.`, tone: 'neutral' });
+  return null;
+}
+// ---- Tarnished stone: for one whole night, no role ability works (for anyone) ----
+let stoneNight = 0; // the number of the night that is silenced
+const STONE_MSG = '🪨 A tarnished stone lies over the village: no ability works tonight.';
+const silenced = () => gameMode === 'relics' && gameState === 'running' && phase === 'night' && stoneNight === nightNumber;
+function stoneUse(name) {
+  const k = key(name);
+  if (gameMode !== 'relics' || gameState !== 'running') return 'You cannot use the stone right now.';
+  if (isDeadKey(k)) return 'The dead cannot use it.';
+  const night = phase === 'night' ? nightNumber : nightNumber + 1;
+  if (stoneNight === night) return `A stone already lies over ${phase === 'night' ? 'this' : 'the coming'} night.`;
+  const inv = inventory.get(k);
+  if (!(inv?.stone > 0)) return 'You do not have a tarnished stone.';
+  inv.stone--;
+  if (!inv.stone) delete inv.stone;
+  if (phase === 'night') {
+    // already under way: everything chosen so far tonight is undone
+    for (const a of [...nightActions.keys()]) setNightAction(userByName(a)?.name || a, null);
+    nightActions = new Map();
+    alienPick = null;
+    coverArmed = new Set();
+  }
+  stoneNight = night;
+  sendAbilityResult(k, { kind: 'stone', text: `🪨 You lay down the tarnished stone. No role ability works ${phase === 'night' ? 'tonight' : 'through the coming night'}.`, tone: 'neutral' });
+  systemLobby(`🪨 Someone has laid down a tarnished stone. No role ability works ${phase === 'night' ? 'tonight' : 'in the coming night'}.`);
   return null;
 }
 // ---- Coffee: stay awake for one night and see who comes to your house (never why) ----
@@ -1490,6 +1517,7 @@ function relicReset() {
   bookAsks = new Map();
   grimoire = new Map();
   awake = new Set();
+  stoneNight = 0;
   shopCount = new Map();
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
@@ -3560,6 +3588,7 @@ io.on('connection', (socket) => {
   socket.on('task:give', ({ to, text } = {}) => {
     const u = me();
     if (!u) return;
+    if (silenced()) return socket.emit('notice', STONE_MSG);
     const err = sickoTaskGive(key(u.name), to, text);
     if (err) return socket.emit('notice', err);
     broadcastState();
@@ -3575,6 +3604,7 @@ io.on('connection', (socket) => {
   socket.on('blackmail:send', ({ to, text } = {}) => {
     const u = me();
     if (!u) return;
+    if (silenced()) return socket.emit('notice', STONE_MSG);
     const err = blackmailSend(key(u.name), to, text);
     if (err) return socket.emit('notice', err);
     broadcastState();
@@ -3840,6 +3870,14 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 
+  socket.on('stone:use', () => {
+    const u = me();
+    if (!u || isMod(socket)) return;
+    const err = stoneUse(u.name);
+    if (err) return socket.emit('notice', err);
+    broadcastState();
+  });
+
   socket.on('grimoire:use', (d) => {
     const u = me();
     if (!u || isMod(socket)) return;
@@ -3923,6 +3961,7 @@ io.on('connection', (socket) => {
   socket.on('bagman:pick', (names) => {
     const u = me();
     if (!u || isMod(socket)) return;
+    if (silenced()) return socket.emit('notice', STONE_MSG);
     const err = bagChoose(key(u.name), names);
     if (err) return socket.emit('notice', err);
     broadcastState();
@@ -3930,6 +3969,7 @@ io.on('connection', (socket) => {
   socket.on('mossad:cover', (on) => {
     const u = me();
     if (!u || isMod(socket)) return;
+    if (on && silenced()) return socket.emit('notice', STONE_MSG);
     const err = coverSet(key(u.name), !!on);
     if (err) return socket.emit('notice', err);
     broadcastState();
@@ -3938,6 +3978,7 @@ io.on('connection', (socket) => {
   socket.on('alien:infect', (name) => {
     const u = me();
     if (!u || isMod(socket)) return;
+    if (name && silenced()) return socket.emit('notice', STONE_MSG);
     const err = alienChoose(key(u.name), name ? String(name) : null);
     if (err) return socket.emit('notice', err);
     broadcastState();
@@ -3969,6 +4010,7 @@ io.on('connection', (socket) => {
   socket.on('cupid:link', ({ a, b } = {}) => {
     const u = me();
     if (!u) return;
+    if (silenced()) return socket.emit('notice', STONE_MSG);
     const err = cupidLink(u.name, String(a || ''), String(b || ''));
     if (err) return socket.emit('notice', err);
     broadcastState();
