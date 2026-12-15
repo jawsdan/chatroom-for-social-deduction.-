@@ -928,7 +928,7 @@ function possessedNow() {
     const pick = arrestedTonight === k ? null : nightActions.get(k);
     const t = pick?.kind === 'possess' && pick.target ? key(pick.target) : possessed.get(k);
     // Relics: the Demon cannot possess someone who carries a cross.
-    if (t && !isDeadKey(t) && !hasCross(t)) out.set(k, t);
+    if (t && !isDeadKey(t) && !hasCross(t) && !hasHoly(t)) out.set(k, t); // nor someone who carries a holy book
   }
   return out;
 }
@@ -986,11 +986,11 @@ function alienSunrise() {
 // The richest places are exhausting: no exploring the night after.
 const RELIC_LOCS = {
   forest: { name: 'Forest', icon: '🌲', find: 0.7, coins: [50, 120], tiring: false, desc: 'Close to the village and easy going. Small finds.' },
-  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, mark: 0.05, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
+  graveyard: { name: 'Graveyard', icon: '🪦', find: 0.6, holy: 0.04, mark: 0.05, coins: [70, 180], tiring: false, cross: 0.15, desc: 'The dead keep a few coins. Not everyone dares to look.' },
   warehouse: { name: 'Abandoned warehouse', icon: '🏚️', find: 0.5, mark: 0.04, coins: [90, 260], tiring: false, key: 0.15, cross: 0.06, desc: 'Often empty, sometimes generous. A key may lie among the crates.' },
-  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, mark: 0.06, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
-  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, mark: 0.06, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, fortune: 0.06, paw: 0.2, grimoire: 0.1, desc: "The best loot around, and the only place the Monkey's Paw and the Grimoire can be found. Locked: you need a key to get in. Exhausting." },
-  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, mark: 0.08, coins: [120, 420], tiring: true, fortune: 0.04, desc: 'Old stones by the river. Exhausting.' },
+  hut: { name: 'Witch hut', icon: '🛖', find: 0.8, holy: 0.05, mark: 0.06, coins: [140, 360], tiring: true, key: 0.3, cross: 0.1, desc: 'Good loot, and the best chance of a key. Exhausting.' },
+  manor: { name: 'Haunted manor', icon: '🏰', find: 0.7, holy: 0.08, mark: 0.06, coins: [220, 500], tiring: true, needsKey: true, cross: 0.2, fortune: 0.06, paw: 0.2, grimoire: 0.1, desc: "The best loot around, and the only place the Monkey's Paw and the Grimoire can be found. Locked: you need a key to get in. Exhausting." },
+  ruins: { name: 'Ancient ruins', icon: '🏛️', find: 0.6, holy: 0.06, mark: 0.08, coins: [120, 420], tiring: true, fortune: 0.04, desc: 'Old stones by the river. Exhausting.' },
 };
 let explore = new Map(); // player key -> location id, for tonight
 let coins = new Map(); // player key -> coins
@@ -1020,9 +1020,12 @@ const RELIC_ITEMS = {
   flute: { name: "Pied Piper's Flute", icon: '🎶', price: 350, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Play it to learn who voted against you in a secret vote: everyone who gave their vote to somebody else in the mayor election. One use.' },
   bag: { name: "Merchant's Bag", icon: '🎒', price: 500, nospace: true, fromVisit: 2, rarity: 'Common', kind: 'Passive', desc: 'Lets you carry more: room for 10 items instead of 5. Takes no room itself.' },
   crate: { name: "Merchant's Crate", icon: '📦', price: 500, nospace: true, fromVisit: 3, rarity: 'Common', kind: 'Passive', desc: 'Room for 5 more items. With the Merchant\'s Bag as well you can carry 15. Takes no room itself.' },
+  holy1: { name: 'The Holy Book', icon: '📖', price: 0, noShop: true, holy: true, rarity: 'Legendary', kind: 'Passive, holy', desc: 'Holy. While you carry it the Demon cannot possess you, and no black magic or cursed object can touch you: no voodoo doll, no Mark of the Beast, no Grimoire spell, no wish from a Monkey\'s Paw. Ordinary abilities still work on you. There are only three in a game.' },
+  holy2: { name: 'The Holy Book', icon: '📖', price: 0, noShop: true, holy: true, rarity: 'Legendary', kind: 'Passive, holy', desc: 'Holy. While you carry it the Demon cannot possess you, and no black magic or cursed object can touch you: no voodoo doll, no Mark of the Beast, no Grimoire spell, no wish from a Monkey\'s Paw. Ordinary abilities still work on you. There are only three in a game.' },
+  holy3: { name: 'The Holy Book', icon: '📖', price: 0, noShop: true, holy: true, rarity: 'Legendary', kind: 'Passive, holy', desc: 'Holy. While you carry it the Demon cannot possess you, and no black magic or cursed object can touch you: no voodoo doll, no Mark of the Beast, no Grimoire spell, no wish from a Monkey\'s Paw. Ordinary abilities still work on you. There are only three in a game.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
-const hasMark = (k) => gameMode === 'relics' && (inventory.get(k)?.mark || 0) > 0;
+const hasMark = (k) => gameMode === 'relics' && (inventory.get(k)?.mark || 0) > 0 && !hasHoly(k); // a holy book hides the mark
 // Taking the mark off someone (for the objects that remove artifacts, when they come).
 function markLift(k) {
   const inv = inventory.get(k);
@@ -1030,6 +1033,11 @@ function markLift(k) {
   delete inv.mark;
   return true;
 }
+// ---- The Holy Book: three in a game (each with its own picture). Whoever carries one cannot be possessed,
+// and no black magic or cursed object can touch them. Ordinary abilities still work on them. ----
+const HOLY_IDS = ['holy1', 'holy2', 'holy3'];
+let holySpawned = new Set(); // the ones that have come into this game
+const hasHoly = (k) => gameMode === 'relics' && HOLY_IDS.some((i) => (inventory.get(k)?.[i] || 0) > 0);
 function hasCross(k) {
   return gameMode === 'relics' && (inventory.get(k)?.cross || 0) > 0;
 }
@@ -1039,6 +1047,7 @@ let inventory = new Map(); // player key -> { itemId: count }
 // That number travels with the item when it is given away: it never resets.
 let itemUses = new Map(); // player key -> { itemId: [uses left for each copy] }
 function giveItem(k, id, left) {
+  if (HOLY_IDS.includes(id)) holySpawned.add(id); // however it came into the game, it is one of the three
   if (RELIC_ITEMS[id]?.note) {
     // a page of a story: it goes into your notes, not your bag
     if (!notesFound.has(k)) notesFound.set(k, new Set());
@@ -1085,6 +1094,7 @@ function dollAtDawn() {
       dollCurse.delete(k);
       continue;
     }
+    if (hasHoly(k)) continue; // a holy book holds the curse still: no night is counted while they carry it
     c.left--;
     if (c.left > 0) addAbilityResult(k, { kind: 'voodoo', text: `🪆 The voodoo doll tightens its grip. You die in ${c.left} more night${c.left === 1 ? '' : 's'} unless the curse is lifted.`, tone: 'bad' });
     else {
@@ -1111,6 +1121,7 @@ function relicGive(fromName, id, toName) {
   }
   if (id === 'voodoo' && dollCurse.has(k)) return 'The doll will not leave you. You cannot give it away.';
   if (id === 'voodoo' && dollCurse.has(t)) return 'That player already carries a doll.';
+  if (id === 'voodoo' && hasHoly(t)) return 'The doll has no power over that player: something holy protects them. It stays with you.';
   let left;
   if (id === 'key') {
     if (!(relicKeys.get(k) > 0)) return 'You have no key.';
@@ -1443,7 +1454,10 @@ function pawWish(name, wish, targetName) {
   }
   const until = (nights) => nightNow() + nights - 1;
   let text;
-  if (wish === 'wealth') {
+  if (needsTarget && t !== k && wish !== 'revive' && hasHoly(t)) {
+    // black magic cannot touch whoever carries a holy book: the wish is spent on nothing
+    text = `You made your wish, but the paw has no power over ${tName}: something holy protects them. The wish is wasted.`;
+  } else if (wish === 'wealth') {
     const others = [...roles.keys()].filter((o) => o !== k && !isDeadKey(o) && userByName(o)?.id !== moderatorId);
     if (others.length && Math.random() < 0.5) {
       // Inheritance: a random other player dies, and the wisher gets what they had.
@@ -1631,6 +1645,7 @@ function merchantPublic() {
 }
 function relicReset() {
   merchant = null;
+  holySpawned = new Set();
   merchantVisits = 0;
   inventory = new Map();
   itemUses = new Map();
@@ -1760,9 +1775,18 @@ function relicSearch(name, loc, free) {
     text += " You also found a Monkey's Paw! 🐒 It grants 4 wishes.";
     finds.push({ type: 'paw' });
   }
+  // A holy book: only three ever come into one game, each a different one.
+  const holyLeft = HOLY_IDS.filter((i) => !holySpawned.has(i));
+  if (L.holy && holyLeft.length && !hasHoly(k) && !userByName(k)?.bot && Math.random() < L.holy && room()) {
+    const hid = holyLeft[Math.floor(Math.random() * holyLeft.length)];
+    holySpawned.add(hid);
+    giveItem(k, hid);
+    text += ' You also found a Holy Book! 📖 While you carry it, the Demon and all black magic cannot touch you.';
+    finds.push({ type: 'holy', img: hid });
+  }
   if (noRoom) text += ' There was something more in the chest, but you had no room to carry it.';
   // The Mark of the Beast: a bad find. It burns itself into whoever opens the wrong chest.
-  if (L.mark && !hasMark(k) && !userByName(k)?.bot && Math.random() < L.mark) {
+  if (L.mark && !(inventory.get(k)?.mark > 0) && !hasHoly(k) && !userByName(k)?.bot && Math.random() < L.mark) {
     giveItem(k, 'mark');
     text += ' Something in the chest burned your hand: the Mark of the Beast! 🐾 You now look like a Wolf to anyone who investigates you.';
     finds.push({ type: 'mark' });
@@ -1969,7 +1993,8 @@ function abilityResults(outcome, vig = []) {
     } else if (r === 'demon') {
       const held = possessedNow().get(k);
       const heldName = held ? userByName(held)?.name || held : null;
-      if (pick && hasCross(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but their cross burned you. You are shunned: you cannot possess anyone tonight or tomorrow night.`, tone: 'neutral', target: pick }]);
+      if (pick && hasHoly(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but something holy protects them. You could not get in.`, tone: 'neutral', target: pick }]);
+      else if (pick && hasCross(key(pick))) out.push([k, { kind: 'possess', text: `You tried to possess ${pick}, but their cross burned you. You are shunned: you cannot possess anyone tonight or tomorrow night.`, tone: 'neutral', target: pick }]);
       else if (pick && heldName) out.push([k, { kind: 'possess', text: `You possessed ${heldName}. As long as you hold them, they look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else if (heldName) out.push([k, { kind: 'possess', text: `You are still attached to ${heldName}. They look evil to anyone who investigates them.`, tone: 'bad', target: heldName }]);
       else out.push([k, { kind: 'possess', text: 'You are not attached to anyone.', tone: 'neutral' }]);
@@ -2037,8 +2062,9 @@ function abilityResults(outcome, vig = []) {
       else {
         const tr = displayRole(pick);
         // Relics: a Grimoire's spell decides this one investigation, then it is spent.
-        const spell = gameMode === 'relics' ? grimoire.get(key(pick)) : null;
+        let spell = gameMode === 'relics' ? grimoire.get(key(pick)) : null;
         if (spell) grimoire.delete(key(pick));
+        if (spell && hasHoly(key(pick))) spell = null; // the spell falls off someone who carries a holy book
         const marked = hasMark(key(pick)); // the Mark of the Beast: always a Wolf to a Detective, whatever else is true
         const bad = marked || (spell ? spell === 'bad' : looksEvil(pick));
         // Anyone evil reads like the killers in this game: "the Killer" with a lone killer, else "a Wolf".
@@ -3207,7 +3233,7 @@ function setPhaseServer(p) {
       const pick = nightActions.get(dk);
       if (r !== 'demon' || isDeadKey(dk) || arrestedTonight === dk || pick?.kind !== 'possess' || !pick.target) continue;
       const t = key(pick.target);
-      if (!hasCross(t) || isDeadKey(t)) continue;
+      if (!hasCross(t) || isDeadKey(t) || hasHoly(t)) continue; // a holy book stops him first: the cross is not needed
       const inv = inventory.get(t);
       inv.cross--;
       if (!inv.cross) delete inv.cross;

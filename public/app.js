@@ -3182,7 +3182,7 @@ function buildCoverBox(card) {
 }
 $('relicNav').onclick = () => openRelicBox();
 // Your items: everything you carry, and a button to give one away.
-const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee', 'eye'];
+const RELIC_PICS = ['cross', 'paw', 'book', 'grimoire', 'coffee', 'eye', 'holy1', 'holy2', 'holy3'];
 const useRelicItem = (id) => (id === 'coffee' ? openCoffeeBox() : id === 'stone' ? openStoneBox() : id === 'flute' ? openFluteBox() : id === 'forbidden' ? openForbiddenBox() : id === 'book' ? openBookBox() : id === 'grimoire' ? openGrimBox() : openPawBox());
 // The paw's picture shows its wishes: one finger curls down for every wish made.
 // Coffee: a small "are you sure" box, since drinking it uses it up.
@@ -3716,7 +3716,7 @@ function openModGiveBox(name) {
     for (const it of items) {
       const b = el('button', 'db-row give-row');
       b.type = 'button';
-      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee', eye: 'eye' };
+      const pics = { coins: 'coins-few', key: 'key', cross: 'cross', paw: 'paw', book: 'book', grimoire: 'grimoire', coffee: 'coffee', eye: 'eye', holy1: 'holy1', holy2: 'holy2', holy3: 'holy3' };
       const ic = el('span', 'give-ico');
       if (pics[it.id]) ic.innerHTML = `<img decoding="sync" src="img/relics/${pics[it.id]}.webp" alt="">`;
       else ic.textContent = it.icon;
@@ -7178,6 +7178,8 @@ function exploreScene(x) {
           ? { img: 'grimoire', title: 'A Grimoire', sub: 'Make a player look good or evil to a Detective. Use it from Items.' }
           : f.type === 'book'
           ? { img: 'book', title: 'A Book of the Dead', sub: 'Ask a dead player one question. Use it from Items.' }
+          : f.type === 'holy'
+          ? { img: f.img, title: 'A Holy Book', sub: 'The Demon and all black magic cannot touch you while you carry it.' }
           : f.type === 'mark'
           ? { img: 'coins-few', emoji: '🐾', title: 'The Mark of the Beast', sub: 'It burned itself into your hand. You look like a Wolf to anyone who investigates you.' }
           : { img: 'cross', title: 'A cross', sub: 'It protects you from the Demon once.' }
