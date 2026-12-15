@@ -351,7 +351,7 @@ function broadcastState() {
       wolfmates: knownMates(myRole),
       forge: id !== moderatorId ? forgeView(key(u.name)) : null,
       infect: id !== moderatorId ? alienView(key(u.name)) : null,
-      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, borrowed: borrowed.get(key(u.name))?.night === (phase === 'night' ? nightNumber : nightNumber + 1) ? borrowed.get(key(u.name)).role : null, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
+      relic: gameMode === 'relics' && id !== moderatorId && gameState === 'running' ? { coins: coins.get(key(u.name)) || 0, keys: relicKeys.get(key(u.name)) || 0, items: Object.entries(inventory.get(key(u.name)) || {}).map(([i, n]) => ({ id: i, n, ...RELIC_ITEMS[i], left: itemUses.get(key(u.name))?.[i] || null })), bought: [...(merchant?.bought?.get(key(u.name)) || [])], myBid: merchant?.bids?.get(key(u.name)) || 0, leading: topBid()?.[0] === key(u.name), explore: explore.get(key(u.name)) || null, notes: [...(notesFound.get(key(u.name)) || [])], exhausted: phase === 'night' ? tiredTonight.has(key(u.name)) : tired.has(key(u.name)), night: phase === 'night', dead: isDeadKey(key(u.name)), plan: wolfPlanView(key(u.name)), grounded: phase === 'night' ? groundedWhy(key(u.name)) : null, curses: curseList(key(u.name)), bookAsks: bookAsksFor(key(u.name)), hard: hardMode(), bookOffer: bookOfferFor(key(u.name)), shopCount: shopCount.get(key(u.name)) || 0, doll: dollCurse.get(key(u.name))?.left || 0, borrowed: borrowed.get(key(u.name))?.night === (phase === 'night' ? nightNumber : nightNumber + 1) ? borrowed.get(key(u.name)).role : null, manor: manorView(key(u.name)), free: id === TEST_ID || godMode.has(key(u.name)), god: godMode.has(key(u.name)), catalog: id === TEST_ID ? Object.entries(RELIC_ITEMS).map(([i, it]) => ({ id: i, name: it.name, icon: it.icon })) : undefined, others: id === TEST_ID ? [...users.values()].filter((x) => x.id !== moderatorId && x.id !== TEST_ID && roles.has(key(x.name))).map((x) => ({ name: x.name, coins: coins.get(key(x.name)) || 0, god: godMode.has(key(x.name)) })) : undefined } : null,
       cupid: id !== moderatorId && myRole === 'cupid' && gameState === 'running' ? { can: cupidCanLink(key(u.name)), lovers: lovers ? [lovers.a, lovers.b].map((k) => userByName(k)?.name || k) : null, candidates: mayorCandidates() } : null,
       lover: lovers && (lovers.a === key(u.name) || lovers.b === key(u.name)) ? userByName(lovers.a === key(u.name) ? lovers.b : lovers.a)?.name || (lovers.a === key(u.name) ? lovers.b : lovers.a) : null,
       packRoles: Object.fromEntries(knownMates(myRole).map((n) => [key(n), displayRole(n)])),
@@ -1012,6 +1012,7 @@ const RELIC_ITEMS = {
   page: { name: 'Torn diary page', icon: '📜', price: 15, noShop: true, note: 'dia2', desc: 'A page torn out of somebody\'s diary. The merchant has no idea what it is worth. It goes into your Notes.' },
   idol: { name: 'Strange idol', icon: '🗿', price: 375, rare: true, desc: 'A rare thing. Its use is not known yet.' },
   forbidden: { name: 'Forbidden grimoire', icon: '📖', price: 500, rare: true, usable: true, rarity: 'Legendary', kind: 'Active, one use', desc: 'Read it and for one night you have the ability of a dead player, instead of your own. If nobody dead had an ability worth taking, you get nothing. It burns up either way.' },
+  voodoo: { name: 'Voodoo doll', icon: '🪆', price: 600, rare: true, rarity: 'Legendary', kind: 'Cursed', desc: 'Give it to another player. From then on they cannot get rid of it, and they die after three nights unless the curse is lifted.' },
   stone: { name: 'Tarnished stone', icon: '🪨', price: 450, rare: true, usable: true, rarity: 'Rare', kind: 'Active, one use', desc: 'Lay it down and no role ability works for one night: nobody kills, heals, investigates or anything else. Exploring and items still work. It crumbles when used.' },
 };
 function hasCross(k) {
@@ -1039,6 +1040,37 @@ function giveItem(k, id, left) {
   }
 }
 // One player hands one of their items (or a manor key) to another.
+// ---- Voodoo doll: whoever is GIVEN the doll is cursed. They cannot give it away, and die after three nights ----
+let dollCurse = new Map(); // cursed player key -> { from, left: nights still to live through }
+const DOLL_NIGHTS = 3;
+// Lifting the curse (for the objects that remove artifacts, when they come): the doll goes with it.
+function dollLift(k) {
+  if (!dollCurse.has(k)) return false;
+  dollCurse.delete(k);
+  const inv = inventory.get(k);
+  if (inv?.voodoo) {
+    inv.voodoo--;
+    if (!inv.voodoo) delete inv.voodoo;
+  }
+  return true;
+}
+// Every dawn the doll counts one night. Returns the names of those it kills this morning.
+function dollAtDawn() {
+  const dead = [];
+  for (const [k, c] of [...dollCurse]) {
+    if (isDeadKey(k)) {
+      dollCurse.delete(k);
+      continue;
+    }
+    c.left--;
+    if (c.left > 0) addAbilityResult(k, { kind: 'voodoo', text: `🪆 The voodoo doll tightens its grip. You die in ${c.left} more night${c.left === 1 ? '' : 's'} unless the curse is lifted.`, tone: 'bad' });
+    else {
+      dollLift(k);
+      dead.push(userByName(k)?.name || k);
+    }
+  }
+  return dead;
+}
 function relicGive(fromName, id, toName) {
   const k = key(fromName);
   const t = key(toName || '');
@@ -1048,6 +1080,8 @@ function relicGive(fromName, id, toName) {
   const to = userByName(t);
   if (!to || t === k || to.id === moderatorId || !roles.has(t)) return 'Pick another player.';
   if (isDeadKey(t)) return 'That player is dead.';
+  if (id === 'voodoo' && dollCurse.has(k)) return 'The doll will not leave you. You cannot give it away.';
+  if (id === 'voodoo' && dollCurse.has(t)) return 'That player already carries a doll.';
   let left;
   if (id === 'key') {
     if (!(relicKeys.get(k) > 0)) return 'You have no key.';
@@ -1062,6 +1096,11 @@ function relicGive(fromName, id, toName) {
   giveItem(t, id, left);
   const name = RELIC_ITEMS[id].name;
   const me = userByName(k)?.name || fromName;
+  if (id === 'voodoo') {
+    dollCurse.set(t, { from: k, left: DOLL_NIGHTS });
+    sendAbilityResult(t, { kind: 'voodoo', text: `🪆 ${me} gave you a voodoo doll. It is cursed: you cannot give it away, and you die after ${DOLL_NIGHTS} nights unless the curse is lifted.`, tone: 'bad' });
+    return null;
+  }
   if (!to.bot) io.to(to.id).emit('notice', `🎁 ${me} gave you: ${name}.`);
   return null;
 }
@@ -1305,6 +1344,7 @@ function curseList(k) {
   const n = noExplore.get(k) || 0;
   if (n === Infinity) out.push('😨 Paranoia: you cannot explore for the rest of the game.');
   else if (n >= nightNow()) out.push(`🩹 Injured: no exploring for ${left(n)} more night${left(n) === 1 ? '' : 's'}.`);
+  if (dollCurse.has(k)) out.push(`🪆 Voodoo doll: you die in ${dollCurse.get(k).left} night${dollCurse.get(k).left === 1 ? '' : 's'} unless the curse is lifted. You cannot give the doll away.`);
   for (const [r, w] of pawBond) if (w === k && !isDeadKey(r)) out.push(`🔗 Bound to ${userByName(r)?.name || r}: if they die, you die.`);
   return out;
 }
@@ -1550,6 +1590,7 @@ function relicReset() {
   awake = new Set();
   stoneNight = 0;
   borrowed = new Map();
+  dollCurse = new Map();
   shopCount = new Map();
   bookOffer = { to: null, offered: false, sold: false };
   noExplore = new Map();
@@ -3065,6 +3106,13 @@ function setPhaseServer(p) {
       if (list.some((r) => key(r.victim) === key(name))) continue;
       killPlayer(name, nightNumber);
       list.push({ victim: name, card: null });
+    }
+    // The voodoo doll: the third night is over for whoever has carried it that long.
+    for (const name of dollAtDawn()) {
+      if (list.some((r) => key(r.victim) === key(name))) continue;
+      killPlayer(name, nightNumber);
+      list.push({ victim: name, card: null });
+      if (moderatorId) io.to(moderatorId).emit('notice', `🪆 The voodoo doll killed ${name}.`);
     }
     // The Mafia's victim.
     if (lastHit.victim) {
