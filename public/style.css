@@ -3916,3 +3916,22 @@ body.tut-noclues .clue-tiles { display: none !important; }
 
 .ri-space { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); font-size: 0.72em; font-weight: 700; color: var(--text-2); }
 .ri-space.full { border-color: #ffb86b; color: #ffd9a8; background: rgba(255, 150, 60, 0.16); }
+
+/* The camcorder in the red room, and its tape played over the monitor like an old home recording. */
+.cam-corder { left: 70.2%; top: 61%; width: 13.8%; height: 17.1%; cursor: pointer; }
+.corder { position: absolute; inset: 0; z-index: 20; background: #000; overflow: hidden; animation: corderOn 0.5s ease-out; font-family: ui-monospace, 'Courier New', monospace; color: #fff; }
+.corder.off { animation: corderOff 0.35s ease-in forwards; }
+.corder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.8) contrast(1.08) brightness(1.02) sepia(0.12); }
+.corder-lines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%); animation: corderRoll 7s linear infinite; }
+.corder-frame { position: absolute; inset: 7% 6%; pointer-events: none; border: 2px solid rgba(255, 255, 255, 0.55); border-image: linear-gradient(90deg, #fff 0 12%, transparent 12% 88%, #fff 88%) 1; }
+.corder-hud { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; font-size: clamp(0.7rem, 2vw, 1.05rem); letter-spacing: 0.1em; text-shadow: 0 0 4px #000, 1px 1px 0 #000; }
+.corder-hud > span { position: absolute; }
+.corder-rec { left: 9%; top: 9%; color: #ff3030; animation: camRec 1s steps(2) infinite; }
+.corder-sp { left: 9%; bottom: 10%; }
+.corder-bat { right: 9%; top: 9%; letter-spacing: 0; }
+.corder-tc { right: 9%; bottom: 15%; }
+.corder-date { right: 9%; bottom: 10%; }
+.corder-x { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); min-height: 0; padding: 5px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.55); color: #fff; font: inherit; font-size: 0.75rem; cursor: pointer; }
+@keyframes corderOn { 0% { filter: brightness(3) contrast(2); transform: scaleY(0.02); } 40% { transform: scaleY(1); } 100% { filter: none; } }
+@keyframes corderOff { to { transform: scaleY(0.02); filter: brightness(3); opacity: 0; } }
+@keyframes corderRoll { from { background-position: 0 0, 0 0; } to { background-position: 0 300px, 0 0; } }

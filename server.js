@@ -1315,13 +1315,14 @@ let godMode = new Set(); // player keys the moderator has freed of every limit o
 let tapeSeen = new Set(); // players who have watched the pantry camera's one recording
 let manorScared = false; // someone has had the fright that follows the puzzle
 let eyeTaken = false; // the chest has been opened
+let eyeTaker = null; // who took the Eye: a camcorder waits for them in the red room after that
 let visitLog = []; // [{ night, text }]: who went where, every night of this game
 const inManorTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'manor';
 const manorOpen = () => manorDone;
 const inHutTonight = (k) => gameMode === 'relics' && gameState === 'running' && phase === 'night' && !isDeadKey(k) && explore.get(k) === 'hut';
 // If whoever carries the key dies, it finds its way back into the vase.
 const keyHolder = () => (chestKey && isDeadKey(chestKey) ? (chestKey = null) : chestKey);
-const manorView = (k) => ({ found: [...manorFound], open: manorDone, taken: eyeTaken, spilled: hutSpilled, key: keyHolder() === k, keyOut: !!keyHolder() && keyHolder() !== k, scare: manorDone && !manorScared, tape: tapeSeen.has(k) });
+const manorView = (k) => ({ found: [...manorFound], open: manorDone, taken: eyeTaken, taker: !!eyeTaker && eyeTaker === k, spilled: hutSpilled, key: keyHolder() === k, keyOut: !!keyHolder() && keyHolder() !== k, scare: manorDone && !manorScared, tape: tapeSeen.has(k) });
 function manorSymbol(name, n) {
   const k = key(name);
   if (!inManorTonight(k) || !Number.isInteger(n) || n < 0 || n >= MANOR_PARTS) return;
@@ -1335,6 +1336,7 @@ function manorTakeEye(name) {
   if (keyHolder() !== k) return 'The chest is locked. You need its key.';
   chestKey = null; // the key stays in the lock
   eyeTaken = true;
+  eyeTaker = k;
   giveItem(k, 'eye');
   const past = visitLog.map((v) => `Night ${v.night}: ${v.text}`).join(' ');
   sendAbilityResult(k, { kind: 'eye', text: `👁️ You took the All-Knowing Eye. From now on it shows you every morning who everyone visited.${past ? ' It also remembers: ' + past : ''}`, tone: 'neutral' });
@@ -1674,6 +1676,7 @@ function relicReset() {
   godMode = new Set();
   manorDone = false;
   eyeTaken = false;
+  eyeTaker = null;
   visitLog = [];
   prison = new Map();
   clearAutoPhase();

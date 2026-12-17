@@ -6874,6 +6874,39 @@ const roomSound = (() => {
     },
   };
 })();
+// The camcorder's tape: it plays over the whole monitor, as a home recording, with its own REC mark.
+function playCorder(ui) {
+  if (ui.querySelector('.corder')) return;
+  const box = el('div', 'corder');
+  const v = document.createElement('video');
+  v.src = 'img/relics/cam-corder.mp4';
+  v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  v.preload = 'auto';
+  const hud = el('div', 'corder-hud');
+  const rec = el('span', 'corder-rec', '● REC');
+  const tc = el('span', 'corder-tc', '00:00:00');
+  const date = el('span', 'corder-date', 'NOV 13 1994');
+  const bat = el('span', 'corder-bat', '▮▮▯');
+  hud.append(rec, el('span', 'corder-sp', 'SP'), bat, tc, date);
+  const close = btn('corder-x', '■ STOP', () => end());
+  box.append(v, el('div', 'corder-lines'), el('i', 'corder-frame'), hud, close);
+  const tick = setInterval(() => {
+    const t = Math.floor(v.currentTime || 0);
+    tc.textContent = `00:${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  }, 250);
+  const end = () => {
+    clearInterval(tick);
+    v.pause();
+    box.classList.add('off');
+    setTimeout(() => box.remove(), 350);
+  };
+  v.onended = end;
+  v.onerror = end;
+  ui.append(box);
+  const pr = v.play();
+  if (pr) pr.catch(() => { v.muted = true; v.play().catch(end); });
+}
 function openManorCams(scene) {
   const takenNotes = new Set(); // picked up in this sitting, before the game has told us so
   if (scene.querySelector('.cam-ui')) return;
@@ -6898,6 +6931,8 @@ function openManorCams(scene) {
   let cur = 0, stalker = null, lurkT = null, stareT = null, closeNext = false, hallDone = false;
   // The camera with a recording: it plays once, start to end (or until you look away), and is snow ever after.
   let tape = null, tapeDone = !!mine().tape;
+  // Whoever took the Eye finds a camcorder in the red room on a later visit (not in the sitting they took it).
+  const corderHere = !!(mine().taken && mine().taker);
   const stopTape = () => {
     if (!tape) return;
     tape.onplaying = tape.onended = tape.onerror = null;
@@ -7154,6 +7189,15 @@ function openManorCams(scene) {
         note.innerHTML = '<b>The All-Knowing Eye</b>Every morning it shows you who everyone visited in the night.';
       };
       layer.append(box, note);
+      if (corderHere && taken) {
+        // the camcorder lying on the floor, painted into the picture: nothing marks it
+        setPic('cam-red-corder');
+        const cc = el('button', 'cam-hot cam-corder');
+        cc.type = 'button';
+        cc.setAttribute('aria-label', 'Something on the floor');
+        cc.onclick = () => playCorder(ui);
+        layer.append(cc);
+      }
     }
   };
   MANOR_CAMS.forEach((c, n) => bar.append(btn('cam-btn', `CAM ${n + 1}`, () => show(n))));
