@@ -6587,6 +6587,7 @@ const camSound = (() => {
       const c = ac();
       if (c) getBuf(c, 'audio/deep.mp3?v=1');
       new Image().src = 'img/relics/watcher-lunge.webp'; // so the fright does not have to wait for its picture
+      loadJumpFilm();
       if (!c || chimeBuf || chimeLoading) return;
       chimeLoading = true;
       fetch('audio/chime.mp3?v=1').then((r) => r.arrayBuffer()).then((ab) => c.decodeAudioData(ab)).then((buf) => (chimeBuf = buf)).catch(() => (chimeLoading = false));
@@ -6907,6 +6908,19 @@ function playCorder(ui) {
   const pr = v.play();
   if (pr) pr.catch(() => { v.muted = true; v.play().catch(end); });
 }
+// The jumpscare film, loaded while you sit at the monitor so it can start the instant you look up.
+const JUMP_HIT = 3.2; // seconds in: the moment he reaches the lens
+let jumpFilm = null;
+function loadJumpFilm() {
+  if (jumpFilm) return;
+  jumpFilm = document.createElement('video');
+  jumpFilm.className = 'scare-film';
+  jumpFilm.src = 'img/relics/jumpscare.mp4';
+  jumpFilm.preload = 'auto';
+  jumpFilm.playsInline = true;
+  jumpFilm.setAttribute('playsinline', '');
+  jumpFilm.load();
+}
 function openManorCams(scene) {
   const takenNotes = new Set(); // picked up in this sitting, before the game has told us so
   if (scene.querySelector('.cam-ui')) return;
@@ -6987,13 +7001,34 @@ function openManorCams(scene) {
       const scare = el('div', 'ex-scare dark');
       scare.innerHTML = '<i></i><em></em>';
       document.body.append(scare);
-      setTimeout(() => {
-        scare.classList.remove('dark');
+      // The filmed version: he comes for you out of the dark, in motion, with his own shriek. If the film
+      // cannot play (no sound allowed, a slow line), the old flash of his picture takes over at once.
+      const film = jumpFilm;
+      const old = () => {
+        film?.pause();
+        film?.remove();
+        scare.classList.remove('dark', 'film');
         scare.classList.add('go');
         camSound.scream();
         if (!calm) try { navigator.vibrate?.([80, 30, 80, 30, 500]); } catch {}
-      }, WAIT);
-      setTimeout(() => scare.remove(), WAIT + 1300); // a hard cut back to the room
+        setTimeout(() => scare.remove(), 1300); // a hard cut back to the room
+      };
+      if (film && film.readyState >= 3 && !calm) {
+        scare.classList.add('film');
+        film.currentTime = 0;
+        film.muted = false;
+        scare.prepend(film);
+        film.onended = () => scare.remove();
+        film.ontimeupdate = () => {
+          // the moment he hits the lens: the phone shakes
+          if (film.currentTime > JUMP_HIT && !film.dataset.hit) {
+            film.dataset.hit = '1';
+            scare.classList.add('hit');
+            try { navigator.vibrate?.([80, 30, 80, 30, 500]); } catch {}
+          }
+        };
+        film.play().catch(old);
+      } else setTimeout(old, WAIT);
     }
   };
   // the snow on the screen: a little on every camera, all of it on a dead one

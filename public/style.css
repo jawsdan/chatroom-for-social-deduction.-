@@ -3935,3 +3935,10 @@ body.tut-noclues .clue-tiles { display: none !important; }
 @keyframes corderOn { 0% { filter: brightness(3) contrast(2); transform: scaleY(0.02); } 40% { transform: scaleY(1); } 100% { filter: none; } }
 @keyframes corderOff { to { transform: scaleY(0.02); filter: brightness(3); opacity: 0; } }
 @keyframes corderRoll { from { background-position: 0 0, 0 0; } to { background-position: 0 300px, 0 0; } }
+
+/* The filmed jumpscare: it fills the screen; at the moment he hits the lens the picture jolts */
+.ex-scare.film { background: #000; }
+.ex-scare.film > * { display: none; }
+.ex-scare.film > .scare-film, .ex-scare.film > em { display: block; }
+.ex-scare .scare-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ex-scare.film.hit .scare-film { animation: exScareShake 0.06s linear 10; }
