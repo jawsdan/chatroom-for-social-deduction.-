@@ -6909,7 +6909,7 @@ function playCorder(ui) {
   if (pr) pr.catch(() => { v.muted = true; v.play().catch(end); });
 }
 // The jumpscare film, loaded while you sit at the monitor so it can start the instant you look up.
-const JUMP_HIT = 3.2; // seconds in: the moment he reaches the lens
+const JUMP_HIT = 0.12; // seconds in: the moment he reaches the lens
 let jumpFilm = null;
 function loadJumpFilm() {
   if (jumpFilm) return;
