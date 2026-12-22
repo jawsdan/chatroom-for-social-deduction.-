@@ -4509,6 +4509,8 @@ function mmIcon(name) {
   return s;
 }
 // The game modes: id, name, what it is, picture.
+// The modes that are done. The others can still be picked, but are shown gray and marked "Not finished".
+const modeDone = (m) => m === 'classic' || m === 'relics';
 const MENU_MODES = [
   ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
   ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
@@ -4712,6 +4714,10 @@ function renderMainMenu() {
       gImg.draggable = false;
     }
     gArtBox.append(gImg);
+    if (!modeDone(MENU_MODES[cur][0])) {
+      gArtBox.classList.add('gm-wip');
+      gArtBox.append(el('span', 'mm-wip', 'Not finished'));
+    }
     // Only the picture and text fade when the mode changes; nothing else moves.
     if (renderMainMenu._gm !== undefined && renderMainMenu._gm !== cur) gm.classList.add('gm-swap');
     renderMainMenu._gm = cur;
@@ -4803,6 +4809,10 @@ function renderMainMenu() {
       img.src = ROLE_IMG[art] || `img/roles/${art}.webp`;
       img.alt = '';
       const b = menuTab(img, title + (on ? '  ✓' : ''), desc, () => amMod() && socket.emit('mode:set', m), 'mm-mode' + (on ? ' on' : ''));
+      if (!modeDone(m)) {
+        b.classList.add('wip');
+        b.append(el('span', 'mm-wip', 'Not finished'));
+      }
       b.disabled = (!amMod() || !waiting) && !on;
       if (!waiting) b.onclick = null;
       page.append(b);
@@ -4967,7 +4977,7 @@ function renderStartScreen() {
   if (amMod()) {
     const seg = el('div', 'segmented');
     for (const [m, t] of [['classic', '🏡 Original'], ['darkknight', '🦇 The Dark Knight'], ['trials', '🕯️ The Trials'], ['relics', '🧭 Relics'], ['sicko', '🌀 Sicko']]) {
-      const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t);
+      const b = el('button', (state.mode || 'classic') === m ? 'on' : '', t + (modeDone(m) ? '' : ' (not finished)'));
       b.type = 'button';
       b.onclick = () => socket.emit('mode:set', m);
       seg.append(b);
