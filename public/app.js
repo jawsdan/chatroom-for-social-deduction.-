@@ -4510,7 +4510,7 @@ function mmIcon(name) {
 }
 // The game modes: id, name, what it is, picture.
 // The modes that are done. The others can still be picked, but are shown gray and marked "Not finished".
-const modeDone = (m) => m === 'classic' || m === 'relics';
+const modeDone = (m) => ['classic', 'relics', 'darkknight'].includes(m);
 const MENU_MODES = [
   ['classic', 'Original', 'The classic werewolf game. The wolves must kill everyone without being found out. Everyone else must unmask the killers and bring peace back to the village.', 'werewolf'],
   ['darkknight', 'The Dark Knight', 'The Joker and his villains want to bring chaos to Gotham. Stop him as Batman and his allies, or spread havoc as the Joker.', 'dkjoker'],
