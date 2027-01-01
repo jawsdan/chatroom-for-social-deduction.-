@@ -339,6 +339,7 @@ socket.on('state', (s) => {
   // The moderator's test seat: while looking through it, "me" is that player.
   if (me && s.me?.name && s.me.name !== me) me = s.me.name;
   renderTestPill();
+  checkEnding(s);
   // The server's clock decides when the phase started, so everyone's timer matches.
   clockOffset = s.serverNow - Date.now();
   tickPhaseTimer();
@@ -697,6 +698,124 @@ socket.on('role:assigned', ({ role, look }) => {
   if ($('modal').classList.contains('hidden')) show();
   else clueQueue.push({ __result: show });
 });
+// ---------- The ending ----------
+// When a side has won, everyone gets the same full screen: who won, and who was what. In the Original game a win
+// for the wolves starts with a film. Everybody can skip it for themselves.
+const WOLVES_FILM = 'video/wolves-win.mp4?v=1';
+let endingShown = null; // the id of the ending this screen has already shown
+let endingFilm = null;
+function loadEndingFilm() {
+  if (endingFilm) return endingFilm;
+  const v = (endingFilm = document.createElement('video'));
+  v.src = WOLVES_FILM;
+  v.preload = 'auto';
+  v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  return v;
+}
+function closeEnding() {
+  const o = $('ending');
+  if (!o) return;
+  o.querySelector('video')?.pause();
+  o.remove();
+  endingFilm = null;
+}
+function checkEnding(s) {
+  // fetch the film while the first night is going on, so it is there when it is needed
+  if ((s.mode || 'classic') === 'classic' && s.gameState === 'running' && s.nightNumber >= 1 && !s.over) loadEndingFilm();
+  if (!s.over) {
+    if (endingShown && s.gameState !== 'running') closeEnding(); // back in the lobby
+    endingShown = null;
+    return;
+  }
+  if (endingShown === s.over.id) return;
+  endingShown = s.over.id;
+  // whoever comes in later, or loads the page again, goes straight to the result
+  showEnding(s.over, s.serverNow - s.over.at < 15000);
+}
+socket.on('ending:preview', (o) => showEnding(o, true, true));
+function showEnding(over, fresh, preview) {
+  closeEnding();
+  closeModal();
+  const box = el('div', 'ending');
+  box.id = 'ending';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'The game is over');
+  document.body.append(box);
+  const film = fresh && over.winner === 'wolves' && (state.mode || 'classic') === 'classic';
+  if (!film) return endingResult(box, over, preview);
+  const v = loadEndingFilm();
+  let done = false;
+  const next = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(stuck);
+    v.pause();
+    v.remove();
+    endingFilm = null;
+    if (box.isConnected) endingResult(box, over, preview);
+  };
+  // a line too slow for the film must not leave anyone looking at a black screen
+  let stuck = setTimeout(next, 12000);
+  v.onplaying = () => clearTimeout(stuck);
+  v.onwaiting = () => { clearTimeout(stuck); stuck = setTimeout(next, 12000); };
+  v.onended = v.onerror = next;
+  const skip = btn('ending-skip', 'Skip ›', next);
+  box.classList.add('film');
+  box.append(v, skip);
+  v.muted = false;
+  try { v.currentTime = 0; } catch {}
+  v.play().catch(() => {
+    if (done) return;
+    // no sound without a tap on this device: start silent, and offer the sound
+    v.muted = true;
+    const loud = btn('ending-sound', '🔊 Tap for sound', () => { v.muted = false; loud.remove(); });
+    box.append(loud);
+    v.play().catch(next);
+  });
+}
+function endingResult(box, over, preview) {
+  const dk = dkMode();
+  const TITLE = {
+    village: dk ? ['Gotham wins', 'Every killer is gone. The city can sleep again.'] : ['The village wins', 'Every killer is gone. The village can sleep again.'],
+    wolves: dk ? ['The villains win', 'There is nobody left to stop them. Gotham is theirs.'] : ['The wolves win', 'There is nobody left to stop them. The village is theirs.'],
+    mafia: ['The Mafia wins', 'There is nobody left to stop them. The village belongs to the Family.'],
+    solo: ['One alone is left', 'Everyone else is dead.'],
+  };
+  const SIDE = { village: dk ? '🦇 Gotham' : '🏡 The village', wolves: dk ? '🃏 The villains' : '🐺 The wolves', mafia: '🎩 The Mafia', solo: '🔪 On their own' };
+  const [title, line] = TITLE[over.winner];
+  box.className = 'ending result by-' + over.winner;
+  box.innerHTML = '';
+  const card = el('div', 'ending-card');
+  card.append(el('div', 'ending-kicker', preview ? 'Preview · the game goes on' : 'The game is over'), el('h1', '', title), el('p', 'ending-line', line));
+  const list = el('div', 'ending-list');
+  const order = [over.winner, ...Object.keys(SIDE).filter((x) => x !== over.winner)];
+  for (const side of order) {
+    const who = over.players.filter((p) => p.side === side);
+    if (!who.length) continue;
+    const g = el('div', 'ending-side' + (side === over.winner ? ' won' : ''));
+    g.append(el('div', 'ending-side-name', SIDE[side] + (side === over.winner ? ' · winners' : '')));
+    for (const p of who) {
+      const row = el('div', 'ending-row' + (p.dead ? ' dead' : ''));
+      const img = el('img');
+      img.src = (ROLE_IMG[p.role] || `img/roles/${p.role}.webp`).replace('/roles/', '/roles/sm/');
+      img.alt = '';
+      row.append(img, el('b', '', p.name), el('span', '', ROLE[p.role]?.label || p.role), el('i', '', p.dead ? '💀 Dead' : 'Alive'));
+      g.append(row);
+    }
+    list.append(g);
+  }
+  const actions = el('div', 'actions');
+  if (preview) actions.append(btn('btn-primary', 'Close', closeEnding));
+  else {
+    const testing = !!state.me?.testing;
+    if (amMod() || testing) actions.append(btn('btn-primary', 'Back to the lobby', () => (testing ? socket.emit('mod:playAs', { end: true }) : socket.emit('game:end'))));
+    actions.append(btn('btn-ghost', 'Talk in the chat', closeEnding));
+  }
+  card.append(list, actions);
+  if (!preview && !amMod() && !state.me?.testing) card.append(el('p', 'hint', 'The moderator takes everyone back to the lobby.'));
+  box.append(card);
+}
 socket.on('role:cleared', () => toast('New game: all roles were cleared.'));
 
 socket.on('trial:started', ({ accused } = {}) => {
@@ -2021,6 +2140,14 @@ function openTestBox() {
       ph.append(btn('btn-ghost', '☀️ Make it day', () => (socket.emit('mod:playAs', { phase: 'day' }), closeModal())), btn('btn-ghost', '🌙 Make it night', () => (socket.emit('mod:playAs', { phase: 'night' }), closeModal())));
       ph.append(btn('btn-ghost', '⏹ End test game', () => (socket.emit('mod:playAs', { end: true }), closeModal())));
       card.append(ph);
+      if (['classic', 'relics', 'darkknight'].includes(state.mode || 'classic')) {
+        // A solo test game never ends by itself, so the endings can be looked at from here.
+        card.append(el('p', 'hint', 'See how a game ends (only you see it):'));
+        const en = el('div', 'actions');
+        const see = (w) => () => (socket.emit('mod:playAs', { ending: w }), closeModal());
+        en.append(btn('btn-ghost', dkMode() ? '🃏 Villains win' : '🐺 Wolves win', see('wolves')), btn('btn-ghost', dkMode() ? '🦇 Gotham wins' : '🏡 Village wins', see('village')));
+        card.append(en);
+      }
     }
     if (testing && state.gameState !== 'running') {
       // No game yet: start one alone, without bots or other players.

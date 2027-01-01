@@ -304,6 +304,7 @@ function broadcastState() {
     display,
     mayor,
     gameState,
+    over: gameOver,
     serverNow: Date.now(),
     autoPhase: autoPhase ? { at: autoPhase.at, to: autoPhase.to } : null,
     trial: trialPublic,
@@ -517,6 +518,7 @@ function checkWipe() {
 }
 // A fresh game: every chat, role, protection and mute is cleared.
 function wipeEverything(reason) {
+  resetWin();
   wipeVotes = new Set();
   seenLobby = new Map();
   seenMod = new Map();
@@ -1892,6 +1894,71 @@ function killPlayer(name, day = dayNumber()) {
   prophetDied(k, 'kill', day);
   setTimeout(sickoWinCheck, 2500);
 }
+// ---- The ending (Original, Relics and The Dark Knight): who has won? ----
+// The village wins when no killer is left alive. The wolves (villains, Mafia) win when they are at least as many
+// as everyone else and no rival killer is left. Anyone whose role can no longer kill for their team does not keep it going.
+const ENDING_MODES = ['classic', 'relics', 'darkknight'];
+const WIN_DELAY = 11000; // the last death gets its own animation and story first
+let gameOver = null; // { id, at, winner, players } once a side has won, until the lobby comes back
+let hadKillers = false; // the village can only win a game that had a killer in it
+let wasOpen = false; // at some point no side had won yet. A small game can start with the sides already equal:
+// then the wolves do not win at once, but only when they get there again, or when nobody else is left
+let soloGame = false; // the moderator's solo test run never ends by itself
+let winTimer = null;
+function winningSide() {
+  // a Prophet waiting to rise on the third day still counts
+  const alive = [...roles].filter(([k]) => !isDeadKey(k) || prophetRise.has(k)).map(([, r]) => r);
+  const wolves = alive.filter(isWolfRole);
+  const mafia = alive.filter(isMafiaRole);
+  const loners = alive.filter((r) => r === 'sicko' || r === 'psychopath').length;
+  const wolfKillers = wolves.filter((r) => ACTION_FOR_ROLE[r] === 'kill').length;
+  const mafiaKillers = mafia.filter((r) => ACTION_FOR_ROLE[r] === 'hit').length;
+  if (!wolfKillers && !mafiaKillers && !loners) return 'village';
+  if (wolfKillers && !mafiaKillers && !loners && wolves.length * 2 >= alive.length) return 'wolves';
+  if (mafiaKillers && !wolfKillers && !loners && mafia.length * 2 >= alive.length) return 'mafia';
+  return null;
+}
+function noteSides() {
+  const side = winningSide();
+  if (side !== 'village') hadKillers = true;
+  if (!side) wasOpen = true;
+  return side;
+}
+function resetWin() {
+  clearTimeout(winTimer);
+  winTimer = null;
+  gameOver = null;
+  hadKillers = false;
+  wasOpen = false;
+  soloGame = false;
+}
+function scheduleWinCheck() {
+  if (gameState !== 'running' || gameOver || soloGame || !ENDING_MODES.includes(gameMode)) return;
+  clearTimeout(winTimer);
+  winTimer = setTimeout(() => {
+    winTimer = null;
+    if (gameState !== 'running' || gameOver || soloGame) return;
+    if (phase === 'night' && pendingReveals.length) return; // those deaths are still secret: sunrise checks again
+    const side = noteSides();
+    if (!side) return;
+    const others = [...roles].some(([k, r]) => (!isDeadKey(k) || prophetRise.has(k)) && sideOf(r) !== side);
+    if (side === 'village' ? hadKillers : wasOpen || !others) endWith(side);
+  }, WIN_DELAY);
+}
+const sideOf = (r) => (isWolfRole(r) ? 'wolves' : isMafiaRole(r) ? 'mafia' : r === 'sicko' || r === 'psychopath' ? 'solo' : 'village');
+function endingFor(winner) {
+  return {
+    id: crypto.randomUUID(), at: Date.now(), winner,
+    players: [...roles].map(([k, r]) => ({ name: userByName(k)?.name || k, role: displayRole(k) || r, side: sideOf(r), dead: isDeadKey(k) })),
+  };
+}
+function endWith(winner) {
+  clearAutoPhase();
+  gameOver = endingFor(winner);
+  const who = { village: dk() ? '🦇 The last killer is gone. Gotham wins!' : '🏡 The last killer is gone. The village wins!', wolves: dk() ? '🃏 Nobody can stop them now. The villains win!' : '🐺 Nobody can stop them now. The wolves win!', mafia: '🎩 Nobody can stop them now. The Mafia wins!' }[winner];
+  if (who) systemLobby(who);
+  broadcastState();
+}
 // Outside his own mode the Sicko is on his own team: he wins when he is the last one standing.
 let sickoWon = false;
 function sickoWinCheck() {
@@ -1901,6 +1968,7 @@ function sickoWinCheck() {
   sickoWon = true;
   const who = roles.get(alive[0]) === 'sicko' ? 'Sicko' : 'Psychopath';
   systemLobby(`${who === 'Sicko' ? '🌀' : '🔪'} Everyone else is dead. ${userByName(alive[0]).name} was the ${who}, and the ${who} wins!`);
+  if (!soloGame && !gameOver && ENDING_MODES.includes(gameMode)) endWith('solo');
 }
 // The Prophet's second life: he will rise on the third day. cause: 'trial' | 'kill'.
 function prophetDied(k, cause, day) {
@@ -2123,6 +2191,7 @@ function revealDeath({ victim, card, announce = true, together }) {
   checkFamily();
   checkLovers();
   checkPawBond();
+  scheduleWinCheck();
 }
 // Cupid connects two players.
 function cupidLink(cupidName, aName, bName) {
@@ -3271,6 +3340,7 @@ function setPhaseServer(p) {
       arrestedTonight = null;
       lastArrest = null;
       scheduleBotArrest();
+      scheduleWinCheck();
       broadcastState();
     }, 1800);
   }
@@ -3418,14 +3488,14 @@ io.on('connection', (socket) => {
 
   // ---- Roles ----
   // The moderator's test seat: pick a role and look through that player's eyes, or go back.
-  socket.on('mod:playAs', ({ role, back, remove, phase: toPhase, solo, end } = {}) => {
+  socket.on('mod:playAs', ({ role, back, remove, phase: toPhase, solo, end, ending } = {}) => {
     if (socket.id !== moderatorId) return;
     // A solo test game: starts straight away with whoever is here, no bots or other roles needed.
     if (solo) {
       if (gameState === 'running' || !users.has(TEST_ID)) return;
       modPlays = true;
       socket.join(TEST_ID);
-      beginGame(false);
+      beginGame(false, true);
       socket.emit('notice', '🧪 Solo test game started. Use the Testing button to turn day and night.');
       sendOwnThread(socket);
       sendWolfHistoryToAll();
@@ -3437,6 +3507,11 @@ io.on('connection', (socket) => {
       wipeEverything('The moderator ended the test game.');
       sendOwnThread(socket);
       return broadcastState();
+    }
+    // Look at an ending without having to play to it: only the moderator sees it.
+    if (ending) {
+      if (gameState === 'running' && ENDING_MODES.includes(gameMode) && ['village', 'wolves'].includes(ending)) socket.emit('ending:preview', endingFor(ending));
+      return;
     }
     // While testing, the moderator can still turn day and night without switching back.
     if (toPhase === 'day' || toPhase === 'night') {
@@ -3624,7 +3699,9 @@ io.on('connection', (socket) => {
     broadcastState();
   });
 
-  function beginGame(dealt) {
+  function beginGame(dealt, solo = false) {
+    resetWin();
+    soloGame = solo;
     gameState = 'running';
     aiNewGame(false);
     startWolves = wolfCount();
@@ -3642,6 +3719,7 @@ io.on('connection', (socket) => {
     io.emit('phase:changed', { phase, silent: true });
     relicReset();
     if (gameMode === 'trials') tgStart();
+    noteSides();
     broadcastState();
   }
 
